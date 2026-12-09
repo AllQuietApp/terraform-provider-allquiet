@@ -67,10 +67,15 @@ jobs:
     name: Terraform Provider Acceptance Tests
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
-      max-parallel: 6
+      # One Terraform version at a time. Every job uses the same
+      # ALLQUIET_API_KEY and therefore the same API rate limit; run in
+      # parallel they exhaust it within about two minutes, and the provider
+      # then waits out the API's Retry-After (up to 5 minutes) until the job
+      # times out.
+      max-parallel: 1
       matrix:
         # list whatever Terraform versions here you would like to support
         #
@@ -99,5 +104,9 @@ jobs:
       - env:
           TF_ACC: "1"
           ALLQUIET_API_KEY: ${{ secrets.ALLQUIET_API_KEY }}
-        run: go test -v -cover ./internal/provider/
-        timeout-minutes: 10
+        # The suite takes about 4 minutes when it is not rate limited. The
+        # limits leave room for a few rate-limit pauses; "go test" stops just
+        # before the step does, so its output names the test that was waiting.
+        # (Without -timeout, "go test" itself gives up after 10 minutes.)
+        run: go test -v -cover -timeout 18m ./internal/provider/
+        timeout-minutes: 20
