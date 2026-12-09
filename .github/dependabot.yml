@@ -1,15 +1,24 @@
 # See GitHub's documentation for more information on this file:
 # https://docs.github.com/en/code-security/supply-chain-security/keeping-your-dependencies-updated-automatically/configuration-options-for-dependency-updates
+#
+# Version updates are paused (open-pull-requests-limit: 0) following the
+# HashiCorp CI compromise of 2026-12-05, in which release signing credentials
+# were exposed. Nearly every dependency here is a hashicorp/* module or action,
+# so automatic bump PRs would propose exactly the post-incident releases we do
+# not want yet. Dependabot security updates are unaffected by this limit.
+# Remove the two limit lines once HashiCorp has confirmed credential rotation.
 version: 2
 updates:
   - package-ecosystem: "gomod"
     directory: "/"
     schedule:
       interval: "daily"
+    open-pull-requests-limit: 0
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "daily"
+    open-pull-requests-limit: 0
     # TODO: Dependabot only updates hashicorp GHAs in the template repository, the following lines can be removed for consumers of this template
     allow:
       - dependency-name: "hashicorp/*"
