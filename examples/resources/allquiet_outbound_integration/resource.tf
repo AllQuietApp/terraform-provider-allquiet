@@ -132,12 +132,13 @@ resource "allquiet_outbound_integration" "mattermost" {
   team_id      = allquiet_team.root.id
   type         = "Mattermost"
 
+  # Mattermost team and channel ids contain letters and numbers only.
   mattermost_settings = {
     send_incidents_to_mattermost     = true
     create_incidents_from_mattermost = false
     base_url                         = "https://mattermost.com"
-    selected_team_id                 = "your-team-id"
-    selected_channel_ids             = ["channel-id-1", "channel-id-2"]
+    selected_team_id                 = "h9c4x7m2kq8w3n5t6r1yb0zdfa"
+    selected_channel_ids             = ["a3k8m1q7x2w9n4t6r5y0b8zdfc", "p6d2j9s4f7g1h3k5l8z0x2c4vb"]
     is_message_read_only             = false
   }
 }
@@ -151,11 +152,11 @@ resource "allquiet_outbound_integration" "mattermost_severity_channels" {
     send_incidents_to_mattermost     = true
     create_incidents_from_mattermost = false
     base_url                         = "https://mattermost.com"
-    selected_team_id                 = "your-team-id"
+    selected_team_id                 = "h9c4x7m2kq8w3n5t6r1yb0zdfa"
     severity_based_channel_settings = {
-      selected_channel_ids_minor    = ["minor-channel-id"]
-      selected_channel_ids_warning  = ["warning-channel-id"]
-      selected_channel_ids_critical = ["critical-channel-id"]
+      selected_channel_ids_minor    = ["m4n7b2v9c1x6z3l8k5j0h2g4fd"]
+      selected_channel_ids_warning  = ["w8e3r6t1y9u4i7o2p5a0s3d6fg"]
+      selected_channel_ids_critical = ["c5v1b8n3m6q2w9e4r7t0y3u6ip"]
     }
   }
 }

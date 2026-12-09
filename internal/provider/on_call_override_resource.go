@@ -78,6 +78,11 @@ func (r *OnCallOverride) Schema(ctx context.Context, req resource.SchemaRequest,
 				MarkdownDescription: "Type of the override. Possible values are: " + strings.Join(ValidOnCallOverrideTypes, ", "),
 				Required:            true,
 				Validators:          []validator.String{OnCallOverrideTypeValidator("Invalid on call override type")},
+				// The API rejects a type change on an existing override
+				// ("Type cannot be changed"), so changing it replaces the resource.
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
 			},
 			"start": schema.StringAttribute{
 				Required:    true,

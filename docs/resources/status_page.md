@@ -39,9 +39,9 @@ resource "allquiet_status_page" "public_status_page" {
   public_description                   = "Here, we'll inform you about the status of our services"
   history_in_days                      = 30
   disable_public_subscription          = false
-  public_company_url                   = "https://www.allquiet.app"
+  public_company_url                   = "https://www.example.com"
   public_company_name                  = "AllQuiet"
-  public_support_url                   = "https://www.allquiet.app/support"
+  public_support_url                   = "https://www.example.com/support"
   public_support_email                 = "support@allquiet.app"
   public_severity_mapping_minor        = "Minor"
   public_severity_mapping_warning      = "Warning"
@@ -94,9 +94,9 @@ resource "allquiet_status_page" "public_status_page_with_custom_host_settings" {
   public_description                   = "Here, we'll inform you about the status of our services"
   history_in_days                      = 30
   disable_public_subscription          = false
-  public_company_url                   = "https://www.allquiet.app"
+  public_company_url                   = "https://www.example.com"
   public_company_name                  = "AllQuiet"
-  public_support_url                   = "https://www.allquiet.app/support"
+  public_support_url                   = "https://www.example.com/support"
   public_support_email                 = "support@allquiet.app"
   public_severity_mapping_minor        = "Minor"
   public_severity_mapping_warning      = "Warning"
@@ -148,7 +148,7 @@ resource "allquiet_status_page" "private_status_page" {
   disable_public_subscription          = false
   disable_public_page                  = true
   disable_public_json                  = true
-  private_ip_filter                    = "52.95.245.0/24,203.0.113.0/24"
+  private_ip_filter                    = "52.95.245.0/24,52.95.246.0/24"
   private_user_authentication_required = true
   enable_sms_subscription              = false
 
