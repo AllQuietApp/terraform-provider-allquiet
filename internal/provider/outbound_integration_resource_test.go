@@ -356,7 +356,7 @@ func TestAccOutboundIntegrationResourceMattermostSettings(t *testing.T) {
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "type", "Mattermost"),
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "mattermost_settings.send_incidents_to_mattermost", "true"),
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "mattermost_settings.create_incidents_from_mattermost", "false"),
-					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "mattermost_settings.selected_team_id", "team-id-1"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "mattermost_settings.selected_team_id", "t1q8w3e6r9y2u5i7o0p4a1s3df"),
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "mattermost_settings.selected_channel_ids.#", "2"),
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "mattermost_settings.selected_channel_ids.0", "channel1"),
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "mattermost_settings.selected_channel_ids.1", "channel2"),
@@ -370,13 +370,13 @@ func TestAccOutboundIntegrationResourceMattermostSettings(t *testing.T) {
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "display_name", "Mattermost With Severity"),
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "type", "Mattermost"),
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.send_incidents_to_mattermost", "true"),
-					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.selected_team_id", "team-id-2"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.selected_team_id", "t2z7x4c1v8b5n2m9l6k3j0h8gf"),
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_minor.#", "1"),
-					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_minor.0", "minor_channel"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_minor.0", "minorchannel"),
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_warning.#", "1"),
-					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_warning.0", "warning_channel"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_warning.0", "warningchannel"),
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_critical.#", "1"),
-					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_critical.0", "critical_channel"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_severity", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_critical.0", "criticalchannel"),
 				),
 			},
 			// Update: Change from selected_channel_ids to severity_based_channel_settings
@@ -385,7 +385,7 @@ func TestAccOutboundIntegrationResourceMattermostSettings(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "display_name", "Mattermost With Channels"),
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_minor.#", "1"),
-					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_minor.0", "minor_channel"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.mattermost_with_channels", "mattermost_settings.severity_based_channel_settings.selected_channel_ids_minor.0", "minorchannel"),
 				),
 			},
 		},
@@ -419,7 +419,7 @@ resource "allquiet_outbound_integration" "mattermost_with_channels" {
     send_incidents_to_mattermost     = true
     create_incidents_from_mattermost = false
     base_url                         = "https://mattermost.com"
-    selected_team_id                 = "team-id-1"
+    selected_team_id                 = "t1q8w3e6r9y2u5i7o0p4a1s3df"
     selected_channel_ids            = ["channel1", "channel2"]
     is_message_read_only            = false
   }
@@ -436,11 +436,11 @@ resource "allquiet_outbound_integration" "mattermost_with_severity" {
     send_incidents_to_mattermost = true
 	create_incidents_from_mattermost = false
     base_url                     = "https://mattermost.com"
-    selected_team_id             = "team-id-2"
+    selected_team_id             = "t2z7x4c1v8b5n2m9l6k3j0h8gf"
     severity_based_channel_settings = {
-      selected_channel_ids_minor    = ["minor_channel"]
-      selected_channel_ids_warning  = ["warning_channel"]
-      selected_channel_ids_critical = ["critical_channel"]
+      selected_channel_ids_minor    = ["minorchannel"]
+      selected_channel_ids_warning  = ["warningchannel"]
+      selected_channel_ids_critical = ["criticalchannel"]
     }
   }
 }
@@ -456,9 +456,9 @@ resource "allquiet_outbound_integration" "mattermost_with_channels" {
     send_incidents_to_mattermost = true
 	create_incidents_from_mattermost = false
     base_url                     = "https://mattermost.com"
-    selected_team_id             = "team-id-1"
+    selected_team_id             = "t1q8w3e6r9y2u5i7o0p4a1s3df"
     severity_based_channel_settings = {
-      selected_channel_ids_minor    = ["minor_channel"]
+      selected_channel_ids_minor    = ["minorchannel"]
       selected_channel_ids_warning  = []
       selected_channel_ids_critical = []
     }

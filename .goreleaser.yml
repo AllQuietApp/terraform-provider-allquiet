@@ -2,8 +2,11 @@
 # behavior.
 before:
   hooks:
-    # this is just an example and not a requirement for provider building/publishing
-    - go mod tidy
+    # Check the downloaded modules against go.sum. Deliberately not
+    # "go mod tidy": tidy may resolve a missing requirement to the newest
+    # published version at release time, bypassing the versions locked in
+    # go.mod/go.sum. With verify, an untidy go.mod fails the build instead.
+    - go mod verify
 builds:
 - env:
     # goreleaser does not work with CGO, it could also complicate

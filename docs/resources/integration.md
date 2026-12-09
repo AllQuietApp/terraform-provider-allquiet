@@ -39,7 +39,7 @@ resource "allquiet_integration" "webhook" {
   }
   webhook_authentication = {
     type              = "bearer"
-    private_ip_filter = "203.0.113.0/24"
+    private_ip_filter = "52.95.245.0/24"
     bearer = {
       token = "your_secret_token"
     }
@@ -110,7 +110,7 @@ resource "allquiet_integration" "http_monitoring_post" {
   type         = "HttpMonitoring"
   integration_settings = {
     http_monitoring = {
-      url                         = "https://allquiet.com"
+      url                         = "https://example.com"
       method                      = "POST"
       timeout_in_milliseconds     = 1000 # 1 second
       interval_in_seconds         = 300  # 5 minutes
@@ -138,7 +138,7 @@ resource "allquiet_integration" "http_monitoring_head" {
   type         = "HttpMonitoring"
   integration_settings = {
     http_monitoring = {
-      url = "https://allquiet.com"
+      url = "https://example.com"
 
       method                                   = "HEAD"
       timeout_in_milliseconds                  = 5000 # 5 seconds
@@ -160,7 +160,7 @@ resource "allquiet_integration" "http_monitoring_with_max_retries" {
   type         = "HttpMonitoring"
   integration_settings = {
     http_monitoring = {
-      url                                      = "https://allquiet.com"
+      url                                      = "https://example.com"
       method                                   = "GET"
       timeout_in_milliseconds                  = 1000
       interval_in_seconds                      = 300
