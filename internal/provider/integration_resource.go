@@ -248,6 +248,7 @@ func (r *Integration) Schema(ctx context.Context, req resource.SchemaRequest, re
 			},
 			"webhook_url": schema.StringAttribute{
 				Computed:            true,
+				Sensitive:           true,
 				MarkdownDescription: "The webhook url of the integration if it is a webhook-like integration e.g. Amazon CloudWatch",
 			},
 			"webhook_authentication": schema.SingleNestedAttribute{
