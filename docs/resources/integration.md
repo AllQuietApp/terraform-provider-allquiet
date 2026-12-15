@@ -251,7 +251,7 @@ locals {
 ### Read-Only
 
 - `id` (String) Id
-- `webhook_url` (String) The webhook url of the integration if it is a webhook-like integration e.g. Amazon CloudWatch
+- `webhook_url` (String, Sensitive) The webhook url of the integration if it is a webhook-like integration e.g. Amazon CloudWatch
 
 <a id="nestedatt--integration_settings"></a>
 ### Nested Schema for `integration_settings`
