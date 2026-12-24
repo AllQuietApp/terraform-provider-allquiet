@@ -83,6 +83,7 @@ type HttpMonitoringModel struct {
 	OverrideAcceptedStatusCodes        types.List   `tfsdk:"override_accepted_status_codes"`
 	IgnoreNonHttpErrors                types.Bool   `tfsdk:"ignore_non_http_errors"`
 	DisableFollowRedirect              types.Bool   `tfsdk:"disable_follow_redirect"`
+	LogResponseBody                    types.Bool   `tfsdk:"log_response_body"`
 }
 
 type EmailSettingsModel struct {
@@ -406,6 +407,12 @@ func (r *Integration) Schema(ctx context.Context, req resource.SchemaRequest, re
 							},
 							"disable_follow_redirect": schema.BoolAttribute{
 								MarkdownDescription: "When true, the monitor uses the first HTTP response and does not follow redirects. Defaults to false, so redirects are followed to the final URL.",
+								Optional:            true,
+								Computed:            true,
+								Default:             booldefault.StaticBool(false),
+							},
+							"log_response_body": schema.BoolAttribute{
+								MarkdownDescription: "When true, the response body is appended to the incident when an incident is created. Defaults to false.",
 								Optional:            true,
 								Computed:            true,
 								Default:             booldefault.StaticBool(false),
@@ -808,6 +815,7 @@ func mapHttpMonitoringResponseToModel(ctx context.Context, response *httpMonitor
 		OverrideAcceptedStatusCodes:        MapIntSliceToNullableList(ctx, response.OverrideAcceptedStatusCodes),
 		IgnoreNonHttpErrors:                types.BoolValue(response.IgnoreNonHttpErrors),
 		DisableFollowRedirect:              types.BoolValue(response.DisableFollowRedirect),
+		LogResponseBody:                    types.BoolValue(response.LogResponseBody),
 	}
 }
 func mapHeadersResponseToModel(response *map[string]string) types.Map {

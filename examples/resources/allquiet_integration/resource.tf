@@ -113,6 +113,7 @@ resource "allquiet_integration" "http_monitoring_post" {
       severity_degraded                        = "Warning"
       severity_down                            = "Critical"
       disable_follow_redirect                  = false
+      log_response_body                        = true
     }
   }
 }
