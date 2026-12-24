@@ -107,6 +107,32 @@ func TestMapHttpMonitoringCreateRequest_DisableFollowRedirect(t *testing.T) {
 	}
 }
 
+func TestMapHttpMonitoringCreateRequest_LogResponseBody(t *testing.T) {
+	plan := &HttpMonitoringModel{
+		Headers:                     types.MapNull(types.StringType),
+		OverrideAcceptedStatusCodes: types.ListNull(types.Int64Type),
+		LogResponseBody:             types.BoolValue(true),
+	}
+
+	request := mapHttpMonitoringCreateRequest(plan)
+	if request == nil || !request.LogResponseBody {
+		t.Fatalf("expected logResponseBody true, got %#v", request)
+	}
+
+	body, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["logResponseBody"] != true {
+		t.Fatalf("expected logResponseBody true in JSON, got %#v", payload["logResponseBody"])
+	}
+}
+
 func TestMapWebhookAuthenticationUpdateRequest_OmitsWhenPlanAndPriorAbsent(t *testing.T) {
 	got := mapWebhookAuthenticationUpdateRequest(nil, nil)
 	if got != nil {
@@ -235,5 +261,19 @@ func TestMapHttpMonitoringResponseToModel_DisableFollowRedirect(t *testing.T) {
 	model := mapHttpMonitoringResponseToModel(ctx, response)
 	if model == nil || model.DisableFollowRedirect.IsNull() || !model.DisableFollowRedirect.ValueBool() {
 		t.Fatalf("expected disable_follow_redirect true, got %#v", model)
+	}
+}
+
+func TestMapHttpMonitoringResponseToModel_LogResponseBody(t *testing.T) {
+	ctx := context.Background()
+	response := &httpMonitoringResponse{
+		Url:             "https://example.com",
+		Method:          "GET",
+		LogResponseBody: true,
+	}
+
+	model := mapHttpMonitoringResponseToModel(ctx, response)
+	if model == nil || model.LogResponseBody.IsNull() || !model.LogResponseBody.ValueBool() {
+		t.Fatalf("expected log_response_body true, got %#v", model)
 	}
 }
