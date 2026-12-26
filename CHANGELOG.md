@@ -14,6 +14,7 @@ FEATURES:
 
 ENHANCEMENTS:
 
+* provider: `organization_id` (or the environment variable `ALLQUIET_ORGANIZATION_ID`), needed when the API key covers several organizations. (ALL-3033)
 * resource/allquiet_outbound_integration: read-only attributes `has_valid_configuration`, `is_connected`, `installed_at`, `connected_account_id`, `connected_account_name` and `connected_account_url`. (ALL-3034)
 * resource/allquiet_routing: condition `services`, `ignore_case` on attribute conditions, and actions `comment`, `message_is_public` and `delete_in_relative_in_seconds`. (ALL-3033)
 * resource/allquiet_outbound_integration: `anonymize_outbound_logs`, `slack_settings.disable_tag_on_call_members_in_on_call_message` and the read-only `mattermost_settings.slash_command_url`. (ALL-3033)
