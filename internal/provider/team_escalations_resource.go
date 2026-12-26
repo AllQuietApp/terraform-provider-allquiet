@@ -145,9 +145,9 @@ func (r *TeamEscalations) Schema(ctx context.Context, req resource.SchemaRequest
 				Attributes: map[string]schema.Attribute{
 					"repeats": schema.Int64Attribute{
 						Optional:            true,
-						MarkdownDescription: "How many times all tiers should repeat.",
+						MarkdownDescription: "How many times all tiers should repeat, from 0 to 99.",
 						Validators: []validator.Int64{
-							int64validator.Between(0, 16),
+							int64validator.Between(0, 99),
 						},
 					},
 					"repeats_after_minutes": schema.Int64Attribute{
@@ -265,9 +265,9 @@ func (r *TeamEscalations) Schema(ctx context.Context, req resource.SchemaRequest
 						},
 						"repeats": schema.Int64Attribute{
 							Optional:            true,
-							MarkdownDescription: "How many times the rotation should repeat.",
+							MarkdownDescription: "How many times this tier should repeat, from 0 to 99.",
 							Validators: []validator.Int64{
-								int64validator.Between(0, 16),
+								int64validator.Between(0, 99),
 							},
 						},
 						"repeats_after_minutes": schema.Int64Attribute{
