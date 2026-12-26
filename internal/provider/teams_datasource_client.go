@@ -9,7 +9,7 @@ import (
 )
 
 type teamsDataSourceResponse struct {
-	Teams []teamDataSourceResponse `json:"teams"`
+	Teams []teamResponse `json:"teams"`
 }
 
 func (c *AllQuietAPIClient) GetTeamsDataSource(ctx context.Context, teamsDataSource *TeamsDataSourceModel, diagnostics *diag.Diagnostics) (*teamsDataSourceResponse, error) {

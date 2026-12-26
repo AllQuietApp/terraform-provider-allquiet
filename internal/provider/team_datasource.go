@@ -27,10 +27,12 @@ type TeamDataSource struct {
 
 // TeamDataSourceModel describes the data source data model.
 type TeamDataSourceModel struct {
-	Id          types.String `tfsdk:"id"`
-	DisplayName types.String `tfsdk:"display_name"`
-	TimeZoneId  types.String `tfsdk:"time_zone_id"`
-	Labels      types.List   `tfsdk:"labels"`
+	Id                               types.String                           `tfsdk:"id"`
+	DisplayName                      types.String                           `tfsdk:"display_name"`
+	TimeZoneId                       types.String                           `tfsdk:"time_zone_id"`
+	Labels                           types.List                             `tfsdk:"labels"`
+	IncidentEngagementReportSettings *IncidentEngagementReportSettingsModel `tfsdk:"incident_engagement_report_settings"`
+	CalendarPublishingSettings       types.Object                           `tfsdk:"calendar_publishing_settings"`
 }
 
 func (d *TeamDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -60,6 +62,8 @@ func (d *TeamDataSource) Schema(ctx context.Context, req datasource.SchemaReques
 				ElementType:         types.StringType,
 				Optional:            true,
 			},
+			"incident_engagement_report_settings": incidentEngagementReportSettingsDataSourceAttribute(),
+			"calendar_publishing_settings":        calendarPublishingSettingsDataSourceAttribute(),
 		},
 	}
 }
@@ -105,14 +109,26 @@ func (d *TeamDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 		return
 	}
 
-	mapTeamResponseToDataSourceModel(teamResponse, &data)
+	mapTeamResponseToDataSourceModel(ctx, teamResponse, &data)
 
 	tflog.Trace(ctx, "read a data source")
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-func mapTeamResponseToDataSourceModel(teamResponse *teamDataSourceResponse, data *TeamDataSourceModel) {
-	data.Id = types.StringValue(teamResponse.Id)
-	data.DisplayName = types.StringValue(teamResponse.DisplayName)
+func mapTeamResponseToDataSourceModel(ctx context.Context, teamResponse *teamResponse, data *TeamDataSourceModel) {
+	var team TeamModel
+	mapTeamResponseToModel(ctx, teamResponse, &team)
+	*data = TeamDataSourceModel{
+		Id:                               team.Id,
+		DisplayName:                      team.DisplayName,
+		TimeZoneId:                       team.TimeZoneId,
+		Labels:                           team.Labels,
+		IncidentEngagementReportSettings: team.IncidentEngagementReportSettings,
+		CalendarPublishingSettings:       team.CalendarPublishingSettings,
+	}
+}
+
+func incidentEngagementReportSettingsDataSourceAttribute() schema.Attribute {
+	return attributesOfResource(NewTeam())["incident_engagement_report_settings"]
 }

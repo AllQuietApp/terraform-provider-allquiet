@@ -74,6 +74,15 @@ func (d *UsersDataSource) Schema(ctx context.Context, req datasource.SchemaReque
 							MarkdownDescription: "If the user was provisioned by SCIM, this is the SCIM external ID of the user",
 							Computed:            true,
 						},
+						"phone_number": schema.StringAttribute{
+							MarkdownDescription: "Phone number of the user",
+							Computed:            true,
+							Sensitive:           true,
+						},
+						"time_zone_id": schema.StringAttribute{
+							MarkdownDescription: "The timezone id of the user",
+							Computed:            true,
+						},
 					},
 				},
 			},
@@ -138,11 +147,8 @@ func mapUsersResponseToDataSourceModel(usersResponse *usersDataSourceResponse, d
 	data.Users = make([]UserDataSourceModel, 0, len(usersResponse.Users))
 
 	for _, user := range usersResponse.Users {
-		data.Users = append(data.Users, UserDataSourceModel{
-			Id:             types.StringValue(user.Id),
-			Email:          types.StringValue(user.Email),
-			DisplayName:    types.StringValue(user.DisplayName),
-			ScimExternalId: types.StringValue(user.ScimExternalId),
-		})
+		var item UserDataSourceModel
+		mapUserResponseToDataSourceModel(&user, &item)
+		data.Users = append(data.Users, item)
 	}
 }

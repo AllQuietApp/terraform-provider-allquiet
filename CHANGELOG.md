@@ -12,13 +12,15 @@ FEATURES:
 
 * **New Resource:** `allquiet_service_maintenance`. Applying a maintenance notifies the subscribers of the status pages. (ALL-3036)
 * **New Resource:** `allquiet_organization` for sub-organizations. Set `organization_id` on the provider before you create the first one. (ALL-3033)
-* **New Data Sources:** `allquiet_organization`, `allquiet_organization_membership` and `allquiet_organization_memberships`. (ALL-3033)
+* **New Data Sources:** `allquiet_integration`, `allquiet_outbound_integration`, `allquiet_routing`, `allquiet_service`, `allquiet_status_page`, `allquiet_team_escalations`, `allquiet_organization`, `allquiet_organization_membership`, `allquiet_organization_memberships`, `allquiet_integration_types`, `allquiet_outbound_integration_types`, `allquiet_time_zones`, `allquiet_ip_addresses` and `allquiet_api_key`. (ALL-3033)
 
 ENHANCEMENTS:
 
 * provider: `organization_id` (or the environment variable `ALLQUIET_ORGANIZATION_ID`), needed when the API key covers several organizations. (ALL-3033)
 * resource/allquiet_outbound_integration: read-only attributes `has_valid_configuration`, `is_connected`, `installed_at`, `connected_account_id`, `connected_account_name` and `connected_account_url`. (ALL-3034)
 * resource/allquiet_team_membership, resource/allquiet_organization_membership: `email` as an alternative to `user_id`, which also invites people without an account. (ALL-3033)
+* data-source/allquiet_team, data-source/allquiet_teams: `time_zone_id` and `labels` are filled, and `incident_engagement_report_settings` and `calendar_publishing_settings` are new. (ALL-3033)
+* data-source/allquiet_user, data-source/allquiet_users: `phone_number` and `time_zone_id`. (ALL-3033)
 * resource/allquiet_routing: condition `services`, `ignore_case` on attribute conditions, and actions `comment`, `message_is_public` and `delete_in_relative_in_seconds`. (ALL-3033)
 * resource/allquiet_outbound_integration: `anonymize_outbound_logs`, `slack_settings.disable_tag_on_call_members_in_on_call_message` and the read-only `mattermost_settings.slash_command_url`. (ALL-3033)
 * resource/allquiet_integration: `integration_settings.http_monitoring.log_response_body`. (ALL-3033)

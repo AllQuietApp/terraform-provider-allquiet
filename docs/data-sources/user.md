@@ -31,3 +31,5 @@ data "allquiet_user" "test_by_email" {
 ### Read-Only
 
 - `id` (String) User ID
+- `phone_number` (String, Sensitive) Phone number of the user
+- `time_zone_id` (String) The timezone id of the user

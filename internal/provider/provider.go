@@ -190,6 +190,17 @@ func (p *AllQuietProvider) DataSources(ctx context.Context) []func() datasource.
 		NewOrganizationDataSource,
 		NewOrganizationMembershipDataSource,
 		NewOrganizationMembershipsDataSource,
+		NewIntegrationDataSource,
+		NewOutboundIntegrationDataSource,
+		NewRoutingDataSource,
+		NewServiceDataSource,
+		NewStatusPageDataSource,
+		NewTeamEscalationsDataSource,
+		NewIntegrationTypesDataSource,
+		NewOutboundIntegrationTypesDataSource,
+		NewTimeZonesDataSource,
+		NewIpAddressesDataSource,
+		NewApiKeyDataSource,
 	}
 }
 
