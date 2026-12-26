@@ -10,14 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 )
 
-type teamDataSourceResponse struct {
-	Id          string    `json:"id"`
-	DisplayName string    `json:"displayName"`
-	TimeZoneId  string    `json:"timeZoneId"`
-	Labels      *[]string `json:"labels"`
-}
-
-func (c *AllQuietAPIClient) GetTeamDataSource(ctx context.Context, teamDataSource *TeamDataSourceModel, diagnostics *diag.Diagnostics) (*teamDataSourceResponse, error) {
+func (c *AllQuietAPIClient) GetTeamDataSource(ctx context.Context, teamDataSource *TeamDataSourceModel, diagnostics *diag.Diagnostics) (*teamResponse, error) {
 
 	url := getTeamUrl(teamDataSource, diagnostics)
 	if url == nil {
@@ -38,7 +31,7 @@ func (c *AllQuietAPIClient) GetTeamDataSource(ctx context.Context, teamDataSourc
 		return nil, logErrorResponse(httpResp, nil)
 	}
 
-	var result teamDataSourceResponse
+	var result teamResponse
 	err = json.NewDecoder(httpResp.Body).Decode(&result)
 	if err != nil {
 		return nil, err

@@ -34,6 +34,7 @@ resource "allquiet_team" "my_team" {
 
 ### Optional
 
+- `calendar_publishing_settings` (Attributes) Publishing of the on-call calendar. When not set, the settings in All Quiet stay as they are. (see [below for nested schema](#nestedatt--calendar_publishing_settings))
 - `incident_engagement_report_settings` (Attributes) Settings when to send the incident report for the team (see [below for nested schema](#nestedatt--incident_engagement_report_settings))
 - `labels` (List of String) The labels of the team
 - `time_zone_id` (String) The timezone id, defaults to 'UTC' if not provided. Find all timezone ids [here](https://allquiet.app/api/public/v1/timezone)
@@ -41,6 +42,20 @@ resource "allquiet_team" "my_team" {
 ### Read-Only
 
 - `id` (String) Id
+
+<a id="nestedatt--calendar_publishing_settings"></a>
+### Nested Schema for `calendar_publishing_settings`
+
+Optional:
+
+- `is_published` (Boolean) If true, the on-call calendar can be read at an address that needs no sign-in. Setting it to false ends the address; publishing again creates a new one.
+- `only_include_tier1` (Boolean) If true, the published calendar holds only the first escalation tier.
+
+Read-Only:
+
+- `public_calendar_url_google` (String, Sensitive) The Google address of the published calendar. Whoever has it can read the on-call calendar. Not set while the calendar is not published.
+- `public_calendar_url_outlook` (String, Sensitive) The Outlook address of the published calendar. Whoever has it can read the on-call calendar. Not set while the calendar is not published.
+
 
 <a id="nestedatt--incident_engagement_report_settings"></a>
 ### Nested Schema for `incident_engagement_report_settings`

@@ -31,6 +31,8 @@ type UserDataSourceModel struct {
 	Email          types.String `tfsdk:"email"`
 	DisplayName    types.String `tfsdk:"display_name"`
 	ScimExternalId types.String `tfsdk:"scim_external_id"`
+	PhoneNumber    types.String `tfsdk:"phone_number"`
+	TimeZoneId     types.String `tfsdk:"time_zone_id"`
 }
 
 func (d *UserDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -58,6 +60,15 @@ func (d *UserDataSource) Schema(ctx context.Context, req datasource.SchemaReques
 			"scim_external_id": schema.StringAttribute{
 				MarkdownDescription: "If the user was provisioned by SCIM, this is the SCIM external ID of the user to look up",
 				Optional:            true,
+			},
+			"phone_number": schema.StringAttribute{
+				MarkdownDescription: "Phone number of the user",
+				Computed:            true,
+				Sensitive:           true,
+			},
+			"time_zone_id": schema.StringAttribute{
+				MarkdownDescription: "The timezone id of the user",
+				Computed:            true,
 			},
 		},
 	}
@@ -116,4 +127,6 @@ func mapUserResponseToDataSourceModel(userResponse *userDataSourceResponse, data
 	data.Email = types.StringValue(userResponse.Email)
 	data.DisplayName = types.StringValue(userResponse.DisplayName)
 	data.ScimExternalId = types.StringValue(userResponse.ScimExternalId)
+	data.PhoneNumber = types.StringPointerValue(userResponse.PhoneNumber)
+	data.TimeZoneId = types.StringPointerValue(userResponse.TimeZoneId)
 }

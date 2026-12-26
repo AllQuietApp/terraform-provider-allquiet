@@ -22,6 +22,8 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &TeamMembership{}
 var _ resource.ResourceWithImportState = &TeamMembership{}
+var _ resource.ResourceWithConfigValidators = &TeamMembership{}
+var _ resource.ResourceWithModifyPlan = &TeamMembership{}
 
 func NewTeamMembership() resource.Resource {
 	return &TeamMembership{}
@@ -35,6 +37,7 @@ type TeamMembershipModel struct {
 	Id     types.String `tfsdk:"id"`
 	TeamId types.String `tfsdk:"team_id"`
 	UserId types.String `tfsdk:"user_id"`
+	Email  types.String `tfsdk:"email"`
 	Role   types.String `tfsdk:"role"`
 }
 
@@ -45,7 +48,7 @@ func (r *TeamMembership) Metadata(_ context.Context, req resource.MetadataReques
 func (r *TeamMembership) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		MarkdownDescription: "The user resource represents a user in All Quiet. Users can be members of users and receive notifications for incidents.",
+		MarkdownDescription: "Makes a user a member of a team.",
 
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -59,10 +62,8 @@ func (r *TeamMembership) Schema(ctx context.Context, req resource.SchemaRequest,
 				MarkdownDescription: "The team id that the user is a member of",
 				Required:            true,
 			},
-			"user_id": schema.StringAttribute{
-				MarkdownDescription: "The user id of the user",
-				Required:            true,
-			},
+			"user_id": memberUserIdAttribute(),
+			"email":   memberEmailAttribute(),
 			"role": schema.StringAttribute{
 				Required:            true,
 				MarkdownDescription: "Role of the member. Possible values are: " + strings.Join(ValidTeamMembershipRoles, ", "),
@@ -70,6 +71,14 @@ func (r *TeamMembership) Schema(ctx context.Context, req resource.SchemaRequest,
 			},
 		},
 	}
+}
+
+func (r *TeamMembership) ConfigValidators(_ context.Context) []resource.ConfigValidator {
+	return memberConfigValidators()
+}
+
+func (r *TeamMembership) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planMember(ctx, r.client, req, resp)
 }
 
 func (r *TeamMembership) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -136,6 +145,7 @@ func (r *TeamMembership) Read(ctx context.Context, req resource.ReadRequest, res
 	}
 
 	mapTeamMembershipResponseToModel(userResponse, &data)
+	data.Email = readMemberEmail(data.Email, userResponse.UserId, userResponse.Email)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -190,7 +200,7 @@ func (r *TeamMembership) ImportState(ctx context.Context, req resource.ImportSta
 
 func mapTeamMembershipResponseToModel(response *teamMembershipResponse, data *TeamMembershipModel) {
 	data.Id = types.StringValue(response.Id)
-	data.UserId = types.StringValue(response.UserId)
+	data.UserId = types.StringPointerValue(response.UserId)
 	data.TeamId = types.StringValue(response.TeamId)
 	data.Role = types.StringValue(response.Role)
 }

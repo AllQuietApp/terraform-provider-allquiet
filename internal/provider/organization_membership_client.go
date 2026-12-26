@@ -9,21 +9,24 @@ import (
 )
 
 type organizationMembershipResponse struct {
-	Id     string `json:"id"`
-	UserId string `json:"userId"`
-	Role   string `json:"role"`
+	Id             string  `json:"id"`
+	OrganizationId string  `json:"organizationId"`
+	UserId         *string `json:"userId"`
+	Email          *string `json:"email"`
+	Role           string  `json:"role"`
 }
 
 type organizationMembershipCreateRequest struct {
-	UserId string `json:"userId"`
-	Role   string `json:"role"`
+	UserId *string `json:"userId,omitempty"`
+	Email  *string `json:"email,omitempty"`
+	Role   string  `json:"role"`
 }
 
 func mapOrganizationMembershipCreateRequest(plan *OrganizationMembershipModel) *organizationMembershipCreateRequest {
 	var req organizationMembershipCreateRequest
 
 	req.Role = plan.Role.ValueString()
-	req.UserId = plan.UserId.ValueString()
+	req.UserId, req.Email = createMember(plan.UserId, plan.Email)
 
 	return &req
 }
@@ -68,6 +71,7 @@ func (c *AllQuietAPIClient) DeleteOrganizationMembershipResource(ctx context.Con
 
 func (c *AllQuietAPIClient) UpdateOrganizationMembershipResource(ctx context.Context, id string, data *OrganizationMembershipModel) (*organizationMembershipResponse, error) {
 	reqBody := mapOrganizationMembershipCreateRequest(data)
+	reqBody.UserId, reqBody.Email = data.UserId.ValueStringPointer(), nil
 
 	url := fmt.Sprintf("/organization-membership/%s", url.PathEscape(id))
 	httpResp, err := c.put(ctx, url, reqBody)

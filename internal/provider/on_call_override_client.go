@@ -12,6 +12,7 @@ type onCallOverrideResponse struct {
 	Id                 string    `json:"id"`
 	UserId             string    `json:"userId"`
 	TeamId             *string   `json:"teamId"`
+	EscalationTier     *int64    `json:"escalationTier"`
 	Type               string    `json:"type"`
 	Start              string    `json:"start"`
 	End                string    `json:"end"`
@@ -21,6 +22,7 @@ type onCallOverrideResponse struct {
 type onCallOverrideCreateRequest struct {
 	UserId             string    `json:"userId"`
 	TeamId             *string   `json:"teamId,omitempty"`
+	EscalationTier     *int64    `json:"escalationTier"`
 	Type               string    `json:"type"`
 	Start              string    `json:"start"`
 	End                string    `json:"end"`
@@ -32,6 +34,7 @@ func mapOnCallOverrideCreateRequest(plan *OnCallOverrideModel) *onCallOverrideCr
 
 	req.UserId = plan.UserId.ValueString()
 	req.TeamId = plan.TeamId.ValueStringPointer()
+	req.EscalationTier = plan.EscalationTier.ValueInt64Pointer()
 	req.Type = plan.Type.ValueString()
 	req.Start = plan.Start.ValueString()
 	req.End = plan.End.ValueString()

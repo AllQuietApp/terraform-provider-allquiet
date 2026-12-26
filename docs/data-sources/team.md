@@ -32,5 +32,27 @@ data "allquiet_team" "test" {
 
 ### Read-Only
 
+- `calendar_publishing_settings` (Attributes) Publishing of the on-call calendar. (see [below for nested schema](#nestedatt--calendar_publishing_settings))
 - `id` (String) Team ID
+- `incident_engagement_report_settings` (Attributes) Settings when to send the incident report for the team (see [below for nested schema](#nestedatt--incident_engagement_report_settings))
 - `time_zone_id` (String) The timezone id. Find all timezone ids [here](https://allquiet.app/api/public/v1/timezone)
+
+<a id="nestedatt--calendar_publishing_settings"></a>
+### Nested Schema for `calendar_publishing_settings`
+
+Read-Only:
+
+- `is_published` (Boolean) Whether the on-call calendar can be read at an address that needs no sign-in.
+- `only_include_tier1` (Boolean) Whether the published calendar holds only the first escalation tier.
+- `public_calendar_url_google` (String, Sensitive) The Google address of the published calendar. Whoever has it can read the on-call calendar. Not set while the calendar is not published.
+- `public_calendar_url_outlook` (String, Sensitive) The Outlook address of the published calendar. Whoever has it can read the on-call calendar. Not set while the calendar is not published.
+
+
+<a id="nestedatt--incident_engagement_report_settings"></a>
+### Nested Schema for `incident_engagement_report_settings`
+
+Read-Only:
+
+- `day_of_week` (String) Which day of the week to send the report
+- `disable_weekly_incident_engagement_report` (Boolean) When true, disables the weekly incident engagement report for this team.
+- `time` (String) Time of the day to send the report

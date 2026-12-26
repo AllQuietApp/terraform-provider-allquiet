@@ -5,9 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
+
+const organizationIdQueryParameter = "organizationId"
 
 type AuthTransport struct {
 	APIKey    string
@@ -36,9 +40,10 @@ func (t *AuthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 type AllQuietAPIClient struct {
-	APIKey      string
-	EndpointURL string
-	HTTPClient  *http.Client
+	APIKey         string
+	EndpointURL    string
+	OrganizationId string
+	HTTPClient     *http.Client
 }
 
 func NewAllQuietAPIClient(apiKey, endpointURL string, basicAuth *BasicAuth, providerVersion string) *AllQuietAPIClient {
@@ -79,10 +84,27 @@ func (c *AllQuietAPIClient) newRequest(ctx context.Context, method, path string,
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	c.addOrganizationId(req.URL)
 	return req, nil
 }
 
 // post sends a POST request with the given data as JSON.
+func (c *AllQuietAPIClient) addOrganizationId(requestURL *url.URL) {
+	if c.OrganizationId == "" {
+		return
+	}
+	for name := range requestURL.Query() {
+		if strings.EqualFold(name, organizationIdQueryParameter) {
+			return
+		}
+	}
+	parameter := organizationIdQueryParameter + "=" + url.QueryEscape(c.OrganizationId)
+	if requestURL.RawQuery != "" {
+		parameter = requestURL.RawQuery + "&" + parameter
+	}
+	requestURL.RawQuery = parameter
+}
+
 func (c *AllQuietAPIClient) post(ctx context.Context, path string, data interface{}) (*http.Response, error) {
 
 	tflog.Trace(ctx, "%POST "+path)

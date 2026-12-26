@@ -64,6 +64,7 @@ resource "allquiet_on_call_override" "team_scoped_override" {
 
 ### Optional
 
+- `escalation_tier` (Number) The escalation tier of the team the override applies to, starting with 0 for the first tier. Only with team_id. When not set, the override applies to all tiers.
 - `replacement_user_ids` (List of String) Replacement user ids
 - `team_id` (String) The team id to scope the override to. When specified, the override applies only to the specified team.
 

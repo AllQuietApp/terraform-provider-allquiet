@@ -55,4 +55,6 @@ Read-Only:
 - `display_name` (String, Sensitive) Display name of the user
 - `email` (String, Sensitive) Email address of the user
 - `id` (String) User ID
+- `phone_number` (String, Sensitive) Phone number of the user
 - `scim_external_id` (String) If the user was provisioned by SCIM, this is the SCIM external ID of the user
+- `time_zone_id` (String) The timezone id of the user

@@ -67,6 +67,8 @@ func (d *TeamsDataSource) Schema(ctx context.Context, req datasource.SchemaReque
 							ElementType:         types.StringType,
 							Optional:            true,
 						},
+						"incident_engagement_report_settings": incidentEngagementReportSettingsDataSourceAttribute(),
+						"calendar_publishing_settings":        calendarPublishingSettingsDataSourceAttribute(),
 					},
 				},
 			},
@@ -131,11 +133,8 @@ func mapTeamsResponseToDataSourceModel(ctx context.Context, teamsResponse *teams
 	data.Teams = make([]TeamDataSourceModel, 0, len(teamsResponse.Teams))
 
 	for _, team := range teamsResponse.Teams {
-		data.Teams = append(data.Teams, TeamDataSourceModel{
-			DisplayName: types.StringValue(team.DisplayName),
-			TimeZoneId:  types.StringValue(team.TimeZoneId),
-			Id:          types.StringValue(team.Id),
-			Labels:      MapNullableList(ctx, team.Labels),
-		})
+		var item TeamDataSourceModel
+		mapTeamResponseToDataSourceModel(ctx, &team, &item)
+		data.Teams = append(data.Teams, item)
 	}
 }

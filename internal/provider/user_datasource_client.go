@@ -11,10 +11,12 @@ import (
 )
 
 type userDataSourceResponse struct {
-	Id             string `json:"id"`
-	DisplayName    string `json:"displayName"`
-	Email          string `json:"email"`
-	ScimExternalId string `json:"scimExternalId"`
+	Id             string  `json:"id"`
+	DisplayName    string  `json:"displayName"`
+	Email          string  `json:"email"`
+	ScimExternalId string  `json:"scimExternalId"`
+	PhoneNumber    *string `json:"phoneNumber"`
+	TimeZoneId     *string `json:"timeZoneId"`
 }
 
 func (c *AllQuietAPIClient) GetUserDataSource(ctx context.Context, userDataSource *UserDataSourceModel, diagnostics *diag.Diagnostics) (*userDataSourceResponse, error) {

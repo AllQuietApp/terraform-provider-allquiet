@@ -6,12 +6,16 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 )
 
 type userResponse struct {
 	Id                                    string                                `json:"id"`
 	DisplayName                           string                                `json:"displayName"`
 	Email                                 string                                `json:"email"`
+	UserName                              *string                               `json:"userName"`
+	CalendarPublishingSettings            *calendarPublishingSettingsResponse   `json:"calendarPublishingSettings"`
 	PhoneNumber                           *string                               `json:"phoneNumber"`
 	TimeZoneId                            string                                `json:"timeZoneId"`
 	DisableWeeklyIncidentEngagementReport bool                                  `json:"disableWeeklyIncidentEngagementReport"`
@@ -42,17 +46,21 @@ type incidentNotificationSettingsResponse struct {
 }
 
 type userCreateRequest struct {
-	DisplayName                           string `json:"displayName"`
-	Email                                 string `json:"email"`
-	TimeZoneId                            string `json:"timeZoneId"`
-	DisableWeeklyIncidentEngagementReport *bool  `json:"disableWeeklyIncidentEngagementReport,omitempty"`
+	DisplayName                           string                             `json:"displayName"`
+	Email                                 string                             `json:"email"`
+	UserName                              *string                            `json:"userName,omitempty"`
+	CalendarPublishingSettings            *calendarPublishingSettingsRequest `json:"calendarPublishingSettings,omitempty"`
+	TimeZoneId                            string                             `json:"timeZoneId"`
+	DisableWeeklyIncidentEngagementReport *bool                              `json:"disableWeeklyIncidentEngagementReport,omitempty"`
 }
 
-func mapUserCreateRequest(plan *UserModel) *userCreateRequest {
+func mapUserCreateRequest(ctx context.Context, plan *UserModel, diagnostics *diag.Diagnostics) *userCreateRequest {
 	request := &userCreateRequest{
-		DisplayName: plan.DisplayName.ValueString(),
-		Email:       plan.Email.ValueString(),
-		TimeZoneId:  plan.TimeZoneId.ValueString(),
+		DisplayName:                plan.DisplayName.ValueString(),
+		Email:                      plan.Email.ValueString(),
+		UserName:                   knownStringPointer(plan.UserName),
+		CalendarPublishingSettings: mapCalendarPublishingSettingsRequest(ctx, plan.CalendarPublishingSettings, diagnostics),
+		TimeZoneId:                 plan.TimeZoneId.ValueString(),
 	}
 
 	if !plan.DisableWeeklyIncidentEngagementReport.IsNull() && !plan.DisableWeeklyIncidentEngagementReport.IsUnknown() {
@@ -63,8 +71,8 @@ func mapUserCreateRequest(plan *UserModel) *userCreateRequest {
 	return request
 }
 
-func (c *AllQuietAPIClient) CreateUserResource(ctx context.Context, data *UserModel) (*userResponse, error) {
-	reqBody := mapUserCreateRequest(data)
+func (c *AllQuietAPIClient) CreateUserResource(ctx context.Context, data *UserModel, diagnostics *diag.Diagnostics) (*userResponse, error) {
+	reqBody := mapUserCreateRequest(ctx, data, diagnostics)
 
 	url := "/user"
 	httpResp, err := c.post(ctx, url, reqBody)
@@ -101,8 +109,8 @@ func (c *AllQuietAPIClient) DeleteUserResource(ctx context.Context, id string) e
 	return nil
 }
 
-func (c *AllQuietAPIClient) UpdateUserResource(ctx context.Context, id string, data *UserModel) (*userResponse, error) {
-	reqBody := mapUserCreateRequest(data)
+func (c *AllQuietAPIClient) UpdateUserResource(ctx context.Context, id string, data *UserModel, diagnostics *diag.Diagnostics) (*userResponse, error) {
+	reqBody := mapUserCreateRequest(ctx, data, diagnostics)
 
 	url := fmt.Sprintf("/user/%s", url.PathEscape(id))
 	httpResp, err := c.put(ctx, url, reqBody)

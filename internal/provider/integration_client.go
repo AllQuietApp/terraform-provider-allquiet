@@ -110,6 +110,7 @@ type httpMonitoringResponse struct {
 	OverrideAcceptedStatusCodes        *[]int             `json:"overrideAcceptedStatusCodes"`
 	IgnoreNonHttpErrors                bool               `json:"ignoreNonHttpErrors"`
 	DisableFollowRedirect              bool               `json:"disableFollowRedirect"`
+	LogResponseBody                    bool               `json:"logResponseBody"`
 }
 
 type snoozeSettingsResponse struct {
@@ -281,6 +282,7 @@ func mapHttpMonitoringCreateRequest(plan *HttpMonitoringModel) *httpMonitoringRe
 		OverrideAcceptedStatusCodes:        listInt64ToIntSlice(plan.OverrideAcceptedStatusCodes),
 		IgnoreNonHttpErrors:                plan.IgnoreNonHttpErrors.ValueBool(),
 		DisableFollowRedirect:              plan.DisableFollowRedirect.ValueBool(),
+		LogResponseBody:                    plan.LogResponseBody.ValueBool(),
 	}
 }
 

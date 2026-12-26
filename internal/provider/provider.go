@@ -32,8 +32,9 @@ type AllQuietProvider struct {
 
 // AllQuietProviderModel describes the provider data model.
 type AllQuietProviderModel struct {
-	ApiKey types.String `tfsdk:"api_key"`
-	Region types.String `tfsdk:"api_region"`
+	ApiKey         types.String `tfsdk:"api_key"`
+	Region         types.String `tfsdk:"api_region"`
+	OrganizationId types.String `tfsdk:"organization_id"`
 }
 
 func (p *AllQuietProvider) Metadata(ctx context.Context, req provider.MetadataRequest, resp *provider.MetadataResponse) {
@@ -54,6 +55,11 @@ func (p *AllQuietProvider) Schema(ctx context.Context, req provider.SchemaReques
 				Validators: []validator.String{
 					stringvalidator.OneOf([]string{"us", "eu"}...),
 				},
+			},
+			"organization_id": schema.StringAttribute{
+				MarkdownDescription: "The organization that this provider works in. Required when the API key belongs to several organizations, which is the case for the key of a root organization that has sub-organizations. You can also set it in the `ALLQUIET_ORGANIZATION_ID` environment variable. To manage several organizations, configure one provider with an `alias` per organization. Searches for teams, users, integrations and routings by display name still cover every organization of the API key.",
+				Optional:            true,
+				Validators:          []validator.String{GuidValidator("must be a valid organization id")},
 			},
 		},
 	}
@@ -80,6 +86,14 @@ func (p *AllQuietProvider) Configure(ctx context.Context, req provider.Configure
 		)
 	}
 
+	if config.OrganizationId.IsUnknown() {
+		resp.Diagnostics.AddAttributeWarning(
+			path.Root("organization_id"),
+			"Organization ID is not known yet",
+			"The organization id of the provider is only known after the apply. Until then, data sources of this provider are read without it.",
+		)
+	}
+
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -90,8 +104,14 @@ func (p *AllQuietProvider) Configure(ctx context.Context, req provider.Configure
 	endpoint := os.Getenv("ALLQUIET_ENDPOINT")
 	apiKey := os.Getenv("ALLQUIET_API_KEY")
 
+	organizationId := os.Getenv("ALLQUIET_ORGANIZATION_ID")
+
 	if !config.ApiKey.IsNull() {
 		apiKey = config.ApiKey.ValueString()
+	}
+
+	if !config.OrganizationId.IsNull() {
+		organizationId = config.OrganizationId.ValueString()
 	}
 
 	// If any of the expected configurations are missing, return
@@ -131,6 +151,7 @@ func (p *AllQuietProvider) Configure(ctx context.Context, req provider.Configure
 	}
 
 	client := NewAllQuietAPIClient(apiKey, endpoint, basicAuth, p.version)
+	client.OrganizationId = organizationId
 
 	resp.DataSourceData = client
 	resp.ResourceData = client
@@ -148,6 +169,7 @@ func (p *AllQuietProvider) Resources(ctx context.Context) []func() resource.Reso
 		NewRouting,
 		NewService,
 		NewStatusPage,
+		NewOrganization,
 		NewOrganizationMembership,
 		NewIntegrationMaintenanceWindow,
 		NewServiceMaintenance,
@@ -165,6 +187,20 @@ func (p *AllQuietProvider) DataSources(ctx context.Context) []func() datasource.
 		NewTeamMembershipDataSource,
 		NewTeamMembershipsDataSource,
 		NewOnCallOverridesDataSource,
+		NewOrganizationDataSource,
+		NewOrganizationMembershipDataSource,
+		NewOrganizationMembershipsDataSource,
+		NewIntegrationDataSource,
+		NewOutboundIntegrationDataSource,
+		NewRoutingDataSource,
+		NewServiceDataSource,
+		NewStatusPageDataSource,
+		NewTeamEscalationsDataSource,
+		NewIntegrationTypesDataSource,
+		NewOutboundIntegrationTypesDataSource,
+		NewTimeZonesDataSource,
+		NewIpAddressesDataSource,
+		NewApiKeyDataSource,
 	}
 }
 

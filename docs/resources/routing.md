@@ -422,6 +422,7 @@ Optional:
 - `labels` (List of String) Labels that must appear on the routing team and/or the source integration of the incident. Use labels_match_type to require all listed labels (AND) or any one (OR).
 - `labels_match_type` (String) How labels are combined when multiple are set. Possible values are: all, any
 - `schedule` (Attributes) (see [below for nested schema](#nestedatt--rules--conditions--schedule))
+- `services` (List of String) Service IDs. The rule matches incidents that affect one of these services.
 - `severities` (List of String) Severeties. Possible values are: Critical, Warning, Minor
 - `statuses` (List of String) Statuses. Possible values are: Open, Resolved
 
@@ -435,6 +436,7 @@ Required:
 
 Optional:
 
+- `ignore_case` (Boolean) If true, upper and lower case are treated the same. Defaults to true.
 - `value` (String) The value of the attribute to match with the operator against
 
 
@@ -468,10 +470,13 @@ Optional:
 - `assign_to_teams` (List of String) Will assign the incident to the specified teams.
 - `assign_to_teams_repeat_alerts` (Boolean) If true, notify all assigned users and teams, including those previously notified. If false, only newly assigned users/teams are notified.
 - `change_severity` (String) Will change the severity of the incident. Possible values are: Critical, Warning, Minor
+- `comment` (String) Text that is added to the incident together with the interaction. Only with an add_interaction that takes a comment: Resolved, Investigated, Opened, Escalated, Affects or Commented.
 - `delay_actions_in_minutes` (Number) Delay actions in minutes
+- `delete_in_relative_in_seconds` (Number) Deletes the discarded incident after this number of seconds (0 to 31536000). Only with discard.
 - `discard` (Boolean) If true will discard and delete the incident
 - `exclude_from_uptime_calculation` (Boolean) When true and add_interaction is 'Affects', affected services are excluded from uptime calculation. When false, the incident affects uptime for the selected services.
 - `forward_to_outbound_integrations` (List of String) Will forward to the specified outbound integrations. Only with add_interaction 'Forwarded'.
+- `message_is_public` (Boolean) If true, the comment is shown on the status pages. Only with comment. Defaults to false.
 - `rule_flow_control` (String) If 'Skip' will not evaluate further rules. Possible values are: Continue, Skip
 - `set_attributes` (Attributes List) (see [below for nested schema](#nestedatt--rules--actions--set_attributes))
 - `snooze_for_relative_in_minutes` (Number) Snooze for relative in minutes

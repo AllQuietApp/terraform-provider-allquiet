@@ -30,3 +30,9 @@ resource "allquiet_organization_membership" "my_organization_timothee" {
   user_id = allquiet_user.timothee.id
   role    = "Member"
 }
+
+# Invites an address that has no All Quiet account yet
+resource "allquiet_organization_membership" "my_organization_invitation" {
+  email = "acceptance-tests+invited@allquiet.app"
+  role  = "Member"
+}

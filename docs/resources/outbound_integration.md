@@ -188,6 +188,7 @@ resource "allquiet_outbound_integration" "mattermost_severity_channels" {
 
 ### Optional
 
+- `anonymize_outbound_logs` (Boolean) If true, the logs of the requests to the provider hold no content of the incident. When not set, the value in All Quiet stays as it is.
 - `mattermost_settings` (Attributes) Mattermost-specific settings for the integration. Only applicable when type is 'Mattermost'. (see [below for nested schema](#nestedatt--mattermost_settings))
 - `skip_updating_after_forwarding` (Boolean) If true, the integration will not trigger on updates, once it has been forwarded.
 - `slack_settings` (Attributes) Slack-specific settings for the integration. Only applicable when type is 'Slack'. (see [below for nested schema](#nestedatt--slack_settings))
@@ -222,6 +223,10 @@ Optional:
 - `severity_based_channel_settings` (Attributes) Severity-based channel routing. All three severity lists are required. An empty list disables notifications for that severity; a list of IDs sends only to those channels. Either this or selected_channel_ids must be provided, but not both. (see [below for nested schema](#nestedatt--mattermost_settings--severity_based_channel_settings))
 - `slash_command_token` (String, Sensitive) The Mattermost slash command token. Write-only: it is never read back from All Quiet. Removing the attribute clears it.
 
+Read-Only:
+
+- `slash_command_url` (String) The address to enter in Mattermost as the request URL of the slash command.
+
 <a id="nestedatt--mattermost_settings--severity_based_channel_settings"></a>
 ### Nested Schema for `mattermost_settings.severity_based_channel_settings`
 
@@ -239,6 +244,7 @@ Required:
 Optional:
 
 - `dedicated_channel` (Attributes) Settings for creating a dedicated Slack channel per incident. (see [below for nested schema](#nestedatt--slack_settings--dedicated_channel))
+- `disable_tag_on_call_members_in_on_call_message` (Boolean) If true, on-call members are not tagged in the message that says who is on call.
 - `hide_activity_history` (Boolean) If true, hide activity history in Slack notifications.
 - `is_slack_message_payload_read_only` (Boolean) If true, the Slack message payload will be read-only.
 - `on_call_reminder_channel_ids` (List of String) List of Slack channel IDs for on-call reminders.

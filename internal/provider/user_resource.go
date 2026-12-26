@@ -28,6 +28,7 @@ import (
 var _ resource.Resource = &User{}
 var _ resource.ResourceWithImportState = &User{}
 var _ resource.ResourceWithValidateConfig = &User{}
+var _ resource.ResourceWithModifyPlan = &User{}
 
 const userIncidentNotificationSettingsRemovalMessage = "incident_notification_settings on allquiet_user has been removed. " +
 	"Use the dedicated allquiet_user_incident_notification_settings resource instead. " +
@@ -52,6 +53,8 @@ type UserModel struct {
 	Id                                    types.String                       `tfsdk:"id"`
 	DisplayName                           types.String                       `tfsdk:"display_name"`
 	Email                                 types.String                       `tfsdk:"email"`
+	UserName                              types.String                       `tfsdk:"user_name"`
+	CalendarPublishingSettings            types.Object                       `tfsdk:"calendar_publishing_settings"`
 	PhoneNumber                           types.String                       `tfsdk:"phone_number"`
 	TimeZoneId                            types.String                       `tfsdk:"time_zone_id"`
 	DisableWeeklyIncidentEngagementReport types.Bool                         `tfsdk:"disable_weekly_incident_engagement_report"`
@@ -112,6 +115,17 @@ func (r *User) Schema(ctx context.Context, req resource.SchemaRequest, resp *res
 				)},
 				Sensitive: true,
 			},
+			"user_name": schema.StringAttribute{
+				MarkdownDescription: "The user name. When not set, All Quiet chooses it. It can only be set when the user is created.",
+				Optional:            true,
+				Computed:            true,
+				Sensitive:           true,
+				Validators:          []validator.String{stringvalidator.LengthBetween(1, 100)},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"calendar_publishing_settings": calendarPublishingSettingsSchemaAttribute(),
 			"phone_number": schema.StringAttribute{
 				MarkdownDescription: "Deprecated: this attribute has moved to the dedicated `allquiet_user_incident_notification_settings` resource. " +
 					"Setting it on `allquiet_user` is no longer supported and will result in a plan-time error. " +
@@ -272,6 +286,33 @@ func (r *User) ValidateConfig(ctx context.Context, req resource.ValidateConfigRe
 	}
 }
 
+func (r *User) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var stored, configured types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("user_name"), &stored)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("user_name"), &configured)...)
+
+	var storedEmail, plannedEmail types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("email"), &storedEmail)...)
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("email"), &plannedEmail)...)
+	if configured.IsNull() && !plannedEmail.Equal(storedEmail) {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("user_name"), types.StringUnknown())...)
+	}
+
+	if configured.IsNull() || configured.IsUnknown() || stored.IsNull() || configured.Equal(stored) {
+		return
+	}
+
+	resp.Diagnostics.AddAttributeError(
+		path.Root("user_name"),
+		"user_name cannot be changed",
+		"All Quiet takes the user name only when the user is created. Keep the current value or remove the attribute.",
+	)
+}
+
 func (r *User) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	// Prevent panic if the provider has not been configured.
 	if req.ProviderData == nil {
@@ -302,7 +343,7 @@ func (r *User) Create(ctx context.Context, req resource.CreateRequest, resp *res
 		return
 	}
 
-	userResponse, err := r.client.CreateUserResource(ctx, &data)
+	userResponse, err := r.client.CreateUserResource(ctx, &data, &resp.Diagnostics)
 	if err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create user resource, got error: %s", err))
 		return
@@ -350,7 +391,7 @@ func (r *User) Update(ctx context.Context, req resource.UpdateRequest, resp *res
 		return
 	}
 
-	userResponse, err := r.client.UpdateUserResource(ctx, data.Id.ValueString(), &data)
+	userResponse, err := r.client.UpdateUserResource(ctx, data.Id.ValueString(), &data, &resp.Diagnostics)
 	if err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to update user resource, got error: %s", err))
 		return
@@ -392,6 +433,10 @@ func mapUserResponseToModel(response *userResponse, data *UserModel) {
 	data.Id = types.StringValue(response.Id)
 	data.DisplayName = types.StringValue(response.DisplayName)
 	data.Email = types.StringValue(response.Email)
+	data.CalendarPublishingSettings = mapCalendarPublishingSettingsResponseToModel(response.CalendarPublishingSettings)
+	if response.UserName != nil || data.UserName.IsUnknown() {
+		data.UserName = types.StringPointerValue(response.UserName)
+	}
 	data.TimeZoneId = types.StringValue(response.TimeZoneId)
 	data.DisableWeeklyIncidentEngagementReport = types.BoolValue(response.DisableWeeklyIncidentEngagementReport)
 
