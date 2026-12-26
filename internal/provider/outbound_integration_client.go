@@ -96,8 +96,9 @@ func (c *AllQuietAPIClient) DeleteOutboundIntegrationResource(ctx context.Contex
 	return nil
 }
 
-func (c *AllQuietAPIClient) UpdateOutboundIntegrationResource(ctx context.Context, id string, data *OutboundIntegrationModel) (*outboundIntegrationResponse, error) {
+func (c *AllQuietAPIClient) UpdateOutboundIntegrationResource(ctx context.Context, id string, data *OutboundIntegrationModel, priorState *OutboundIntegrationModel) (*outboundIntegrationResponse, error) {
 	reqBody := mapOutboundIntegrationCreateRequest(data)
+	clearOutboundCredentialsMissingInPlan(reqBody, data, priorState)
 
 	url := fmt.Sprintf("/outbound-integration/%s", url.PathEscape(id))
 	httpResp, err := c.put(ctx, url, reqBody)

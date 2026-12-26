@@ -180,23 +180,23 @@ func TestNormalizeWebhookAuthenticationInState_PlanOmitted(t *testing.T) {
 }
 
 func TestNormalizeWebhookAuthenticationInState_ClearedApiWithNullPrior(t *testing.T) {
-	mapped := mapWebhookAuthenticationResponseToModel(&webhookAuthenticationResponse{Type: "none"})
+	mapped := mapWebhookAuthenticationResponseToModel(&webhookAuthenticationResponse{Type: "none"}, nil)
 	got := normalizeWebhookAuthenticationInState(mapped, nil, false)
 	if got != nil {
 		t.Fatalf("expected nil for cleared api shape, got %#v", got)
 	}
 }
 
-func TestNormalizeWebhookAuthenticationInState_KeepsBearerFromApi(t *testing.T) {
+func TestNormalizeWebhookAuthenticationInState_NeverTakesTheBearerTokenFromTheApi(t *testing.T) {
 	mapped := mapWebhookAuthenticationResponseToModel(&webhookAuthenticationResponse{
 		Type: "bearer",
 		Bearer: &webhookAuthenticationBearerResponse{
 			Token: "secret",
 		},
-	})
+	}, nil)
 	got := normalizeWebhookAuthenticationInState(mapped, nil, false)
-	if got == nil || got.Bearer == nil || got.Bearer.Token.ValueString() != "secret" {
-		t.Fatalf("expected bearer in state, got %#v", got)
+	if got == nil || got.Type.ValueString() != "bearer" || got.Bearer != nil {
+		t.Fatalf("expected type bearer without a token in state, got %#v", got)
 	}
 }
 
@@ -204,7 +204,7 @@ func TestNormalizeWebhookAuthenticationInState_KeepsExplicitNoneInPrior(t *testi
 	prior := &WebhookAuthenticationModel{
 		Type: types.StringValue("none"),
 	}
-	mapped := mapWebhookAuthenticationResponseToModel(&webhookAuthenticationResponse{Type: "none"})
+	mapped := mapWebhookAuthenticationResponseToModel(&webhookAuthenticationResponse{Type: "none"}, nil)
 	got := normalizeWebhookAuthenticationInState(mapped, prior, false)
 	if got == nil || got.Type.ValueString() != "none" {
 		t.Fatalf("expected explicit none in state, got %#v", got)
@@ -232,7 +232,7 @@ func TestMapHttpMonitoringResponseToModel_DisableFollowRedirect(t *testing.T) {
 		DisableFollowRedirect: true,
 	}
 
-	model := mapHttpMonitoringResponseToModel(ctx, response)
+	model := mapHttpMonitoringResponseToModel(ctx, response, nil)
 	if model == nil || model.DisableFollowRedirect.IsNull() || !model.DisableFollowRedirect.ValueBool() {
 		t.Fatalf("expected disable_follow_redirect true, got %#v", model)
 	}

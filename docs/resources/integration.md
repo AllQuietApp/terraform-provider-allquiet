@@ -314,9 +314,9 @@ Required:
 Optional:
 
 - `authentication_type` (String) The authentication type of the http monitoring. Possible values are: Basic, Bearer, None
-- `basic_authentication_password` (String, Sensitive) The basic authentication password of the http monitoring
+- `basic_authentication_password` (String, Sensitive) The basic authentication password of the http monitoring. Write-only: it is never read back from All Quiet. Removing the attribute clears it.
 - `basic_authentication_username` (String, Sensitive) The basic authentication username of the http monitoring
-- `bearer_authentication_token` (String, Sensitive) The bearer authentication token of the http monitoring
+- `bearer_authentication_token` (String, Sensitive) The bearer authentication token of the http monitoring. Write-only: it is never read back from All Quiet. Removing the attribute clears it.
 - `body` (String, Sensitive) The body to send in the http request
 - `content_test` (String) The content test of the http monitoring
 - `content_test_mode` (String) How the response body is compared to content_test. Possible values are: Contains, DoesNotContain, MatchesRegex, DoesNotMatchRegex. Defaults to Contains.
@@ -669,4 +669,4 @@ Optional:
 
 Required:
 
-- `token` (String, Sensitive) The token of the webhook authentication
+- `token` (String, Sensitive) The token of the webhook authentication. Write-only: it is never read back from All Quiet. Removing the `bearer` block clears it.

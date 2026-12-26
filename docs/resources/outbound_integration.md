@@ -215,12 +215,12 @@ Required:
 Optional:
 
 - `base_url` (String) The Mattermost server URL (e.g. https://your-mattermost-server.com).
-- `bot_token` (String, Sensitive) The Mattermost bot token.
+- `bot_token` (String, Sensitive) The Mattermost bot token. Write-only: it is never read back from All Quiet. Removing the attribute clears it.
 - `is_message_read_only` (Boolean) If true, the Mattermost message will be read-only.
 - `selected_channel_ids` (List of String) List of Mattermost channel IDs to send notifications to. Either this or severity_based_channel_settings must be provided, but not both.
 - `selected_team_id` (String) The Mattermost team ID.
 - `severity_based_channel_settings` (Attributes) Severity-based channel routing. All three severity lists are required. An empty list disables notifications for that severity; a list of IDs sends only to those channels. Either this or selected_channel_ids must be provided, but not both. (see [below for nested schema](#nestedatt--mattermost_settings--severity_based_channel_settings))
-- `slash_command_token` (String, Sensitive) The Mattermost slash command token.
+- `slash_command_token` (String, Sensitive) The Mattermost slash command token. Write-only: it is never read back from All Quiet. Removing the attribute clears it.
 
 <a id="nestedatt--mattermost_settings--severity_based_channel_settings"></a>
 ### Nested Schema for `mattermost_settings.severity_based_channel_settings`
