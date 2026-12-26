@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/google/uuid"
@@ -591,4 +592,76 @@ func testAccTeamEscalationsResourceExample() string {
 
 	return RandomizeExample(string(dat))
 
+}
+
+func TestAccTeamEscalationsTierRepeatsUpToTheApiLimit(t *testing.T) {
+	const address = "allquiet_team_escalations.test"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:      testAccTeamEscalationsTierRepeatsConfig(100),
+				ExpectError: regexp.MustCompile(`between\s+0\s+and\s+99`),
+			},
+			{
+				Config: testAccTeamEscalationsTierRepeatsConfig(99),
+				Check:  resource.TestCheckResourceAttr(address, "escalation_tiers.0.repeats", "99"),
+			},
+			{
+				ResourceName:      address,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccTeamEscalationsTierRepeatsConfig(0),
+				Check:  resource.TestCheckResourceAttr(address, "escalation_tiers.0.repeats", "0"),
+			},
+		},
+	})
+}
+
+func testAccTeamEscalationsTierRepeatsConfig(repeats int) string {
+	return fmt.Sprintf(`
+resource "allquiet_team" "test" {
+  display_name = "Tier repeats"
+}
+
+resource "allquiet_team_escalations" "test" {
+  team_id = allquiet_team.test.id
+  escalation_tiers = [
+    {
+      repeats               = %d
+      repeats_after_minutes = 5
+      schedules             = [{ rotations = [{ members = [] }] }]
+    }
+  ]
+}
+`, repeats)
+}
+
+func TestAccTeamEscalationsAllTiersRepeatUpToTheApiLimit(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: `
+resource "allquiet_team" "test" {
+  display_name = "All tiers repeat"
+}
+
+resource "allquiet_team_escalations" "test" {
+  team_id = allquiet_team.test.id
+  tier_settings = {
+    repeats               = 99
+    repeats_after_minutes = 5
+  }
+  escalation_tiers = [{ schedules = [{ rotations = [{ members = [] }] }] }]
+}
+`,
+				Check: resource.TestCheckResourceAttr("allquiet_team_escalations.test", "tier_settings.repeats", "99"),
+			},
+		},
+	})
 }

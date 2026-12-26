@@ -664,7 +664,7 @@ Optional:
 - `auto_escalation_severities` (List of String) Severities that should trigger auto-escalation. Possible values are: Critical, Warning, Minor
 - `auto_escalation_stop_mode` (String) When the escalation should be stopped. Possible values are: resolved, acknowledged
 - `auto_escalation_time_filters` (Attributes List) Time filters in which auto-escalation should be triggered. (see [below for nested schema](#nestedatt--escalation_tiers--auto_escalation_time_filters))
-- `repeats` (Number) How many times the rotation should repeat.
+- `repeats` (Number) How many times this tier should repeat, from 0 to 99.
 - `repeats_after_minutes` (Number) How many minutes after the rotation should repeat.
 - `repeats_stop_mode` (String) When this tier should stop being repeated. Possible values are: resolved, acknowledged
 
@@ -775,6 +775,6 @@ Optional:
 
 Optional:
 
-- `repeats` (Number) How many times all tiers should repeat.
+- `repeats` (Number) How many times all tiers should repeat, from 0 to 99.
 - `repeats_after_minutes` (Number) How many minutes after the last tier all tiers should repeat.
 - `repeats_stop_mode` (String) When all tiers should stop repeating. Possible values are: resolved, acknowledged
