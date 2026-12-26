@@ -42,6 +42,12 @@ type OutboundIntegrationModel struct {
 	TeamConnectionSettings      *TeamConnectionSettings `tfsdk:"team_connection_settings"`
 	SlackSettings               *SlackSettings          `tfsdk:"slack_settings"`
 	MattermostSettings          *MattermostSettings     `tfsdk:"mattermost_settings"`
+	HasValidConfiguration       types.Bool              `tfsdk:"has_valid_configuration"`
+	IsConnected                 types.Bool              `tfsdk:"is_connected"`
+	InstalledAt                 types.String            `tfsdk:"installed_at"`
+	ConnectedAccountId          types.String            `tfsdk:"connected_account_id"`
+	ConnectedAccountName        types.String            `tfsdk:"connected_account_name"`
+	ConnectedAccountUrl         types.String            `tfsdk:"connected_account_url"`
 }
 
 func (r *OutboundIntegration) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -80,6 +86,30 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 			"skip_updating_after_forwarding": schema.BoolAttribute{
 				MarkdownDescription: "If true, the integration will not trigger on updates, once it has been forwarded.",
 				Optional:            true,
+				Computed:            true,
+			},
+			"has_valid_configuration": schema.BoolAttribute{
+				MarkdownDescription: "Whether the integration is configured completely enough to deliver. `false`, for example, while a type that needs a connection is not connected yet.",
+				Computed:            true,
+			},
+			"is_connected": schema.BoolAttribute{
+				MarkdownDescription: "Whether All Quiet is connected to the provider, for example to the Slack workspace. Terraform cannot make the connection: an administrator makes it in the All Quiet web app or with a one-time link from the Public API, and the next refresh shows it. Not set for types that need no connection.",
+				Computed:            true,
+			},
+			"installed_at": schema.StringAttribute{
+				MarkdownDescription: "When the connection to the provider was made (RFC3339 format). Not set while the integration is not connected.",
+				Computed:            true,
+			},
+			"connected_account_id": schema.StringAttribute{
+				MarkdownDescription: "The provider's id of the connected account, for example the Slack workspace id. Not set for providers that report none.",
+				Computed:            true,
+			},
+			"connected_account_name": schema.StringAttribute{
+				MarkdownDescription: "The provider's name of the connected account, for example the Slack workspace name. Not set for providers that report none.",
+				Computed:            true,
+			},
+			"connected_account_url": schema.StringAttribute{
+				MarkdownDescription: "The address of the connected account where it is specific to the customer, for example the Salesforce instance URL.",
 				Computed:            true,
 			},
 			"team_connection_settings": schema.SingleNestedAttribute{
@@ -407,6 +437,29 @@ func mapOutboundIntegrationResponseToModel(ctx context.Context, response *outbou
 
 	data.SlackSettings = MapSlackSettingsResponseToModel(ctx, response.SlackSettings)
 	data.MattermostSettings = MapMattermostSettingsResponseToModel(ctx, response.MattermostSettings)
+	data.HasValidConfiguration = types.BoolPointerValue(response.HasValidConfiguration)
+	mapOutboundIntegrationConnectionToModel(response.Connection, data)
+}
+
+func mapOutboundIntegrationConnectionToModel(connection *outboundIntegrationConnection, data *OutboundIntegrationModel) {
+	if connection == nil {
+		connection = &outboundIntegrationConnection{}
+	}
+	account := connection.Provider
+	if account == nil {
+		account = &outboundIntegrationConnectionProvider{}
+	}
+
+	isConnected := connection.IsConnected
+	if isConnected == nil {
+		isConnected = connection.HasAccessToken
+	}
+
+	data.IsConnected = types.BoolPointerValue(isConnected)
+	data.InstalledAt = types.StringPointerValue(connection.InstalledAt)
+	data.ConnectedAccountId = types.StringPointerValue(account.Id)
+	data.ConnectedAccountName = types.StringPointerValue(account.Name)
+	data.ConnectedAccountUrl = types.StringPointerValue(account.Url)
 }
 
 type SlackSettings struct {

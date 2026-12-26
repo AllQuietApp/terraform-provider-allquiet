@@ -16,8 +16,23 @@ type outboundIntegrationResponse struct {
 	TriggersOnlyOnForwarded     *bool
 	SkipUpdatingAfterForwarding *bool
 	TeamConnectionSettings      *teamConnectionSettings
-	SlackSettings               *slackSettings      `json:"slackSettings"`
-	MattermostSettings          *mattermostSettings `json:"mattermostSettings"`
+	SlackSettings               *slackSettings                 `json:"slackSettings"`
+	MattermostSettings          *mattermostSettings            `json:"mattermostSettings"`
+	HasValidConfiguration       *bool                          `json:"hasValidConfiguration"`
+	Connection                  *outboundIntegrationConnection `json:"connection"`
+}
+
+type outboundIntegrationConnection struct {
+	InstalledAt    *string                                `json:"installedAt"`
+	HasAccessToken *bool                                  `json:"hasAccessToken"`
+	IsConnected    *bool                                  `json:"isConnected"`
+	Provider       *outboundIntegrationConnectionProvider `json:"provider"`
+}
+
+type outboundIntegrationConnectionProvider struct {
+	Id   *string `json:"id"`
+	Name *string `json:"name"`
+	Url  *string `json:"url"`
 }
 
 type outboundIntegrationCreateRequest struct {

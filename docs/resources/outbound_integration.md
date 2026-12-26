@@ -196,7 +196,13 @@ resource "allquiet_outbound_integration" "mattermost_severity_channels" {
 
 ### Read-Only
 
+- `connected_account_id` (String) The provider's id of the connected account, for example the Slack workspace id. Not set for providers that report none.
+- `connected_account_name` (String) The provider's name of the connected account, for example the Slack workspace name. Not set for providers that report none.
+- `connected_account_url` (String) The address of the connected account where it is specific to the customer, for example the Salesforce instance URL.
+- `has_valid_configuration` (Boolean) Whether the integration is configured completely enough to deliver. `false`, for example, while a type that needs a connection is not connected yet.
 - `id` (String) Id
+- `installed_at` (String) When the connection to the provider was made (RFC3339 format). Not set while the integration is not connected.
+- `is_connected` (Boolean) Whether All Quiet is connected to the provider, for example to the Slack workspace. Terraform cannot make the connection: an administrator makes it in the All Quiet web app or with a one-time link from the Public API, and the next refresh shows it. Not set for types that need no connection.
 
 <a id="nestedatt--mattermost_settings"></a>
 ### Nested Schema for `mattermost_settings`
