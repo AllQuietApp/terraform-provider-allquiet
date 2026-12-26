@@ -45,7 +45,8 @@ type webhookAuthenticationResponse struct {
 }
 
 type webhookAuthenticationBearerResponse struct {
-	Token string `json:"token"`
+	Token    string `json:"token"`
+	HasToken *bool  `json:"hasToken,omitempty"`
 }
 
 type integrationSettingsResponse struct {
@@ -95,6 +96,8 @@ type httpMonitoringResponse struct {
 	BasicAuthenticationUsername        *string            `json:"basicAuthenticationUsername"`
 	BasicAuthenticationPassword        *string            `json:"basicAuthenticationPassword"`
 	BearerAuthenticationToken          *string            `json:"bearerAuthenticationToken"`
+	HasBasicAuthenticationPassword     *bool              `json:"hasBasicAuthenticationPassword,omitempty"`
+	HasBearerAuthenticationToken       *bool              `json:"hasBearerAuthenticationToken,omitempty"`
 	Headers                            *map[string]string `json:"headers"`
 	Body                               *string            `json:"body"`
 	IsPaused                           bool               `json:"isPaused"`
@@ -145,6 +148,9 @@ func mapIntegrationUpdateRequest(plan *IntegrationModel, priorState *Integration
 		priorWebhookAuth = priorState.WebhookAuthentication
 	}
 	request.WebhookAuthentication = mapWebhookAuthenticationUpdateRequest(plan.WebhookAuthentication, priorWebhookAuth)
+	if priorState != nil {
+		clearInboundCredentialsMissingInPlan(request, plan, priorState)
+	}
 	return request
 }
 

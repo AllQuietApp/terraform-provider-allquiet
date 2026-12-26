@@ -259,12 +259,12 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 						Optional:            true,
 					},
 					"bot_token": schema.StringAttribute{
-						MarkdownDescription: "The Mattermost bot token.",
+						MarkdownDescription: "The Mattermost bot token. Write-only: it is never read back from All Quiet. Removing the attribute clears it.",
 						Optional:            true,
 						Sensitive:           true,
 					},
 					"slash_command_token": schema.StringAttribute{
-						MarkdownDescription: "The Mattermost slash command token.",
+						MarkdownDescription: "The Mattermost slash command token. Write-only: it is never read back from All Quiet. Removing the attribute clears it.",
 						Optional:            true,
 						Sensitive:           true,
 					},
@@ -369,20 +369,23 @@ func (r *OutboundIntegration) Read(ctx context.Context, req resource.ReadRequest
 	}
 
 	mapOutboundIntegrationResponseToModel(ctx, integrationResponse, &data)
+	dropOutboundCredentialsRemovedElsewhere(integrationResponse, &data)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
 func (r *OutboundIntegration) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var data OutboundIntegrationModel
+	var priorState OutboundIntegrationModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &priorState)...)
 
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	integrationResponse, err := r.client.UpdateOutboundIntegrationResource(ctx, data.Id.ValueString(), &data)
+	integrationResponse, err := r.client.UpdateOutboundIntegrationResource(ctx, data.Id.ValueString(), &data, &priorState)
 	if err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to update integration resource, got error: %s", err))
 		return
@@ -436,7 +439,7 @@ func mapOutboundIntegrationResponseToModel(ctx context.Context, response *outbou
 	}
 
 	data.SlackSettings = MapSlackSettingsResponseToModel(ctx, response.SlackSettings)
-	data.MattermostSettings = MapMattermostSettingsResponseToModel(ctx, response.MattermostSettings)
+	data.MattermostSettings = MapMattermostSettingsResponseToModel(ctx, response.MattermostSettings, data.MattermostSettings)
 	data.HasValidConfiguration = types.BoolPointerValue(response.HasValidConfiguration)
 	mapOutboundIntegrationConnectionToModel(response.Connection, data)
 }
@@ -550,6 +553,8 @@ type mattermostSettings struct {
 	BaseUrl                       *string                                 `json:"baseUrl"`
 	BotToken                      *string                                 `json:"botToken"`
 	SlashCommandToken             *string                                 `json:"slashCommandToken"`
+	HasBotToken                   *bool                                   `json:"hasBotToken,omitempty"`
+	HasSlashCommandToken          *bool                                   `json:"hasSlashCommandToken,omitempty"`
 	SelectedChannelIds            *[]string                               `json:"selectedChannelIds"`
 	SeverityBasedChannelSettings  *mattermostSeverityBasedChannelSettings `json:"severityBasedChannelSettings"`
 	SelectedTeamId                *string                                 `json:"selectedTeamId"`
@@ -665,7 +670,7 @@ func MapMattermostSettingsToRequest(settings *MattermostSettings) *mattermostSet
 	return result
 }
 
-func MapMattermostSettingsResponseToModel(ctx context.Context, settings *mattermostSettings) *MattermostSettings {
+func MapMattermostSettingsResponseToModel(ctx context.Context, settings *mattermostSettings, prior *MattermostSettings) *MattermostSettings {
 	if settings == nil {
 		return nil
 	}
@@ -674,23 +679,26 @@ func MapMattermostSettingsResponseToModel(ctx context.Context, settings *matterm
 	hasSendIncidents := settings.SendIncidentsToMattermost != nil && *settings.SendIncidentsToMattermost
 	hasCreateIncidents := settings.CreateIncidentsFromMattermost != nil && *settings.CreateIncidentsFromMattermost
 	hasBaseUrl := settings.BaseUrl != nil && *settings.BaseUrl != ""
-	hasBotToken := settings.BotToken != nil && *settings.BotToken != ""
-	hasSlashCommandToken := settings.SlashCommandToken != nil && *settings.SlashCommandToken != ""
+	hasPrior := prior != nil
 	hasSelectedChannelIds := settings.SelectedChannelIds != nil && len(*settings.SelectedChannelIds) > 0
 	hasSeverityBased := settings.SeverityBasedChannelSettings != nil
 	hasSelectedTeamId := settings.SelectedTeamId != nil && *settings.SelectedTeamId != ""
 	hasIsMessageReadOnly := settings.IsMessageReadOnly != nil
 
-	if !hasSendIncidents && !hasCreateIncidents && !hasBaseUrl && !hasBotToken && !hasSlashCommandToken && !hasSelectedChannelIds && !hasSeverityBased && !hasSelectedTeamId && !hasIsMessageReadOnly {
+	if !hasSendIncidents && !hasCreateIncidents && !hasBaseUrl && !hasPrior && !hasSelectedChannelIds && !hasSeverityBased && !hasSelectedTeamId && !hasIsMessageReadOnly {
 		return nil
+	}
+
+	if prior == nil {
+		prior = &MattermostSettings{}
 	}
 
 	result := &MattermostSettings{
 		SendIncidentsToMattermost:     types.BoolPointerValue(settings.SendIncidentsToMattermost),
 		CreateIncidentsFromMattermost: types.BoolPointerValue(settings.CreateIncidentsFromMattermost),
 		BaseUrl:                       types.StringPointerValue(settings.BaseUrl),
-		BotToken:                      types.StringPointerValue(settings.BotToken),
-		SlashCommandToken:             types.StringPointerValue(settings.SlashCommandToken),
+		BotToken:                      prior.BotToken,
+		SlashCommandToken:             prior.SlashCommandToken,
 		SelectedChannelIds:            MapNullableList(ctx, settings.SelectedChannelIds),
 		SelectedTeamId:                types.StringPointerValue(settings.SelectedTeamId),
 		IsMessageReadOnly:             types.BoolPointerValue(settings.IsMessageReadOnly),

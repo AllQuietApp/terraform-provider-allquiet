@@ -268,7 +268,7 @@ func (r *Integration) Schema(ctx context.Context, req resource.SchemaRequest, re
 						Optional:            true,
 						Attributes: map[string]schema.Attribute{
 							"token": schema.StringAttribute{
-								MarkdownDescription: "The token of the webhook authentication",
+								MarkdownDescription: "The token of the webhook authentication. Write-only: it is never read back from All Quiet. Removing the `bearer` block clears it.",
 								Required:            true,
 								Sensitive:           true,
 							},
@@ -331,12 +331,12 @@ func (r *Integration) Schema(ctx context.Context, req resource.SchemaRequest, re
 								Sensitive:           true,
 							},
 							"basic_authentication_password": schema.StringAttribute{
-								MarkdownDescription: "The basic authentication password of the http monitoring",
+								MarkdownDescription: "The basic authentication password of the http monitoring. Write-only: it is never read back from All Quiet. Removing the attribute clears it.",
 								Optional:            true,
 								Sensitive:           true,
 							},
 							"bearer_authentication_token": schema.StringAttribute{
-								MarkdownDescription: "The bearer authentication token of the http monitoring",
+								MarkdownDescription: "The bearer authentication token of the http monitoring. Write-only: it is never read back from All Quiet. Removing the attribute clears it.",
 								Optional:            true,
 								Sensitive:           true,
 							},
@@ -618,6 +618,7 @@ func (r *Integration) Read(ctx context.Context, req resource.ReadRequest, resp *
 	priorWebhookAuth := data.WebhookAuthentication
 	priorSettings := data.IntegrationSettings
 	mapIntegrationResponseToModel(ctx, integrationResponse, &data, priorSettings)
+	dropInboundCredentialsRemovedElsewhere(integrationResponse, &data)
 	data.WebhookAuthentication = normalizeWebhookAuthenticationInState(data.WebhookAuthentication, priorWebhookAuth, false)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -694,7 +695,7 @@ func mapIntegrationResponseToModel(ctx context.Context, response *integrationRes
 	data.WebhookUrl = types.StringPointerValue(response.WebhookUrl)
 	data.SnoozeSettings = mapSnoozeSettingsResponseToModel(ctx, response.SnoozeSettings)
 	data.NoiseLimitInSeconds = types.Int64PointerValue(response.NoiseLimitInSeconds)
-	data.WebhookAuthentication = mapWebhookAuthenticationResponseToModel(response.WebhookAuthentication)
+	data.WebhookAuthentication = mapWebhookAuthenticationResponseToModel(response.WebhookAuthentication, data.WebhookAuthentication)
 	data.IntegrationSettings = mapIntegrationSettingsResponseToModel(ctx, response.IntegrationSettings, priorSettings)
 }
 
@@ -704,7 +705,9 @@ func mapIntegrationSettingsResponseToModel(ctx context.Context, response *integr
 	}
 
 	var priorTwilio *TwilioSettingsModel
+	var priorHttpMonitoring *HttpMonitoringModel
 	if priorSettings != nil {
+		priorHttpMonitoring = priorSettings.HttpMonitoring
 		priorTwilio = priorSettings.Twilio
 	}
 
@@ -718,7 +721,7 @@ func mapIntegrationSettingsResponseToModel(ctx context.Context, response *integr
 	}
 
 	return &IntegrationSettingsModel{
-		HttpMonitoring:   mapHttpMonitoringResponseToModel(ctx, response.HttpMonitoring),
+		HttpMonitoring:   mapHttpMonitoringResponseToModel(ctx, response.HttpMonitoring, priorHttpMonitoring),
 		HeartbeatMonitor: mapHeartbeatMonitorResponseToModel(response.HeartbeatMonitor),
 		CronjobMonitor:   mapCronjobMonitorResponseToModel(response.CronjobMonitor),
 		PingMonitor:      mapPingMonitorResponseToModel(response.PingMonitor),
@@ -781,9 +784,12 @@ func mapCronjobMonitorResponseToModel(response *cronjobMonitorResponse) *Cronjob
 	}
 }
 
-func mapHttpMonitoringResponseToModel(ctx context.Context, response *httpMonitoringResponse) *HttpMonitoringModel {
+func mapHttpMonitoringResponseToModel(ctx context.Context, response *httpMonitoringResponse, prior *HttpMonitoringModel) *HttpMonitoringModel {
 	if response == nil {
 		return nil
+	}
+	if prior == nil {
+		prior = &HttpMonitoringModel{}
 	}
 
 	return &HttpMonitoringModel{
@@ -794,8 +800,8 @@ func mapHttpMonitoringResponseToModel(ctx context.Context, response *httpMonitor
 		IntervalInSeconds:                  types.Int64Value(response.IntervalInSeconds),
 		AuthenticationType:                 types.StringPointerValue(response.AuthenticationType),
 		BasicAuthenticationUsername:        types.StringPointerValue(response.BasicAuthenticationUsername),
-		BasicAuthenticationPassword:        types.StringPointerValue(response.BasicAuthenticationPassword),
-		BearerAuthenticationToken:          types.StringPointerValue(response.BearerAuthenticationToken),
+		BasicAuthenticationPassword:        prior.BasicAuthenticationPassword,
+		BearerAuthenticationToken:          prior.BearerAuthenticationToken,
 		Headers:                            mapHeadersResponseToModel(response.Headers),
 		Body:                               types.StringPointerValue(response.Body),
 		IsPaused:                           types.BoolValue(response.IsPaused),
@@ -831,15 +837,20 @@ func mapHeadersResponseToModel(response *map[string]string) types.Map {
 	return val
 }
 
-func mapWebhookAuthenticationResponseToModel(response *webhookAuthenticationResponse) *WebhookAuthenticationModel {
+func mapWebhookAuthenticationResponseToModel(response *webhookAuthenticationResponse, prior *WebhookAuthenticationModel) *WebhookAuthenticationModel {
 	if response == nil {
 		return nil
+	}
+
+	var bearer *BearerModel
+	if prior != nil {
+		bearer = prior.Bearer
 	}
 
 	return &WebhookAuthenticationModel{
 		Type:            types.StringValue(response.Type),
 		PrivateIpFilter: types.StringPointerValue(response.PrivateIpFilter),
-		Bearer:          mapBearerResponseToModel(response.Bearer),
+		Bearer:          bearer,
 	}
 }
 
@@ -884,16 +895,6 @@ func webhookAuthenticationModelIsAbsentEffectively(model *WebhookAuthenticationM
 		return false
 	}
 	return true
-}
-
-func mapBearerResponseToModel(response *webhookAuthenticationBearerResponse) *BearerModel {
-	if response == nil {
-		return nil
-	}
-
-	return &BearerModel{
-		Token: types.StringValue(response.Token),
-	}
 }
 
 func mapSnoozeSettingsResponseToModel(ctx context.Context, response *snoozeSettingsResponse) *SnoozeSettingsModel {

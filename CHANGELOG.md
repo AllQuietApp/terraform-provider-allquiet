@@ -1,3 +1,18 @@
-## 0.1.0 (Unreleased)
+## 3.3.0 (Unreleased)
+
+UPGRADE NOTES:
+
+* **Minimum version for credentials.** The All Quiet API will stop returning credentials that you supply. From then on, a resource that holds one of the credentials below needs provider version 3.3.0 or later; an older version gets an error that asks you to upgrade. See the guide "Upgrading to version 3.3".
+* The provider no longer reads these attributes back from All Quiet. The state keeps the value of your configuration:
+  * `allquiet_outbound_integration`: `mattermost_settings.bot_token`, `mattermost_settings.slash_command_token`
+  * `allquiet_integration`: `integration_settings.http_monitoring.basic_authentication_password`, `integration_settings.http_monitoring.bearer_authentication_token`, `webhook_authentication.bearer.token`
+* After an import these attributes are empty until the next apply sets them from your configuration.
 
 FEATURES:
+
+* **New Resource:** `allquiet_service_maintenance`. Applying a maintenance notifies the subscribers of the status pages. (ALL-3036)
+
+ENHANCEMENTS:
+
+* resource/allquiet_outbound_integration: read-only attributes `has_valid_configuration`, `is_connected`, `installed_at`, `connected_account_id`, `connected_account_name` and `connected_account_url`. (ALL-3034)
+* resource/allquiet_team_escalations: `repeats` of a tier and of `tier_settings` accept 0 to 99. (ALL-3035)
