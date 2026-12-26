@@ -126,6 +126,15 @@ func MapListOrEmpty(ctx context.Context, stringArray *[]string) types.List {
 	return mapNullableListWithEmpty(ctx, stringArray)
 }
 
+// knownStringPointer returns nil for a null and for an unknown value. ValueStringPointer returns a pointer to
+// an empty string for an unknown one, which the API takes as a value.
+func knownStringPointer(value types.String) *string {
+	if value.IsUnknown() {
+		return nil
+	}
+	return value.ValueStringPointer()
+}
+
 // BoolPointerWithDefaultTrue returns types.BoolValue(true) when v is nil (API omitted field),
 // otherwise returns the value. Use for optional bool attributes whose schema default is true.
 func BoolPointerWithDefaultTrue(v *bool) types.Bool {
