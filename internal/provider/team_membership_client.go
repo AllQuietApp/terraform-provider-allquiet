@@ -9,16 +9,18 @@ import (
 )
 
 type teamMembershipResponse struct {
-	Id     string `json:"id"`
-	UserId string `json:"userId"`
-	Role   string `json:"role"`
-	TeamId string `json:"teamId"`
+	Id     string  `json:"id"`
+	UserId *string `json:"userId"`
+	Email  *string `json:"email"`
+	Role   string  `json:"role"`
+	TeamId string  `json:"teamId"`
 }
 
 type teamMembershipCreateRequest struct {
-	UserId string `json:"userId"`
-	Role   string `json:"role"`
-	TeamId string `json:"teamId"`
+	UserId *string `json:"userId,omitempty"`
+	Email  *string `json:"email,omitempty"`
+	Role   string  `json:"role"`
+	TeamId string  `json:"teamId"`
 }
 
 func mapTeamMembershipCreateRequest(plan *TeamMembershipModel) *teamMembershipCreateRequest {
@@ -26,7 +28,7 @@ func mapTeamMembershipCreateRequest(plan *TeamMembershipModel) *teamMembershipCr
 
 	req.Role = plan.Role.ValueString()
 	req.TeamId = plan.TeamId.ValueString()
-	req.UserId = plan.UserId.ValueString()
+	req.UserId, req.Email = createMember(plan.UserId, plan.Email)
 
 	return &req
 }
@@ -71,6 +73,7 @@ func (c *AllQuietAPIClient) DeleteTeamMembershipResource(ctx context.Context, id
 
 func (c *AllQuietAPIClient) UpdateTeamMembershipResource(ctx context.Context, id string, data *TeamMembershipModel) (*teamMembershipResponse, error) {
 	reqBody := mapTeamMembershipCreateRequest(data)
+	reqBody.UserId, reqBody.Email = data.UserId.ValueStringPointer(), nil
 
 	url := fmt.Sprintf("/team-membership/%s", url.PathEscape(id))
 	httpResp, err := c.put(ctx, url, reqBody)

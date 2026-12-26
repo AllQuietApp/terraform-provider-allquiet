@@ -11,11 +11,14 @@ UPGRADE NOTES:
 FEATURES:
 
 * **New Resource:** `allquiet_service_maintenance`. Applying a maintenance notifies the subscribers of the status pages. (ALL-3036)
+* **New Resource:** `allquiet_organization` for sub-organizations. Set `organization_id` on the provider before you create the first one. (ALL-3033)
+* **New Data Sources:** `allquiet_organization`, `allquiet_organization_membership` and `allquiet_organization_memberships`. (ALL-3033)
 
 ENHANCEMENTS:
 
 * provider: `organization_id` (or the environment variable `ALLQUIET_ORGANIZATION_ID`), needed when the API key covers several organizations. (ALL-3033)
 * resource/allquiet_outbound_integration: read-only attributes `has_valid_configuration`, `is_connected`, `installed_at`, `connected_account_id`, `connected_account_name` and `connected_account_url`. (ALL-3034)
+* resource/allquiet_team_membership, resource/allquiet_organization_membership: `email` as an alternative to `user_id`, which also invites people without an account. (ALL-3033)
 * resource/allquiet_routing: condition `services`, `ignore_case` on attribute conditions, and actions `comment`, `message_is_public` and `delete_in_relative_in_seconds`. (ALL-3033)
 * resource/allquiet_outbound_integration: `anonymize_outbound_logs`, `slack_settings.disable_tag_on_call_members_in_on_call_message` and the read-only `mattermost_settings.slash_command_url`. (ALL-3033)
 * resource/allquiet_integration: `integration_settings.http_monitoring.log_response_body`. (ALL-3033)
