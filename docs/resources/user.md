@@ -38,14 +38,30 @@ resource "allquiet_user" "taylor" {
 
 ### Optional
 
+- `calendar_publishing_settings` (Attributes) Publishing of the on-call calendar. When not set, the settings in All Quiet stay as they are. (see [below for nested schema](#nestedatt--calendar_publishing_settings))
 - `disable_weekly_incident_engagement_report` (Boolean) When true, the user will not receive the weekly incident engagement summary by email.
 - `incident_notification_settings` (Attributes, Deprecated) Deprecated: this attribute has been split out into the dedicated `allquiet_user_incident_notification_settings` resource. Setting it on `allquiet_user` is no longer supported and will result in a plan-time error. Existing data on the backend is preserved when you remove this block. (see [below for nested schema](#nestedatt--incident_notification_settings))
 - `phone_number` (String, Sensitive, Deprecated) Deprecated: this attribute has moved to the dedicated `allquiet_user_incident_notification_settings` resource. Setting it on `allquiet_user` is no longer supported and will result in a plan-time error. Existing data on the backend is preserved when you remove this attribute.
 - `time_zone_id` (String) The timezone id, defaults to 'UTC' if not provided. Find all timezone ids [here](https://allquiet.app/api/public/v1/timezone)
+- `user_name` (String, Sensitive) The user name. When not set, All Quiet chooses it. It can only be set when the user is created.
 
 ### Read-Only
 
 - `id` (String) Id
+
+<a id="nestedatt--calendar_publishing_settings"></a>
+### Nested Schema for `calendar_publishing_settings`
+
+Optional:
+
+- `is_published` (Boolean) If true, the on-call calendar can be read at an address that needs no sign-in. Setting it to false ends the address; publishing again creates a new one.
+- `only_include_tier1` (Boolean) If true, the published calendar holds only the first escalation tier.
+
+Read-Only:
+
+- `public_calendar_url_google` (String, Sensitive) The Google address of the published calendar. Whoever has it can read the on-call calendar. Not set while the calendar is not published.
+- `public_calendar_url_outlook` (String, Sensitive) The Outlook address of the published calendar. Whoever has it can read the on-call calendar. Not set while the calendar is not published.
+
 
 <a id="nestedatt--incident_notification_settings"></a>
 ### Nested Schema for `incident_notification_settings`

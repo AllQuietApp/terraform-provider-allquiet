@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -36,6 +37,7 @@ type OnCallOverrideModel struct {
 	Id                 types.String `tfsdk:"id"`
 	UserId             types.String `tfsdk:"user_id"`
 	TeamId             types.String `tfsdk:"team_id"`
+	EscalationTier     types.Int64  `tfsdk:"escalation_tier"`
 	Type               types.String `tfsdk:"type"`
 	Start              types.String `tfsdk:"start"`
 	End                types.String `tfsdk:"end"`
@@ -73,6 +75,11 @@ func (r *OnCallOverride) Schema(ctx context.Context, req resource.SchemaRequest,
 				MarkdownDescription: "The team id to scope the override to. When specified, the override applies only to the specified team.",
 				Optional:            true,
 				Validators:          []validator.String{GuidValidator("Not a valid GUID")},
+			},
+			"escalation_tier": schema.Int64Attribute{
+				MarkdownDescription: "The escalation tier of the team the override applies to, starting with 0 for the first tier. Only with team_id. When not set, the override applies to all tiers.",
+				Optional:            true,
+				Validators:          []validator.Int64{int64validator.Between(0, 99)},
 			},
 			"type": schema.StringAttribute{
 				MarkdownDescription: "Type of the override. Possible values are: " + strings.Join(ValidOnCallOverrideTypes, ", "),
@@ -226,6 +233,7 @@ func mapOnCallOverrideResponseToModel(ctx context.Context, response *onCallOverr
 	data.Id = types.StringValue(response.Id)
 	data.UserId = types.StringValue(response.UserId)
 	data.TeamId = types.StringPointerValue(response.TeamId)
+	data.EscalationTier = types.Int64PointerValue(response.EscalationTier)
 	data.Type = types.StringValue(response.Type)
 	data.Start = types.StringValue(response.Start)
 	data.End = types.StringValue(response.End)

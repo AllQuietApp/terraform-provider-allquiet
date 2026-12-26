@@ -137,6 +137,13 @@ func knownStringPointer(value types.String) *string {
 
 // BoolPointerWithDefaultTrue returns types.BoolValue(true) when v is nil (API omitted field),
 // otherwise returns the value. Use for optional bool attributes whose schema default is true.
+func knownBoolPointer(value types.Bool) *bool {
+	if value.IsUnknown() {
+		return nil
+	}
+	return value.ValueBoolPointer()
+}
+
 func BoolPointerWithDefaultTrue(v *bool) types.Bool {
 	if v == nil {
 		return types.BoolValue(true)

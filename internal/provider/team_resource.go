@@ -47,6 +47,7 @@ type TeamModel struct {
 	TimeZoneId                       types.String                           `tfsdk:"time_zone_id"`
 	IncidentEngagementReportSettings *IncidentEngagementReportSettingsModel `tfsdk:"incident_engagement_report_settings"`
 	Labels                           types.List                             `tfsdk:"labels"`
+	CalendarPublishingSettings       types.Object                           `tfsdk:"calendar_publishing_settings"`
 }
 
 func (r *Team) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -101,6 +102,7 @@ func (r *Team) Schema(ctx context.Context, req resource.SchemaRequest, resp *res
 					},
 				},
 			},
+			"calendar_publishing_settings": calendarPublishingSettingsSchemaAttribute(),
 			"labels": schema.ListAttribute{
 				MarkdownDescription: "The labels of the team",
 				Optional:            true,
@@ -140,7 +142,7 @@ func (r *Team) Create(ctx context.Context, req resource.CreateRequest, resp *res
 		return
 	}
 
-	teamResponse, err := r.client.CreateTeamResource(ctx, &data)
+	teamResponse, err := r.client.CreateTeamResource(ctx, &data, &resp.Diagnostics)
 	if err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create team resource, got error: %s", err))
 		return
@@ -188,7 +190,7 @@ func (r *Team) Update(ctx context.Context, req resource.UpdateRequest, resp *res
 		return
 	}
 
-	teamResponse, err := r.client.UpdateTeamResource(ctx, data.Id.ValueString(), &data)
+	teamResponse, err := r.client.UpdateTeamResource(ctx, data.Id.ValueString(), &data, &resp.Diagnostics)
 	if err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to update team resource, got error: %s", err))
 		return
@@ -231,6 +233,7 @@ func mapTeamResponseToModel(ctx context.Context, response *teamResponse, data *T
 	data.DisplayName = types.StringValue(response.DisplayName)
 	data.TimeZoneId = types.StringValue(response.TimeZoneId)
 	data.Labels = MapNullableList(ctx, response.Labels)
+	data.CalendarPublishingSettings = mapCalendarPublishingSettingsResponseToModel(response.CalendarPublishingSettings)
 	if response.IncidentEngagementReportSettings != nil {
 		data.IncidentEngagementReportSettings = &IncidentEngagementReportSettingsModel{
 			DayOfWeek:                             types.StringValue(response.IncidentEngagementReportSettings.DayOfWeek),

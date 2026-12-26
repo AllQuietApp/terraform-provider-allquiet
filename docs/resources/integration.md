@@ -324,6 +324,7 @@ Optional:
 - `headers` (Map of String, Sensitive) The headers of the http monitoring
 - `ignore_non_http_errors` (Boolean) When true, connection and transport failures (non-HTTP errors) are ignored and do not trigger incidents
 - `is_paused` (Boolean) If the http monitoring is paused
+- `log_response_body` (Boolean) If true, the results of the monitor hold the body of the response. Defaults to false.
 - `max_retries` (Number) The max retries of the ping monitor
 - `override_accepted_status_codes` (List of Number) Optional. If empty, 2xx status codes are accepted. If specified, only the specified HTTP status codes are considered 'up' (e.g. 200, 201, 204, 302). Each value must be between 100 and 599.
 - `severity_degraded` (String) The severity degraded of the http monitoring. Possible values are: Critical, Warning, Minor

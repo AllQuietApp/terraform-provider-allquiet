@@ -27,6 +27,7 @@ type routingRuleConditions struct {
 	Statuses            *[]string                   `json:"statuses"`
 	Severities          *[]string                   `json:"severities"`
 	Integrations        *[]string                   `json:"integrations"`
+	Services            *[]string                   `json:"services"`
 	Intents             *[]string                   `json:"intents"`
 	Labels              *[]string                   `json:"labels"`
 	LabelsMatchType     *string                     `json:"labelsMatchType"`
@@ -37,9 +38,10 @@ type routingRuleConditions struct {
 }
 
 type routingRuleAttribute struct {
-	Name     string  `json:"name"`
-	Operator string  `json:"operator"`
-	Value    *string `json:"value"`
+	Name       string  `json:"name"`
+	Operator   string  `json:"operator"`
+	Value      *string `json:"value"`
+	IgnoreCase *bool   `json:"ignoreCase,omitempty"`
 }
 
 type routingRuleActions struct {
@@ -48,6 +50,9 @@ type routingRuleActions struct {
 	ChangeSeverity                *string                    `json:"changeSeverity"`
 	AddInteraction                *string                    `json:"addInteraction"`
 	RuleFlowControl               *string                    `json:"ruleFlowControl"`
+	Comment                       *string                    `json:"comment"`
+	MessageIsPublic               bool                       `json:"messageIsPublic"`
+	DeleteInRelativeInSeconds     *int64                     `json:"deleteInRelativeInSeconds"`
 	Discard                       bool                       `json:"discard"`
 	DelayActionsInMinutes         *int64                     `json:"delayActionsInMinutes"`
 	AffectsServices               *[]string                  `json:"affectsServices"`
@@ -121,6 +126,7 @@ func mapRoutingRuleConditions(conditions *RoutingRuleConditionsModel) *routingRu
 		Statuses:            ListToStringArray(conditions.Statuses),
 		Severities:          ListToStringArray(conditions.Severities),
 		Integrations:        ListToStringArray(conditions.Integrations),
+		Services:            ListToStringArray(conditions.Services),
 		Intents:             ListToStringArray(conditions.Intents),
 		Labels:              ListToStringArray(conditions.Labels),
 		LabelsMatchType:     conditions.LabelsMatchType.ValueStringPointer(),
@@ -158,9 +164,10 @@ func mapRoutingRuleAttributes(attributes []RoutingRuleConditionsAttributeModel) 
 	result := make([]routingRuleAttribute, len(attributes))
 	for i, attribute := range attributes {
 		result[i] = routingRuleAttribute{
-			Name:     attribute.Name.ValueString(),
-			Operator: attribute.Operator.ValueString(),
-			Value:    attribute.Value.ValueStringPointer(),
+			Name:       attribute.Name.ValueString(),
+			Operator:   attribute.Operator.ValueString(),
+			Value:      attribute.Value.ValueStringPointer(),
+			IgnoreCase: attribute.IgnoreCase.ValueBoolPointer(),
 		}
 	}
 	return result
@@ -177,6 +184,9 @@ func mapRoutingRuleActions(actions *RoutingRuleActionsModel) *routingRuleActions
 		ChangeSeverity:                actions.ChangeSeverity.ValueStringPointer(),
 		AddInteraction:                actions.AddInteraction.ValueStringPointer(),
 		RuleFlowControl:               actions.RuleFlowControl.ValueStringPointer(),
+		Comment:                       actions.Comment.ValueStringPointer(),
+		MessageIsPublic:               actions.MessageIsPublic.ValueBool(),
+		DeleteInRelativeInSeconds:     actions.DeleteInRelativeInSeconds.ValueInt64Pointer(),
 		Discard:                       actions.Discard.ValueBool(),
 		DelayActionsInMinutes:         actions.DelayActionsInMinutes.ValueInt64Pointer(),
 		AffectsServices:               ListToStringArray(actions.AffectsServices),

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 )
 
 type teamResponse struct {
@@ -14,6 +16,7 @@ type teamResponse struct {
 	TimeZoneId                       string
 	IncidentEngagementReportSettings *incidentEngagementReportSettings
 	Labels                           *[]string
+	CalendarPublishingSettings       *calendarPublishingSettingsResponse
 }
 
 type incidentEngagementReportSettings struct {
@@ -23,13 +26,14 @@ type incidentEngagementReportSettings struct {
 }
 
 type teamCreateRequest struct {
-	DisplayName                      string                            `json:"displayName"`
-	TimeZoneId                       string                            `json:"timeZoneId"`
-	IncidentEngagementReportSettings *incidentEngagementReportSettings `json:"incidentEngagementReportSettings"`
-	Labels                           *[]string                         `json:"labels"`
+	DisplayName                      string                             `json:"displayName"`
+	TimeZoneId                       string                             `json:"timeZoneId"`
+	IncidentEngagementReportSettings *incidentEngagementReportSettings  `json:"incidentEngagementReportSettings"`
+	Labels                           *[]string                          `json:"labels"`
+	CalendarPublishingSettings       *calendarPublishingSettingsRequest `json:"calendarPublishingSettings,omitempty"`
 }
 
-func mapTeamCreateRequest(plan *TeamModel) *teamCreateRequest {
+func mapTeamCreateRequest(ctx context.Context, plan *TeamModel, diagnostics *diag.Diagnostics) *teamCreateRequest {
 	var settings *incidentEngagementReportSettings
 
 	if plan.IncidentEngagementReportSettings != nil {
@@ -45,11 +49,12 @@ func mapTeamCreateRequest(plan *TeamModel) *teamCreateRequest {
 		TimeZoneId:                       plan.TimeZoneId.ValueString(),
 		IncidentEngagementReportSettings: settings,
 		Labels:                           ListToStringArray(plan.Labels),
+		CalendarPublishingSettings:       mapCalendarPublishingSettingsRequest(ctx, plan.CalendarPublishingSettings, diagnostics),
 	}
 }
 
-func (c *AllQuietAPIClient) CreateTeamResource(ctx context.Context, data *TeamModel) (*teamResponse, error) {
-	reqBody := mapTeamCreateRequest(data)
+func (c *AllQuietAPIClient) CreateTeamResource(ctx context.Context, data *TeamModel, diagnostics *diag.Diagnostics) (*teamResponse, error) {
+	reqBody := mapTeamCreateRequest(ctx, data, diagnostics)
 
 	url := "/team"
 	httpResp, err := c.post(ctx, url, reqBody)
@@ -86,8 +91,8 @@ func (c *AllQuietAPIClient) DeleteTeamResource(ctx context.Context, id string) e
 	return nil
 }
 
-func (c *AllQuietAPIClient) UpdateTeamResource(ctx context.Context, id string, data *TeamModel) (*teamResponse, error) {
-	reqBody := mapTeamCreateRequest(data)
+func (c *AllQuietAPIClient) UpdateTeamResource(ctx context.Context, id string, data *TeamModel, diagnostics *diag.Diagnostics) (*teamResponse, error) {
+	reqBody := mapTeamCreateRequest(ctx, data, diagnostics)
 
 	url := fmt.Sprintf("/team/%s", url.PathEscape(id))
 	httpResp, err := c.put(ctx, url, reqBody)

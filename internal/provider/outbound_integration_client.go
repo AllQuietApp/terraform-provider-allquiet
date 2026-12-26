@@ -15,6 +15,7 @@ type outboundIntegrationResponse struct {
 	Type                        string
 	TriggersOnlyOnForwarded     *bool
 	SkipUpdatingAfterForwarding *bool
+	AnonymizeOutboundLogs       *bool `json:"anonymizeOutboundLogs"`
 	TeamConnectionSettings      *teamConnectionSettings
 	SlackSettings               *slackSettings                 `json:"slackSettings"`
 	MattermostSettings          *mattermostSettings            `json:"mattermostSettings"`
@@ -41,6 +42,7 @@ type outboundIntegrationCreateRequest struct {
 	Type                        string                  `json:"type"`
 	TriggersOnlyOnForwarded     *bool                   `json:"triggersOnlyOnForwarded"`
 	SkipUpdatingAfterForwarding *bool                   `json:"skipUpdatingAfterForwarding"`
+	AnonymizeOutboundLogs       *bool                   `json:"anonymizeOutboundLogs"`
 	TeamConnectionSettings      *teamConnectionSettings `json:"teamConnectionSettings"`
 	SlackSettings               *slackSettings          `json:"slackSettings"`
 	MattermostSettings          *mattermostSettings     `json:"mattermostSettings"`
@@ -53,6 +55,7 @@ func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outbou
 		Type:                        plan.Type.ValueString(),
 		TriggersOnlyOnForwarded:     plan.TriggersOnlyOnForwarded.ValueBoolPointer(),
 		SkipUpdatingAfterForwarding: plan.SkipUpdatingAfterForwarding.ValueBoolPointer(),
+		AnonymizeOutboundLogs:       knownBoolPointer(plan.AnonymizeOutboundLogs),
 		TeamConnectionSettings:      MapTeamConnectionSettingsToRequest(plan.TeamConnectionSettings),
 		SlackSettings:               MapSlackSettingsToRequest(plan.SlackSettings),
 		MattermostSettings:          MapMattermostSettingsToRequest(plan.MattermostSettings),

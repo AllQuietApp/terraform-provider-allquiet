@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -39,6 +40,7 @@ type OutboundIntegrationModel struct {
 	Type                        types.String            `tfsdk:"type"`
 	TriggersOnlyOnForwarded     types.Bool              `tfsdk:"triggers_only_on_forwarded"`
 	SkipUpdatingAfterForwarding types.Bool              `tfsdk:"skip_updating_after_forwarding"`
+	AnonymizeOutboundLogs       types.Bool              `tfsdk:"anonymize_outbound_logs"`
 	TeamConnectionSettings      *TeamConnectionSettings `tfsdk:"team_connection_settings"`
 	SlackSettings               *SlackSettings          `tfsdk:"slack_settings"`
 	MattermostSettings          *MattermostSettings     `tfsdk:"mattermost_settings"`
@@ -87,6 +89,14 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 				MarkdownDescription: "If true, the integration will not trigger on updates, once it has been forwarded.",
 				Optional:            true,
 				Computed:            true,
+			},
+			"anonymize_outbound_logs": schema.BoolAttribute{
+				MarkdownDescription: "If true, the logs of the requests to the provider hold no content of the incident. When not set, the value in All Quiet stays as it is.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"has_valid_configuration": schema.BoolAttribute{
 				MarkdownDescription: "Whether the integration is configured completely enough to deliver. `false`, for example, while a type that needs a connection is not connected yet.",
@@ -183,6 +193,10 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 					},
 					"tag_on_call_members": schema.BoolAttribute{
 						MarkdownDescription: "If true, tag on-call members in Slack notifications.",
+						Optional:            true,
+					},
+					"disable_tag_on_call_members_in_on_call_message": schema.BoolAttribute{
+						MarkdownDescription: "If true, on-call members are not tagged in the message that says who is on call.",
 						Optional:            true,
 					},
 					"is_slack_message_payload_read_only": schema.BoolAttribute{
@@ -292,6 +306,13 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 								Required:            true,
 								ElementType:         types.StringType,
 							},
+						},
+					},
+					"slash_command_url": schema.StringAttribute{
+						MarkdownDescription: "The address to enter in Mattermost as the request URL of the slash command.",
+						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
 						},
 					},
 					"selected_team_id": schema.StringAttribute{
@@ -430,6 +451,7 @@ func mapOutboundIntegrationResponseToModel(ctx context.Context, response *outbou
 	data.Type = types.StringValue(response.Type)
 	data.TriggersOnlyOnForwarded = types.BoolPointerValue(response.TriggersOnlyOnForwarded)
 	data.SkipUpdatingAfterForwarding = types.BoolPointerValue(response.SkipUpdatingAfterForwarding)
+	data.AnonymizeOutboundLogs = types.BoolPointerValue(response.AnonymizeOutboundLogs)
 
 	if response.TeamConnectionSettings != nil {
 		data.TeamConnectionSettings = &TeamConnectionSettings{
@@ -466,14 +488,15 @@ func mapOutboundIntegrationConnectionToModel(connection *outboundIntegrationConn
 }
 
 type SlackSettings struct {
-	SelectedChannelIds             types.List                    `tfsdk:"selected_channel_ids"`
-	SeverityBasedChannelSettings   *SeverityBasedChannelSettings `tfsdk:"severity_based_channel_settings"`
-	OnCallReminderScheduleSettings *ReminderScheduleSettings     `tfsdk:"on_call_reminder_schedule_settings"`
-	OnCallReminderChannelIds       types.List                    `tfsdk:"on_call_reminder_channel_ids"`
-	TagOnCallMembers               types.Bool                    `tfsdk:"tag_on_call_members"`
-	IsSlackMessagePayloadReadOnly  types.Bool                    `tfsdk:"is_slack_message_payload_read_only"`
-	HideActivityHistory            types.Bool                    `tfsdk:"hide_activity_history"`
-	DedicatedChannel               *DedicatedChannelSettings     `tfsdk:"dedicated_channel"`
+	SelectedChannelIds                     types.List                    `tfsdk:"selected_channel_ids"`
+	SeverityBasedChannelSettings           *SeverityBasedChannelSettings `tfsdk:"severity_based_channel_settings"`
+	OnCallReminderScheduleSettings         *ReminderScheduleSettings     `tfsdk:"on_call_reminder_schedule_settings"`
+	OnCallReminderChannelIds               types.List                    `tfsdk:"on_call_reminder_channel_ids"`
+	TagOnCallMembers                       types.Bool                    `tfsdk:"tag_on_call_members"`
+	DisableTagOnCallMembersInOnCallMessage types.Bool                    `tfsdk:"disable_tag_on_call_members_in_on_call_message"`
+	IsSlackMessagePayloadReadOnly          types.Bool                    `tfsdk:"is_slack_message_payload_read_only"`
+	HideActivityHistory                    types.Bool                    `tfsdk:"hide_activity_history"`
+	DedicatedChannel                       *DedicatedChannelSettings     `tfsdk:"dedicated_channel"`
 }
 
 type DedicatedChannelSettings struct {
@@ -505,6 +528,7 @@ type MattermostSettings struct {
 	SlashCommandToken             types.String                            `tfsdk:"slash_command_token"`
 	SelectedChannelIds            types.List                              `tfsdk:"selected_channel_ids"`
 	SeverityBasedChannelSettings  *MattermostSeverityBasedChannelSettings `tfsdk:"severity_based_channel_settings"`
+	SlashCommandUrl               types.String                            `tfsdk:"slash_command_url"`
 	SelectedTeamId                types.String                            `tfsdk:"selected_team_id"`
 	IsMessageReadOnly             types.Bool                              `tfsdk:"is_message_read_only"`
 }
@@ -516,14 +540,15 @@ type MattermostSeverityBasedChannelSettings struct {
 }
 
 type slackSettings struct {
-	SelectedChannelIds             *[]string                     `json:"selectedChannelIds"`
-	SeverityBasedChannelSettings   *severityBasedChannelSettings `json:"severityBasedChannelSettings"`
-	OnCallReminderScheduleSettings *reminderScheduleSettings     `json:"onCallReminderScheduleSettings"`
-	OnCallReminderChannelIds       *[]string                     `json:"onCallReminderChannelIds"`
-	TagOnCallMembers               *bool                         `json:"tagOnCallMembers"`
-	IsSlackMessagePayloadReadOnly  *bool                         `json:"isSlackMessagePayloadReadOnly"`
-	HideActivityHistory            *bool                         `json:"hideActivityHistory"`
-	DedicatedChannel               *dedicatedChannelSettings     `json:"dedicatedChannel"`
+	SelectedChannelIds                     *[]string                     `json:"selectedChannelIds"`
+	SeverityBasedChannelSettings           *severityBasedChannelSettings `json:"severityBasedChannelSettings"`
+	OnCallReminderScheduleSettings         *reminderScheduleSettings     `json:"onCallReminderScheduleSettings"`
+	OnCallReminderChannelIds               *[]string                     `json:"onCallReminderChannelIds"`
+	TagOnCallMembers                       *bool                         `json:"tagOnCallMembers"`
+	DisableTagOnCallMembersInOnCallMessage *bool                         `json:"disableTagOnCallMembersInOnCallMessage"`
+	IsSlackMessagePayloadReadOnly          *bool                         `json:"isSlackMessagePayloadReadOnly"`
+	HideActivityHistory                    *bool                         `json:"hideActivityHistory"`
+	DedicatedChannel                       *dedicatedChannelSettings     `json:"dedicatedChannel"`
 }
 
 type dedicatedChannelSettings struct {
@@ -553,6 +578,7 @@ type mattermostSettings struct {
 	BaseUrl                       *string                                 `json:"baseUrl"`
 	BotToken                      *string                                 `json:"botToken"`
 	SlashCommandToken             *string                                 `json:"slashCommandToken"`
+	SlashCommandUrl               *string                                 `json:"slashCommandUrl,omitempty"`
 	HasBotToken                   *bool                                   `json:"hasBotToken,omitempty"`
 	HasSlashCommandToken          *bool                                   `json:"hasSlashCommandToken,omitempty"`
 	SelectedChannelIds            *[]string                               `json:"selectedChannelIds"`
@@ -573,11 +599,12 @@ func MapSlackSettingsToRequest(settings *SlackSettings) *slackSettings {
 	}
 
 	result := &slackSettings{
-		SelectedChannelIds:            ListToStringArray(settings.SelectedChannelIds),
-		OnCallReminderChannelIds:      ListToStringArray(settings.OnCallReminderChannelIds),
-		TagOnCallMembers:              settings.TagOnCallMembers.ValueBoolPointer(),
-		IsSlackMessagePayloadReadOnly: settings.IsSlackMessagePayloadReadOnly.ValueBoolPointer(),
-		HideActivityHistory:           settings.HideActivityHistory.ValueBoolPointer(),
+		SelectedChannelIds:                     ListToStringArray(settings.SelectedChannelIds),
+		OnCallReminderChannelIds:               ListToStringArray(settings.OnCallReminderChannelIds),
+		TagOnCallMembers:                       settings.TagOnCallMembers.ValueBoolPointer(),
+		DisableTagOnCallMembersInOnCallMessage: settings.DisableTagOnCallMembersInOnCallMessage.ValueBoolPointer(),
+		IsSlackMessagePayloadReadOnly:          settings.IsSlackMessagePayloadReadOnly.ValueBoolPointer(),
+		HideActivityHistory:                    settings.HideActivityHistory.ValueBoolPointer(),
 	}
 
 	if settings.SeverityBasedChannelSettings != nil {
@@ -701,6 +728,7 @@ func MapMattermostSettingsResponseToModel(ctx context.Context, settings *matterm
 		SlashCommandToken:             prior.SlashCommandToken,
 		SelectedChannelIds:            MapNullableList(ctx, settings.SelectedChannelIds),
 		SelectedTeamId:                types.StringPointerValue(settings.SelectedTeamId),
+		SlashCommandUrl:               types.StringPointerValue(settings.SlashCommandUrl),
 		IsMessageReadOnly:             types.BoolPointerValue(settings.IsMessageReadOnly),
 	}
 
@@ -725,7 +753,7 @@ func MapSlackSettingsResponseToModel(ctx context.Context, settings *slackSetting
 	hasOnCallReminderChannelIds := settings.OnCallReminderChannelIds != nil && len(*settings.OnCallReminderChannelIds) > 0
 	hasOnCallReminderSchedule := settings.OnCallReminderScheduleSettings != nil &&
 		(settings.OnCallReminderScheduleSettings.RunTime != nil || (settings.OnCallReminderScheduleSettings.DaysOfWeek != nil && len(*settings.OnCallReminderScheduleSettings.DaysOfWeek) > 0))
-	hasTagOnCallMembers := settings.TagOnCallMembers != nil
+	hasTagOnCallMembers := settings.TagOnCallMembers != nil || settings.DisableTagOnCallMembersInOnCallMessage != nil
 	hasIsSlackMessagePayloadReadOnly := settings.IsSlackMessagePayloadReadOnly != nil
 	hasHideActivityHistory := settings.HideActivityHistory != nil
 	hasDedicatedChannel := settings.DedicatedChannel != nil && hasDedicatedChannelSettings(settings.DedicatedChannel)
@@ -735,11 +763,12 @@ func MapSlackSettingsResponseToModel(ctx context.Context, settings *slackSetting
 	}
 
 	result := &SlackSettings{
-		SelectedChannelIds:            MapNullableList(ctx, settings.SelectedChannelIds),
-		OnCallReminderChannelIds:      MapNullableList(ctx, settings.OnCallReminderChannelIds),
-		TagOnCallMembers:              types.BoolPointerValue(settings.TagOnCallMembers),
-		IsSlackMessagePayloadReadOnly: types.BoolPointerValue(settings.IsSlackMessagePayloadReadOnly),
-		HideActivityHistory:           types.BoolPointerValue(settings.HideActivityHistory),
+		SelectedChannelIds:                     MapNullableList(ctx, settings.SelectedChannelIds),
+		OnCallReminderChannelIds:               MapNullableList(ctx, settings.OnCallReminderChannelIds),
+		TagOnCallMembers:                       types.BoolPointerValue(settings.TagOnCallMembers),
+		DisableTagOnCallMembersInOnCallMessage: types.BoolPointerValue(settings.DisableTagOnCallMembersInOnCallMessage),
+		IsSlackMessagePayloadReadOnly:          types.BoolPointerValue(settings.IsSlackMessagePayloadReadOnly),
+		HideActivityHistory:                    types.BoolPointerValue(settings.HideActivityHistory),
 	}
 
 	if settings.SeverityBasedChannelSettings != nil {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -55,6 +56,7 @@ type RoutingRuleConditionsModel struct {
 	Statuses            types.List                            `tfsdk:"statuses"`
 	Severities          types.List                            `tfsdk:"severities"`
 	Integrations        types.List                            `tfsdk:"integrations"`
+	Services            types.List                            `tfsdk:"services"`
 	Intents             types.List                            `tfsdk:"intents"`
 	Labels              types.List                            `tfsdk:"labels"`
 	LabelsMatchType     types.String                          `tfsdk:"labels_match_type"`
@@ -65,9 +67,10 @@ type RoutingRuleConditionsModel struct {
 }
 
 type RoutingRuleConditionsAttributeModel struct {
-	Name     types.String `tfsdk:"name"`
-	Operator types.String `tfsdk:"operator"`
-	Value    types.String `tfsdk:"value"`
+	Name       types.String `tfsdk:"name"`
+	Operator   types.String `tfsdk:"operator"`
+	Value      types.String `tfsdk:"value"`
+	IgnoreCase types.Bool   `tfsdk:"ignore_case"`
 }
 
 type RoutingRuleActionsModel struct {
@@ -77,6 +80,9 @@ type RoutingRuleActionsModel struct {
 	ChangeSeverity                types.String                           `tfsdk:"change_severity"`
 	AddInteraction                types.String                           `tfsdk:"add_interaction"`
 	RuleFlowControl               types.String                           `tfsdk:"rule_flow_control"`
+	Comment                       types.String                           `tfsdk:"comment"`
+	MessageIsPublic               types.Bool                             `tfsdk:"message_is_public"`
+	DeleteInRelativeInSeconds     types.Int64                            `tfsdk:"delete_in_relative_in_seconds"`
 	DelayActionsInMinutes         types.Int64                            `tfsdk:"delay_actions_in_minutes"`
 	AffectsServices               types.List                             `tfsdk:"affects_services"`
 	ExcludeFromUptimeCalculation  types.Bool                             `tfsdk:"exclude_from_uptime_calculation"`
@@ -173,6 +179,14 @@ func (r *Routing) Schema(ctx context.Context, req resource.SchemaRequest, resp *
 										listvalidator.ValueStringsAre(GuidValidator("Not a valid GUID")),
 									},
 								},
+								"services": schema.ListAttribute{
+									Optional:            true,
+									MarkdownDescription: "Service IDs. The rule matches incidents that affect one of these services.",
+									ElementType:         types.StringType,
+									Validators: []validator.List{
+										listvalidator.ValueStringsAre(GuidValidator("Not a valid GUID")),
+									},
+								},
 								"intents": schema.ListAttribute{
 									Optional:            true,
 									MarkdownDescription: "Intents. Possible values are: " + strings.Join(ValidIntents, ", "),
@@ -212,6 +226,12 @@ func (r *Routing) Schema(ctx context.Context, req resource.SchemaRequest, resp *
 											"value": schema.StringAttribute{
 												MarkdownDescription: "The value of the attribute to match with the operator against",
 												Optional:            true,
+											},
+											"ignore_case": schema.BoolAttribute{
+												MarkdownDescription: "If true, upper and lower case are treated the same. Defaults to true.",
+												Optional:            true,
+												Computed:            true,
+												Default:             booldefault.StaticBool(true),
 											},
 										},
 									},
@@ -295,6 +315,22 @@ func (r *Routing) Schema(ctx context.Context, req resource.SchemaRequest, resp *
 									Computed:            true,
 									MarkdownDescription: "If 'Skip' will not evaluate further rules. Possible values are: " + strings.Join(ValidRuleFlowControl, ", "),
 									Validators:          []validator.String{RuleFlowValidator("Not a valid rule flow value")},
+								},
+								"comment": schema.StringAttribute{
+									Optional:            true,
+									MarkdownDescription: "Text that is added to the incident together with the interaction. Only with an add_interaction that takes a comment: Resolved, Investigated, Opened, Escalated, Affects or Commented.",
+									Validators:          []validator.String{stringvalidator.LengthAtMost(1920)},
+								},
+								"message_is_public": schema.BoolAttribute{
+									Optional:            true,
+									Computed:            true,
+									Default:             booldefault.StaticBool(false),
+									MarkdownDescription: "If true, the comment is shown on the status pages. Only with comment. Defaults to false.",
+								},
+								"delete_in_relative_in_seconds": schema.Int64Attribute{
+									Optional:            true,
+									MarkdownDescription: "Deletes the discarded incident after this number of seconds (0 to 31536000). Only with discard.",
+									Validators:          []validator.Int64{int64validator.Between(0, 31536000)},
 								},
 								"delay_actions_in_minutes": schema.Int64Attribute{
 									Optional:            true,
@@ -571,6 +607,7 @@ func mapRoutingRuleConditionsResponseToModel(ctx context.Context, conditions *ro
 		Statuses:            MapNullableList(ctx, conditions.Statuses),
 		Severities:          MapNullableList(ctx, conditions.Severities),
 		Integrations:        MapNullableList(ctx, conditions.Integrations),
+		Services:            MapNullableList(ctx, conditions.Services),
 		Intents:             MapNullableList(ctx, conditions.Intents),
 		Labels:              MapNullableList(ctx, conditions.Labels),
 		LabelsMatchType:     types.StringPointerValue(conditions.LabelsMatchType),
@@ -609,9 +646,10 @@ func mapRoutingRuleConditionsAttributeResponseToModel(attributes []routingRuleAt
 
 	for _, attribute := range attributes {
 		result = append(result, RoutingRuleConditionsAttributeModel{
-			Name:     types.StringValue(attribute.Name),
-			Operator: types.StringValue(attribute.Operator),
-			Value:    types.StringPointerValue(attribute.Value),
+			Name:       types.StringValue(attribute.Name),
+			Operator:   types.StringValue(attribute.Operator),
+			Value:      types.StringPointerValue(attribute.Value),
+			IgnoreCase: BoolPointerWithDefaultTrue(attribute.IgnoreCase),
 		})
 	}
 
@@ -631,6 +669,9 @@ func mapRoutingRuleActionsResponseToModel(ctx context.Context, actions *routingR
 		ChangeSeverity:                types.StringPointerValue(actions.ChangeSeverity),
 		AddInteraction:                types.StringPointerValue(actions.AddInteraction),
 		RuleFlowControl:               types.StringPointerValue(actions.RuleFlowControl),
+		Comment:                       types.StringPointerValue(actions.Comment),
+		MessageIsPublic:               types.BoolValue(actions.MessageIsPublic),
+		DeleteInRelativeInSeconds:     types.Int64PointerValue(actions.DeleteInRelativeInSeconds),
 		DelayActionsInMinutes:         types.Int64PointerValue(actions.DelayActionsInMinutes),
 		AffectsServices:               MapNullableList(ctx, actions.AffectsServices),
 		ExcludeFromUptimeCalculation:  types.BoolValue(actions.ExcludeFromUptimeCalculation),
