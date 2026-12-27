@@ -7,6 +7,7 @@ UPGRADE NOTES:
   * `allquiet_outbound_integration`: `mattermost_settings.bot_token`, `mattermost_settings.slash_command_token`
   * `allquiet_integration`: `integration_settings.http_monitoring.basic_authentication_password`, `integration_settings.http_monitoring.bearer_authentication_token`, `webhook_authentication.bearer.token`
 * After an import these attributes are empty until the next apply sets them from your configuration.
+* Attributes that are new in this version are managed by Terraform from now on. If one of them was set in the web app on a resource that Terraform manages, the first plan after the upgrade shows it as a change, and applying resets it. The upgrade guide lists them.
 
 FEATURES:
 
@@ -29,3 +30,7 @@ ENHANCEMENTS:
 * resource/allquiet_user: `user_name`, which can only be set when the user is created. (ALL-3033)
 * provider: `api_key` is marked sensitive, so Terraform no longer shows a key that is written in the configuration. (ALL-3033)
 * resource/allquiet_team_escalations: `repeats` of a tier and of `tier_settings` accept 0 to 99. (ALL-3035)
+
+BUG FIXES:
+
+* resource/allquiet_outbound_integration: `triggers_only_on_forwarded` and `skip_updating_after_forwarding` are sent only when the configuration sets them. Before, every update of the integration reset a value that was set in the web app. (ALL-3033)
