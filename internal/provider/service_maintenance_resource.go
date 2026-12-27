@@ -73,12 +73,12 @@ func (r *ServiceMaintenance) Schema(_ context.Context, _ resource.SchemaRequest,
 			},
 			"start": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "Start of the maintenance in UTC (RFC3339 format, for example `2035-01-13T22:00:00Z`).",
+				MarkdownDescription: "Start of the maintenance in UTC, in the form `YYYY-MM-DDTHH:MM:SSZ` without fractions of a second, for example `2035-01-13T22:00:00Z`.",
 				Validators:          []validator.String{DateTimeValidator("Not a valid date")},
 			},
 			"end": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "End of the maintenance in UTC (RFC3339 format, for example `2035-01-14T02:00:00Z`).",
+				MarkdownDescription: "End of the maintenance in UTC, in the form `YYYY-MM-DDTHH:MM:SSZ` without fractions of a second, for example `2035-01-14T02:00:00Z`.",
 				Validators:          []validator.String{DateTimeValidator("Not a valid date")},
 			},
 			"time_zone_id": schema.StringAttribute{

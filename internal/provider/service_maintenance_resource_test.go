@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,15 +10,34 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 const serviceMaintenanceAddress = "allquiet_service_maintenance.test"
 
+func testAccCheckServiceMaintenanceDestroyed(state *terraform.State) error {
+	for _, resourceState := range state.RootModule().Resources {
+		if resourceState.Type != "allquiet_service_maintenance" {
+			continue
+		}
+		_, err := testAccClient().GetServiceMaintenance(context.Background(), resourceState.Primary.ID)
+		if err == nil {
+			return fmt.Errorf("the service maintenance %s still exists after the destroy", resourceState.Primary.ID)
+		}
+		if !errors.Is(err, errNotFound) {
+			return err
+		}
+	}
+	return nil
+}
+
 func TestAccServiceMaintenanceResource(t *testing.T) {
+	var createdId string
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckServiceMaintenanceDestroyed,
 		Steps: []resource.TestStep{
 			{
 				Config: testAccServiceMaintenanceConfig(`
@@ -27,7 +47,10 @@ func TestAccServiceMaintenanceResource(t *testing.T) {
   end          = "2035-01-14T02:00:00Z"
 `),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttrSet(serviceMaintenanceAddress, "id"),
+					resource.TestCheckResourceAttrWith(serviceMaintenanceAddress, "id", func(id string) error {
+						createdId = id
+						return nil
+					}),
 					resource.TestCheckResourceAttr(serviceMaintenanceAddress, "display_name", "Database upgrade"),
 					resource.TestCheckResourceAttrPair(serviceMaintenanceAddress, "service_ids.0", "allquiet_service.one", "id"),
 					resource.TestCheckResourceAttr(serviceMaintenanceAddress, "start", "2035-01-13T22:00:00Z"),
@@ -46,7 +69,16 @@ func TestAccServiceMaintenanceResource(t *testing.T) {
   end                = "2035-02-14T02:00:00Z"
   time_zone_id       = "Europe/Berlin"
 `),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(serviceMaintenanceAddress, plancheck.ResourceActionUpdate),
+				}},
 				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrWith(serviceMaintenanceAddress, "id", func(id string) error {
+						if id != createdId {
+							return fmt.Errorf("the update replaced the maintenance: id %s, created as %s", id, createdId)
+						}
+						return nil
+					}),
 					resource.TestCheckResourceAttr(serviceMaintenanceAddress, "display_name", "Database upgrade, second attempt"),
 					resource.TestCheckResourceAttr(serviceMaintenanceAddress, "public_description", "Payments can be delayed."),
 					resource.TestCheckResourceAttr(serviceMaintenanceAddress, "service_ids.#", "2"),
@@ -91,6 +123,15 @@ func TestAccServiceMaintenanceResource_ShowsTheReasonOfARefusal(t *testing.T) {
   start        = "2035-01-14 02:00"
 `),
 				ExpectError: regexp.MustCompile(`Not a valid date`),
+			},
+			{
+				Config: testAccServiceMaintenanceConfig(`
+  display_name = "Fractions of a second"
+  start        = "2035-01-13T22:00:00.000Z"
+  end          = "2035-01-14T02:00:00Z"
+`),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`without\s+fractions\s+of\s+a\s+second`),
 			},
 			{Config: testAccServiceMaintenanceConfig(`display_name = "Valid"`)},
 		},

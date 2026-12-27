@@ -86,12 +86,12 @@ func (r *OnCallOverride) Schema(ctx context.Context, req resource.SchemaRequest,
 			},
 			"start": schema.StringAttribute{
 				Required:    true,
-				Description: "Start date / time for the override (RFC3339 format)",
+				Description: "Start date / time for the override in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-13T22:00:00Z",
 				Validators:  []validator.String{DateTimeValidator("Not a valid date / time")},
 			},
 			"end": schema.StringAttribute{
 				Required:    true,
-				Description: "End date / time for the override (RFC3339 format)",
+				Description: "End date / time for the override in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-14T02:00:00Z",
 				Validators:  []validator.String{DateTimeValidator("Not a valid date / time")},
 			},
 			"replacement_user_ids": schema.ListAttribute{

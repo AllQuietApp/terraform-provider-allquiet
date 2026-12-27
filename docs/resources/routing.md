@@ -443,8 +443,8 @@ Optional:
 
 Optional:
 
-- `from` (String) Start date for the routing rule (RFC3339 format)
-- `until` (String) End date for the routing rule (RFC3339 format)
+- `from` (String) Start date for the routing rule in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-13T22:00:00Z
+- `until` (String) End date for the routing rule in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-14T02:00:00Z
 
 
 <a id="nestedatt--rules--conditions--schedule"></a>
