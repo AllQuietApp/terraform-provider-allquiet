@@ -4,10 +4,12 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -402,15 +404,42 @@ func testAccIntegrationResourceExample() string {
 	return RandomizeExample(replaceEmailAliases(string(dat)))
 }
 
+const exampleEmailAliasDomain = "integrations.allquiet.app"
+
 func replaceEmailAliases(str string) string {
-	env := GetAccTestEnv()
-	if env == "local" {
-		return strings.Replace(str, "@integrations.allquiet.app", "+"+uuid.New().String()+"+"+env+"@integrations-dev.allquiet-test.app", -1)
-	} else {
-		return strings.Replace(str, "@integrations.allquiet.app", "+"+uuid.New().String()+"+"+env+"@integrations.allquiet.app", -1)
+	return strings.Replace(str, "@"+exampleEmailAliasDomain, "+"+uuid.New().String()+"@"+testAccEmailAliasDomain(), -1)
+}
+
+// The API accepts only aliases of its own email domain, which differs per environment.
+// The address it gives a new email integration tells that domain.
+var testAccEmailAliasDomain = sync.OnceValue(func() string {
+	if os.Getenv("TF_ACC") == "" || IsAccTestAgainstProduction() {
+		return exampleEmailAliasDomain
 	}
 
-}
+	ctx := context.Background()
+	client := testAccClient(os.Getenv("ALLQUIET_API_KEY"), testAccEndpoint())
+	team, err := readJSON[teamResponse](client.post(ctx, "/team", map[string]string{"displayName": "Email alias domain " + uuid.New().String(), "timeZoneId": "UTC"}))
+	if err != nil {
+		panic(err)
+	}
+	defer func() { _ = client.DeleteTeamResource(ctx, team.Id) }()
+
+	integration, err := readJSON[integrationResponse](client.post(ctx, "/inbound-integration", map[string]string{"displayName": "Email alias domain", "teamId": team.Id, "type": "Email"}))
+	if err != nil {
+		panic(err)
+	}
+	defer func() { _ = client.DeleteIntegrationResource(ctx, integration.Id) }()
+
+	if integration.IntegrationSettings == nil || integration.IntegrationSettings.Email == nil {
+		panic("the API returned no address for a new email integration")
+	}
+	_, domain, found := strings.Cut(integration.IntegrationSettings.Email.EmailAddress, "@")
+	if !found {
+		panic("the address of a new email integration has no domain")
+	}
+	return domain
+})
 
 func TestAccIntegrationResourceTwilio(t *testing.T) {
 	accountSid := os.Getenv("ALLQUIET_TWILIO_ACCOUNT_SID")

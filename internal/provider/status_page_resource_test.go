@@ -51,7 +51,7 @@ func TestAccStatusPageResource(t *testing.T) {
 						resource.TestCheckResourceAttr("allquiet_status_page.test", "button_text_color_dark_mode", "#ffffff"),
 					}
 
-					if GetAccTestEnv() == "prod" {
+					if IsAccTestAgainstProduction() {
 						checks = append(checks,
 
 							resource.TestCheckResourceAttr("allquiet_status_page.test_custom_host_settings", "custom_host_settings.host", host),

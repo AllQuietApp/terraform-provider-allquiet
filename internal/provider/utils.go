@@ -442,14 +442,7 @@ func AddQueryParam(currentUrl string, key string, value string) string {
 	return fmt.Sprintf("%s?%s=%s", currentUrl, key, url.QueryEscape(value))
 }
 
-func GetAccTestEnv() string {
+func IsAccTestAgainstProduction() bool {
 	endpoint := os.Getenv("ALLQUIET_ENDPOINT")
-
-	if endpoint == "" || strings.Contains(endpoint, "https://allquiet.app") {
-		return "prod"
-	}
-	if strings.Contains(endpoint, "https://allquiet-test.app") {
-		return "test"
-	}
-	return "local"
+	return endpoint == "" || strings.Contains(endpoint, "https://allquiet.app")
 }

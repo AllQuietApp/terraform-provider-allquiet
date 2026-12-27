@@ -15,8 +15,7 @@ func TestAccClient_SendsTheLoginOfAProtectedEnvironment(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	t.Setenv("ALLQUIET_BASIC_AUTH_USERNAME", "qa")
-	t.Setenv("ALLQUIET_BASIC_AUTH_PASSWORD", "EXAMPLE_SECRET_login")
+	t.Setenv("ALLQUIET_BASIC_AUTH", "qa:EXAMPLE_SECRET_login")
 
 	response, err := testAccClient("EXAMPLE_SECRET_key", server.URL).get(context.Background(), "/team")
 	if err != nil {
@@ -28,10 +27,33 @@ func TestAccClient_SendsTheLoginOfAProtectedEnvironment(t *testing.T) {
 	}
 }
 
-func TestBasicAuthFromEnvironment_NeedsBothValues(t *testing.T) {
-	t.Setenv("ALLQUIET_BASIC_AUTH_USERNAME", "qa")
-	t.Setenv("ALLQUIET_BASIC_AUTH_PASSWORD", "")
-	if basicAuthFromEnvironment() != nil {
-		t.Fatal("a username without a password must not be sent")
+func TestBasicAuthFromEnvironment(t *testing.T) {
+	cases := map[string]*BasicAuth{
+		"":                          nil,
+		"qa":                        nil,
+		"qa:":                       nil,
+		":EXAMPLE_SECRET_login":     nil,
+		"qa:EXAMPLE_SECRET_login":   {Username: "qa", Password: "EXAMPLE_SECRET_login"},
+		"qa:EXAMPLE_SECRET:with:it": {Username: "qa", Password: "EXAMPLE_SECRET:with:it"},
+	}
+	for value, expected := range cases {
+		t.Run(value, func(t *testing.T) {
+			t.Setenv("ALLQUIET_BASIC_AUTH", value)
+			actual := basicAuthFromEnvironment()
+			if (actual == nil) != (expected == nil) || (actual != nil && *actual != *expected) {
+				t.Fatalf("unexpected login for %q", value)
+			}
+		})
+	}
+}
+
+func TestAccEndpoint_IsTheDefaultOfTheProviderWhenNoneIsSet(t *testing.T) {
+	t.Setenv("ALLQUIET_ENDPOINT", "")
+	if testAccEndpoint() != defaultEndpoint("") {
+		t.Fatalf("an acceptance test without ALLQUIET_ENDPOINT must use the endpoint the provider uses")
+	}
+	t.Setenv("ALLQUIET_ENDPOINT", "http://127.0.0.1:1/api/public/v1")
+	if testAccEndpoint() != "http://127.0.0.1:1/api/public/v1" {
+		t.Fatalf("ALLQUIET_ENDPOINT is not used")
 	}
 }
