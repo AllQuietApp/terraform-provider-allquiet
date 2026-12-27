@@ -214,9 +214,8 @@ func handleBadRequestResultResponse(data []byte) (error, error) {
 	return nil, err
 }
 
-var logErrorRequest = false
-
-func logErrorResponse(resp *http.Response, req interface{}) error {
+// The request never becomes part of the error: it can hold credentials, and Terraform shows an error as it is.
+func logErrorResponse(resp *http.Response, _ interface{}) error {
 	err := fmt.Errorf("%s %s: %d", resp.Request.Method, resp.Request.URL.RequestURI(), resp.StatusCode)
 
 	if resp.StatusCode == 400 || resp.StatusCode == 401 || resp.StatusCode == 403 {
@@ -234,11 +233,6 @@ func logErrorResponse(resp *http.Response, req interface{}) error {
 		if errBadRequest != nil {
 			err = fmt.Errorf("%s\n%s", err, errBadRequest)
 		}
-	}
-
-	if logErrorRequest && req != nil {
-		b, _ := json.Marshal(req)
-		err = fmt.Errorf("%s\nrequest: %s", err, string(b))
 	}
 
 	return err
