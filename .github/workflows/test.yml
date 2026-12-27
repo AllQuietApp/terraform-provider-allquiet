@@ -109,6 +109,9 @@ jobs:
           # Empty means production. Attributes that need an API change pass only
           # against an environment that already has it. Both keys belong to this environment.
           ALLQUIET_ENDPOINT: ${{ vars.ALLQUIET_ENDPOINT }}
+          # Basic auth login in front of a test environment; production has none.
+          ALLQUIET_BASIC_AUTH_USERNAME: ${{ secrets.ALLQUIET_BASIC_AUTH_USERNAME }}
+          ALLQUIET_BASIC_AUTH_PASSWORD: ${{ secrets.ALLQUIET_BASIC_AUTH_PASSWORD }}
         # The suite takes about 4 minutes when it is not rate limited. The
         # limits leave room for a few rate-limit pauses; "go test" stops just
         # before the step does, so its output names the test that was waiting.

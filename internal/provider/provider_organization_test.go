@@ -73,7 +73,7 @@ func TestAccProvider_OrganizationIdSelectsTheOrganizationOfTheKey(t *testing.T) 
 			Id string `json:"id"`
 		} `json:"items"`
 	}
-	client := NewAllQuietAPIClient(key, os.Getenv("ALLQUIET_ENDPOINT"), nil, "test")
+	client := testAccClient(key, os.Getenv("ALLQUIET_ENDPOINT"))
 	organizations, err := getJSON[organizationList](context.Background(), client, "/organizations")
 	if err != nil {
 		t.Fatal(err)

@@ -63,6 +63,8 @@ export ALLQUIET_ENDPOINT=https://localhost:7061/api/public/v1
 export ALLQUIET_API_KEY=test
 ```
 
+An environment that asks for a basic auth login in front of the API, such as the test environment, also needs `ALLQUIET_BASIC_AUTH_USERNAME` and `ALLQUIET_BASIC_AUTH_PASSWORD`.
+
 Run integration tests
 
 ```shell
