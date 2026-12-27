@@ -57,8 +57,8 @@ resource "allquiet_on_call_override" "team_scoped_override" {
 
 ### Required
 
-- `end` (String) End date / time for the override (RFC3339 format)
-- `start` (String) Start date / time for the override (RFC3339 format)
+- `end` (String) End date / time for the override in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-14T02:00:00Z
+- `start` (String) Start date / time for the override in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-13T22:00:00Z
 - `type` (String) Type of the override. Possible values are: online, offline
 - `user_id` (String) The user id of the user
 

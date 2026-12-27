@@ -41,10 +41,10 @@ resource "allquiet_service_maintenance" "database_upgrade" {
 
 ### Optional
 
-- `end` (String) End of the maintenance in UTC (RFC3339 format, for example `2035-01-14T02:00:00Z`).
+- `end` (String) End of the maintenance in UTC, in the form `YYYY-MM-DDTHH:MM:SSZ` without fractions of a second, for example `2035-01-14T02:00:00Z`.
 - `public_description` (String) The message to the visitors and subscribers of the status page.
 - `service_ids` (List of String) The ids of the services that the maintenance affects.
-- `start` (String) Start of the maintenance in UTC (RFC3339 format, for example `2035-01-13T22:00:00Z`).
+- `start` (String) Start of the maintenance in UTC, in the form `YYYY-MM-DDTHH:MM:SSZ` without fractions of a second, for example `2035-01-13T22:00:00Z`.
 - `time_zone_id` (String) The time zone in which the period is shown, for example `Europe/Berlin`. `UTC` when a maintenance is created without one. It does not change the meaning of `start` and `end`.
 
 ### Read-Only
