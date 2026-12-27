@@ -9,7 +9,10 @@ import (
 )
 
 // The upgrade tests apply with this released version first and with the provider of this repository second.
-const releasedProviderVersion = "3.2.4"
+const (
+	releasedProviderNamespace = "AllQuietApp"
+	releasedProviderVersion   = "3.2.4"
+)
 
 // releasedProvider is the provider of the first step of an upgrade test. Terraform installs it from the
 // registry, or from a mirror when the CLI configuration names one, and fails the step when it gets neither.
@@ -21,11 +24,11 @@ func releasedProvider(t *testing.T) map[string]resource.ExternalProvider {
 
 	// The state of the first step names the provider by its address in the registry. With this namespace the
 	// provider of this repository answers to the same address in the later steps.
-	t.Setenv("TF_ACC_PROVIDER_NAMESPACE", "allquiet")
+	t.Setenv("TF_ACC_PROVIDER_NAMESPACE", releasedProviderNamespace)
 	giveTheReleasedProviderTheLogin(t)
 
 	return map[string]resource.ExternalProvider{
-		"allquiet": {Source: "allquiet/allquiet", VersionConstraint: releasedProviderVersion},
+		"allquiet": {Source: releasedProviderNamespace + "/allquiet", VersionConstraint: releasedProviderVersion},
 	}
 }
 
