@@ -6,7 +6,10 @@ description: |-
 
 # Upgrading to version 3.3
 
-The All Quiet API will stop returning credentials that you supply. Version 3.3 of the provider is ready for this change. **Upgrade before the API changes:** an older version then gets an error on every resource that holds one of these credentials.
+The All Quiet API will stop returning credentials that you supply. Version 3.3 of the provider is ready for this change. **Upgrade before the API changes:** an older version then gets an error on every resource that holds one of these credentials. The error names the version to upgrade to, and nothing is changed in All Quiet.
+
+- Versions 3.0 to 3.2 get the error on every plan, apply, import and destroy of such a resource.
+- Versions before 3.0 still read such a resource, plan to set its credential again, and get the error when they apply.
 
 | Resource | Attributes |
 | --- | --- |
@@ -26,7 +29,19 @@ terraform {
 
 ## What changes
 
-- An unchanged configuration has no changes in the plan after the upgrade.
+- An unchanged configuration has no changes in the plan after the upgrade, unless somebody set one of the [attributes that are new in this version](#attributes-that-are-new-in-version-33) in the web app.
 - The state holds the credential from your configuration. A value that somebody replaced in the web app is not noticed. A value that somebody removed there is noticed once the API has changed, and the next apply sets it again.
 - Removing a credential from the configuration clears it in All Quiet.
 - After `terraform import` the credential is empty in the state. The next plan shows it as a change, and applying sets it from your configuration.
+- With `ignore_changes` on one of these credentials, Terraform keeps sending the value from the state with every update of the resource. The state no longer follows All Quiet, so a value that somebody replaced in the web app is overwritten with the older one. Put the current value into your configuration and remove `ignore_changes`.
+
+## Attributes that are new in version 3.3
+
+Until now the provider left these settings alone, so a value from the web app stayed. From this version on Terraform manages them. If one of them was set in the web app on a resource that Terraform manages, the first plan after the upgrade shows it as a change, and applying resets it. Read that plan before you apply, and add the attribute to your configuration to keep the value.
+
+| Resource | Attributes |
+| --- | --- |
+| `allquiet_routing` | `rules.conditions.services`, `rules.conditions.attributes.ignore_case`, `rules.actions.comment`, `rules.actions.message_is_public`, `rules.actions.delete_in_relative_in_seconds` |
+| `allquiet_integration` | `integration_settings.http_monitoring.log_response_body` |
+| `allquiet_outbound_integration` | `slack_settings.disable_tag_on_call_members_in_on_call_message` |
+| `allquiet_on_call_override` | `escalation_tier` |
