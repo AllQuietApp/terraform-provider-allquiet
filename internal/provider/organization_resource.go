@@ -143,9 +143,19 @@ func (r *Organization) Delete(ctx context.Context, req resource.DeleteRequest, r
 		return
 	}
 
+	if isRootOrganization(data.RootOrganizationId) {
+		resp.Diagnostics.AddError("Root Organization Not Deleted", "The root organization is not deleted by Terraform. To stop managing it, remove it from the state with `terraform state rm`.")
+		return
+	}
+
 	if err := r.client.DeleteOrganization(ctx, data.Id.ValueString()); err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to delete organization, got error: %s", err))
 	}
+}
+
+// isRootOrganization takes root_organization_id of the state, which All Quiet leaves empty for a root organization.
+func isRootOrganization(rootOrganizationId types.String) bool {
+	return rootOrganizationId.ValueString() == ""
 }
 
 func (r *Organization) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
