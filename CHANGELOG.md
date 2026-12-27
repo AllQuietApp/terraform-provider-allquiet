@@ -34,3 +34,4 @@ ENHANCEMENTS:
 BUG FIXES:
 
 * resource/allquiet_outbound_integration: `triggers_only_on_forwarded` and `skip_updating_after_forwarding` are sent only when the configuration sets them. Before, every update of the integration reset a value that was set in the web app. (ALL-3033)
+* resource/allquiet_integration_maintenance_window, resource/allquiet_on_call_override, resource/allquiet_routing: a time with fractions of a second, such as `2035-01-13T22:00:00.000Z`, is refused when planning. Before, the apply failed after the resource was created, and every further apply deleted and created it again. Write a time as `YYYY-MM-DDTHH:MM:SSZ`. (ALL-3036)
