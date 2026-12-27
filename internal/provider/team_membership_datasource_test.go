@@ -5,8 +5,6 @@ package provider
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -34,20 +32,12 @@ func TestAccTeamMembershipDataSource(t *testing.T) {
 }
 
 func TestAccTeamMembershipDataSourceExample(t *testing.T) {
-	resource.Test(t, resource.TestCase{
-		PreCheck:                 func() { testAccPreCheck(t) },
-		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-		Steps: []resource.TestStep{
-			// Create and Read testing
-			{
-				Config: testAccTeamMembershipDataSourceExample(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttrSet("data.allquiet_team_membership.test", "user_id"),
-					resource.TestCheckResourceAttrSet("data.allquiet_team_membership.test", "team_id"),
-					resource.TestCheckResourceAttr("data.allquiet_team_membership.test", "role", "Member"),
-				),
-			},
-		},
+	testAccDataSourceExample(t, "../../examples/data-sources/allquiet_team_membership/data-source.tf", func(_ string) resource.TestCheckFunc {
+		return resource.ComposeAggregateTestCheckFunc(
+			resource.TestCheckResourceAttrSet("data.allquiet_team_membership.test", "user_id"),
+			resource.TestCheckResourceAttrSet("data.allquiet_team_membership.test", "team_id"),
+			resource.TestCheckResourceAttr("data.allquiet_team_membership.test", "role", "Member"),
+		)
 	})
 }
 
@@ -77,15 +67,4 @@ func testAccTeamMembershipDataSourceConfig(displayName, email string) string {
 			depends_on = [allquiet_team_membership.test]
 		}
 	`, displayName, email)
-}
-
-func testAccTeamMembershipDataSourceExample() string {
-	absPath, _ := filepath.Abs("../../examples/data-sources/allquiet_team_membership/data-source.tf")
-
-	dat, err := os.ReadFile(absPath)
-	if err != nil {
-		panic(err)
-	}
-
-	return string(dat)
 }

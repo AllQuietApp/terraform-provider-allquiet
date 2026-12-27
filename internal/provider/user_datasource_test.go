@@ -5,8 +5,6 @@ package provider
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -32,18 +30,10 @@ func TestAccUserDataSource(t *testing.T) {
 }
 
 func TestAccUserDataSourceExample(t *testing.T) {
-	resource.Test(t, resource.TestCase{
-		PreCheck:                 func() { testAccPreCheck(t) },
-		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-		Steps: []resource.TestStep{
-			// Create and Read testing
-			{
-				Config: testAccUserDataSourceExample(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("data.allquiet_user.test_by_email", "display_name", "Millie Bobby Brown"),
-				),
-			},
-		},
+	testAccDataSourceExample(t, "../../examples/data-sources/allquiet_user/data-source.tf", func(_ string) resource.TestCheckFunc {
+		return resource.ComposeAggregateTestCheckFunc(
+			resource.TestCheckResourceAttr("data.allquiet_user.test_by_email", "display_name", "Millie Bobby Brown"),
+		)
 	})
 }
 
@@ -60,15 +50,4 @@ func testAccUserDataSourceConfig(displayName, email string) string {
 			depends_on = [allquiet_user.test]
 		}
 	`, displayName, email)
-}
-
-func testAccUserDataSourceExample() string {
-	absPath, _ := filepath.Abs("../../examples/data-sources/allquiet_user/data-source.tf")
-
-	dat, err := os.ReadFile(absPath)
-	if err != nil {
-		panic(err)
-	}
-
-	return string(dat)
 }

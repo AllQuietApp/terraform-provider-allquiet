@@ -182,7 +182,7 @@ resource "allquiet_integration" "ping_monitor" {
   type         = "PingMonitor"
   integration_settings = {
     ping_monitor = {
-      host = "google.com"
+      host = "example.com"
 
       timeout_in_milliseconds = 1000
       interval_in_seconds     = 300
@@ -200,7 +200,7 @@ resource "allquiet_integration" "ping_monitor_with_max_retries" {
   type         = "PingMonitor"
   integration_settings = {
     ping_monitor = {
-      host = "google.com"
+      host = "example.com"
 
       timeout_in_milliseconds = 1000
       interval_in_seconds     = 300

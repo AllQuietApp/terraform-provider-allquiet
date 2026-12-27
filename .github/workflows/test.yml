@@ -104,6 +104,11 @@ jobs:
       - env:
           TF_ACC: "1"
           ALLQUIET_API_KEY: ${{ secrets.ALLQUIET_API_KEY }}
+          # Key of a root organization with a sub-organization; its test is skipped without it.
+          ALLQUIET_ROOT_ORGANIZATION_API_KEY: ${{ secrets.ALLQUIET_ROOT_ORGANIZATION_API_KEY }}
+          # Empty means production. Attributes that need an API change pass only
+          # against an environment that already has it. Both keys belong to this environment.
+          ALLQUIET_ENDPOINT: ${{ vars.ALLQUIET_ENDPOINT }}
         # The suite takes about 4 minutes when it is not rate limited. The
         # limits leave room for a few rate-limit pauses; "go test" stops just
         # before the step does, so its output names the test that was waiting.
