@@ -65,8 +65,8 @@ resource "allquiet_integration_maintenance_window" "test4" {
 ### Optional
 
 - `description` (String) Description of the maintenance window
-- `end` (String) End of the maintenance window in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-14T02:00:00Z
-- `start` (String) Start of the maintenance window in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-13T22:00:00Z
+- `end` (String) End of the maintenance window in UTC, in the form YYYY-MM-DDTHH:MM:SSZ, for example 2035-01-14T02:00:00Z
+- `start` (String) Start of the maintenance window in UTC, in the form YYYY-MM-DDTHH:MM:SSZ, for example 2035-01-13T22:00:00Z
 
 ### Read-Only
 

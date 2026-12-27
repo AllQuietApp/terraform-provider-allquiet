@@ -284,6 +284,18 @@ func DateTimeValidator(message string) validator.String {
 	return validators.DateTime(message)
 }
 
+// The answer of All Quiet to a write holds the fraction of a second of an on-call override and of a maintenance
+// window with up to seven digits, and that of a routing rule with up to three, always without zeros at its end.
+// A time that comes back different from the configuration fails the apply.
+const (
+	fractionDigitsOfOverridesAndMaintenanceWindows = 7
+	fractionDigitsOfRoutingRules                   = 3
+)
+
+func DateTimeWithFractionValidator(message string, fractionDigits int) validator.String {
+	return validators.DateTimeWithFraction(message, fractionDigits)
+}
+
 func TimeValidator(message string) validator.String {
 	return stringvalidator.OneOf(ValidTimes...)
 }
