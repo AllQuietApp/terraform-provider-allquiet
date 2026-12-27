@@ -3,8 +3,12 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -235,5 +239,60 @@ func TestMapHttpMonitoringResponseToModel_DisableFollowRedirect(t *testing.T) {
 	model := mapHttpMonitoringResponseToModel(ctx, response, nil)
 	if model == nil || model.DisableFollowRedirect.IsNull() || !model.DisableFollowRedirect.ValueBool() {
 		t.Fatalf("expected disable_follow_redirect true, got %#v", model)
+	}
+}
+
+func TestIntegrationWrite_ARefusalDoesNotRepeatTheRequest(t *testing.T) {
+	const reason = "The display name is already in use."
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"errors":{"DisplayName":["` + reason + `"]}}`))
+	}))
+	defer server.Close()
+
+	client := NewAllQuietAPIClient("EXAMPLE_SECRET_API_KEY", server.URL, nil, "test")
+	plan := &IntegrationModel{
+		DisplayName:     types.StringValue("Refused monitor"),
+		TeamId:          types.StringValue("team-id"),
+		Labels:          types.ListNull(types.StringType),
+		IsMuted:         types.BoolValue(false),
+		IsInMaintenance: types.BoolValue(false),
+		Type:            types.StringValue("HttpMonitoring"),
+		WebhookAuthentication: &WebhookAuthenticationModel{
+			Type:   types.StringValue("bearer"),
+			Bearer: &BearerModel{Token: types.StringValue("EXAMPLE_SECRET_WEBHOOK")},
+		},
+		IntegrationSettings: &IntegrationSettingsModel{HttpMonitoring: &HttpMonitoringModel{
+			BasicAuthenticationPassword: types.StringValue("EXAMPLE_SECRET_PASSWORD"),
+			BearerAuthenticationToken:   types.StringValue("EXAMPLE_SECRET_TOKEN"),
+			Headers:                     types.MapValueMust(types.StringType, map[string]attr.Value{"X-Example": types.StringValue("EXAMPLE_SECRET_HEADER")}),
+			OverrideAcceptedStatusCodes: types.ListNull(types.Int64Type),
+		}},
+	}
+
+	writes := map[string]func() error{
+		"create": func() error {
+			_, err := client.CreateIntegrationResource(context.Background(), plan)
+			return err
+		},
+		"update": func() error {
+			_, err := client.UpdateIntegrationResource(context.Background(), "integration-id", plan, plan)
+			return err
+		},
+	}
+
+	for name, write := range writes {
+		t.Run(name, func(t *testing.T) {
+			err := write()
+			if err == nil {
+				t.Fatal("expected the refusal as an error")
+			}
+			if !strings.Contains(err.Error(), reason) {
+				t.Error("the error does not hold the reason of the API")
+			}
+			if strings.Contains(err.Error(), "EXAMPLE_SECRET") || strings.Contains(err.Error(), "Refused monitor") {
+				t.Error("the error repeats values of the request")
+			}
+		})
 	}
 }
