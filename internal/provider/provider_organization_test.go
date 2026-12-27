@@ -76,9 +76,7 @@ func testAccUseRootOrganizationKey(t *testing.T) string {
 func TestAccProvider_OrganizationIdSelectsTheOrganizationOfTheKey(t *testing.T) {
 	key := testAccUseRootOrganizationKey(t)
 	type organizationList struct {
-		Items []struct {
-			Id string `json:"id"`
-		} `json:"items"`
+		Items []organizationResponse `json:"items"`
 	}
 	client := testAccClient(key, testAccEndpoint())
 	organizations, err := getJSON[organizationList](context.Background(), client, "/organizations")
@@ -87,6 +85,16 @@ func TestAccProvider_OrganizationIdSelectsTheOrganizationOfTheKey(t *testing.T) 
 	}
 	if len(organizations.Items) < 2 {
 		t.Fatalf("the key has %d organizations, the test needs two", len(organizations.Items))
+	}
+	// Other tests create and delete sub-organizations with this key, possibly at the same time.
+	rootOrganizationId := ""
+	for _, organization := range organizations.Items {
+		if organization.RootOrganizationId == nil {
+			rootOrganizationId = organization.Id
+		}
+	}
+	if rootOrganizationId == "" {
+		t.Fatal("the key has no root organization")
 	}
 
 	config := func(organizationId string) string {
@@ -106,7 +114,7 @@ resource "allquiet_team" "test" {
   organization_id = "not-an-id"`), ExpectError: regexp.MustCompile(`(?s)organization_id.*must\s+be\s+a\s+valid`)},
 		resource.TestStep{
 			Config: config(`
-  organization_id = "` + organizations.Items[1].Id + `"`),
+  organization_id = "` + rootOrganizationId + `"`),
 			Check: resource.TestCheckResourceAttrSet("allquiet_team.test", "id"),
 		},
 	)
