@@ -20,7 +20,7 @@ The All Quiet API will stop returning credentials that you supply. Version 3.3 o
 terraform {
   required_providers {
     allquiet = {
-      source  = "allquiet/allquiet"
+      source  = "AllQuietApp/allquiet"
       version = ">= 3.3.0"
     }
   }
