@@ -134,3 +134,52 @@ func TestInboundRead_DropsCredentialsRemovedElsewhere(t *testing.T) {
 		t.Error("expected the bearer authentication token to stay")
 	}
 }
+
+var suppliedOrNot = map[string]types.String{
+	"kept when the API returns another value": types.StringValue("EXAMPLE_SECRET_SUPPLIED"),
+	"empty when none was supplied":            types.StringNull(),
+}
+
+func TestOutboundRead_NeverTakesTheSlashCommandTokenFromTheAPI(t *testing.T) {
+	body := `{"mattermostSettings":{"slashCommandToken":"EXAMPLE_SECRET_RETURNED"}}`
+
+	for name, supplied := range suppliedOrNot {
+		t.Run(name, func(t *testing.T) {
+			settings := readOutbound(t, body, &MattermostSettings{SlashCommandToken: supplied})
+			if settings == nil || !settings.SlashCommandToken.Equal(supplied) {
+				t.Fatal("the state does not hold what the configuration supplied as slash command token")
+			}
+		})
+	}
+}
+
+func TestInboundRead_NeverTakesTheMonitorCredentialsFromTheAPI(t *testing.T) {
+	var response integrationResponse
+	body := `{"integrationSettings":{"httpMonitoring":{
+		"basicAuthenticationPassword":"EXAMPLE_SECRET_RETURNED",
+		"bearerAuthenticationToken":"EXAMPLE_SECRET_RETURNED"
+	}}}`
+	if err := json.Unmarshal([]byte(body), &response); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, supplied := range suppliedOrNot {
+		t.Run(name, func(t *testing.T) {
+			data := &IntegrationModel{IntegrationSettings: &IntegrationSettingsModel{HttpMonitoring: &HttpMonitoringModel{
+				BasicAuthenticationPassword: supplied,
+				BearerAuthenticationToken:   supplied,
+			}}}
+
+			mapIntegrationResponseToModel(context.Background(), &response, data, data.IntegrationSettings)
+			dropInboundCredentialsRemovedElsewhere(&response, data)
+
+			monitoring := data.IntegrationSettings.HttpMonitoring
+			if !monitoring.BasicAuthenticationPassword.Equal(supplied) {
+				t.Error("the state does not hold what the configuration supplied as basic authentication password")
+			}
+			if !monitoring.BearerAuthenticationToken.Equal(supplied) {
+				t.Error("the state does not hold what the configuration supplied as bearer authentication token")
+			}
+		})
+	}
+}
