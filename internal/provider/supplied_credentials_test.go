@@ -173,8 +173,12 @@ var suppliedCredentialAttributes = []suppliedCredentialAttribute{
 }
 
 func checkCredentials(writeOnlyEndpoint string, credential string) resource.TestCheckFunc {
+	return checkCredentialsOf(suppliedCredentialAttributes, writeOnlyEndpoint, credential)
+}
+
+func checkCredentialsOf(attributes []suppliedCredentialAttribute, writeOnlyEndpoint string, credential string) resource.TestCheckFunc {
 	var checks []resource.TestCheckFunc
-	for _, item := range suppliedCredentialAttributes {
+	for _, item := range attributes {
 		if credential == "" {
 			checks = append(checks, resource.TestCheckNoResourceAttr(item.address, item.attribute))
 		} else {
