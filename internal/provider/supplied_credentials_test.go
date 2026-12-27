@@ -30,7 +30,7 @@ var suppliedCredentialFlags = map[string]string{
 // startWriteOnlyApi answers like the API once supplied credentials are write-only: a flag stands in for each value.
 func startWriteOnlyApi(t *testing.T) string {
 	t.Helper()
-	endpoint, err := url.Parse(os.Getenv("ALLQUIET_ENDPOINT"))
+	endpoint, err := url.Parse(testAccEndpoint())
 	if err != nil {
 		t.Fatal(err)
 	}

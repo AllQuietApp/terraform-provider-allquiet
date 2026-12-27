@@ -46,6 +46,7 @@ func (c *AllQuietAPIClient) UploadCallRoutingMedia(ctx context.Context, integrat
 		return nil, err
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
+	c.addOrganizationId(req.URL)
 	req.Header.Set("X-Authorization", c.APIKey)
 
 	httpResp, err := c.HTTPClient.Do(req)

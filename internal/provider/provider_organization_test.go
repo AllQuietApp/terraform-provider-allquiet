@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"testing"
 
@@ -36,6 +37,11 @@ func TestOrganizationIdIsSentWithEveryRequest(t *testing.T) {
 	send(client.get(ctx, "/service/search?displayName=a+b"))
 	send(client.delete(ctx, "/team/1"))
 	send(client.get(ctx, "/organization-membership/search?OrganizationId=2&userId=3"))
+	audioFile := filepath.Join(t.TempDir(), "greeting.mp3")
+	if err := os.WriteFile(audioFile, []byte("audio"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = client.UploadCallRoutingMedia(ctx, "1", "greeting", audioFile)
 	client.OrganizationId = ""
 	send(client.get(ctx, "/team/1"))
 
@@ -45,6 +51,7 @@ func TestOrganizationIdIsSentWithEveryRequest(t *testing.T) {
 		"GET /service/search?displayName=a+b&organizationId=" + organizationId,
 		"DELETE /team/1?organizationId=" + organizationId,
 		"GET /organization-membership/search?OrganizationId=2&userId=3",
+		"POST /inbound-integration/1/call-routing-media/greeting?organizationId=" + organizationId,
 		"GET /team/1",
 	}
 	for i, want := range expected {
@@ -73,7 +80,7 @@ func TestAccProvider_OrganizationIdSelectsTheOrganizationOfTheKey(t *testing.T) 
 			Id string `json:"id"`
 		} `json:"items"`
 	}
-	client := testAccClient(key, os.Getenv("ALLQUIET_ENDPOINT"))
+	client := testAccClient(key, testAccEndpoint())
 	organizations, err := getJSON[organizationList](context.Background(), client, "/organizations")
 	if err != nil {
 		t.Fatal(err)

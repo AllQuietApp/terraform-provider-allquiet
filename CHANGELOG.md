@@ -27,4 +27,5 @@ ENHANCEMENTS:
 * resource/allquiet_on_call_override: `escalation_tier`. (ALL-3033)
 * resource/allquiet_team, resource/allquiet_user: `calendar_publishing_settings`. (ALL-3033)
 * resource/allquiet_user: `user_name`, which can only be set when the user is created. (ALL-3033)
+* provider: `api_key` is marked sensitive, so Terraform no longer shows a key that is written in the configuration. (ALL-3033)
 * resource/allquiet_team_escalations: `repeats` of a tier and of `tier_settings` accept 0 to 99. (ALL-3035)

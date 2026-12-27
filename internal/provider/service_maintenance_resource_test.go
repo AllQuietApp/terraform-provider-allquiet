@@ -148,7 +148,7 @@ func TestAccServiceMaintenanceResource_IsPlannedAgainAfterItWasDeletedElsewhere(
 				Config: config,
 				Check: func(state *terraform.State) error {
 					id := state.RootModule().Resources[serviceMaintenanceAddress].Primary.ID
-					return testAccClient(os.Getenv("ALLQUIET_API_KEY"), os.Getenv("ALLQUIET_ENDPOINT")).DeleteServiceMaintenance(context.Background(), id)
+					return testAccClient(os.Getenv("ALLQUIET_API_KEY"), testAccEndpoint()).DeleteServiceMaintenance(context.Background(), id)
 				},
 				ExpectNonEmptyPlan: true,
 			},

@@ -6,6 +6,7 @@ package provider
 import (
 	"context"
 	"os"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -48,6 +49,7 @@ func (p *AllQuietProvider) Schema(ctx context.Context, req provider.SchemaReques
 			"api_key": schema.StringAttribute{
 				MarkdownDescription: "All Quiet's API key. If not provided explicitly, make sure to provide it via the `ALLQUIET_API_KEY` environment variable",
 				Optional:            true,
+				Sensitive:           true,
 			},
 			"api_region": schema.StringAttribute{
 				MarkdownDescription: "All Quiet's API key. US or EU.",
@@ -118,11 +120,7 @@ func (p *AllQuietProvider) Configure(ctx context.Context, req provider.Configure
 	// errors with provider-specific guidance.
 
 	if endpoint == "" {
-		if config.Region.ValueString() == "eu" {
-			endpoint = "https://allquiet.eu/api/public/v1"
-		} else {
-			endpoint = "https://allquiet.app/api/public/v1"
-		}
+		endpoint = defaultEndpoint(config.Region.ValueString())
 	}
 
 	if apiKey == "" {
@@ -146,10 +144,16 @@ func (p *AllQuietProvider) Configure(ctx context.Context, req provider.Configure
 	resp.ResourceData = client
 }
 
-// Test environments of All Quiet ask for a basic auth login in front of the API.
+func defaultEndpoint(region string) string {
+	if region == "eu" {
+		return "https://allquiet.eu/api/public/v1"
+	}
+	return "https://allquiet.app/api/public/v1"
+}
+
+// An environment can ask for a basic auth login in front of the API: "username:password".
 func basicAuthFromEnvironment() *BasicAuth {
-	username := os.Getenv("ALLQUIET_BASIC_AUTH_USERNAME")
-	password := os.Getenv("ALLQUIET_BASIC_AUTH_PASSWORD")
+	username, password, _ := strings.Cut(os.Getenv("ALLQUIET_BASIC_AUTH"), ":")
 	if username == "" || password == "" {
 		return nil
 	}

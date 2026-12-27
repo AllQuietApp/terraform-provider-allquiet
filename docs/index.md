@@ -24,6 +24,6 @@ provider "allquiet" {
 
 ### Optional
 
-- `api_key` (String) All Quiet's API key. If not provided explicitly, make sure to provide it via the `ALLQUIET_API_KEY` environment variable
+- `api_key` (String, Sensitive) All Quiet's API key. If not provided explicitly, make sure to provide it via the `ALLQUIET_API_KEY` environment variable
 - `api_region` (String) All Quiet's API key. US or EU.
 - `organization_id` (String) The organization that this provider works in. Required when the API key belongs to several organizations, which is the case for the key of a root organization that has sub-organizations. You can also set it in the `ALLQUIET_ORGANIZATION_ID` environment variable. To manage several organizations, configure one provider with an `alias` per organization. Searches for teams, users, integrations and routings by display name still cover every organization of the API key.

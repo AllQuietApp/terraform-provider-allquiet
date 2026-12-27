@@ -38,3 +38,6 @@ Listeners
 
 
 *.code-workspace
+
+# Output of "go build ."
+/terraform-provider-internal

@@ -101,17 +101,30 @@ jobs:
           terraform_version: ${{ matrix.terraform }}
           terraform_wrapper: false
       - run: go mod download
+      # The log of a public repository is public. A secret is masked only where
+      # it appears as a whole, so its parts are masked as well.
+      - name: Keep the endpoint and the login out of the log
+        env:
+          ALLQUIET_ENDPOINT: ${{ secrets.ALLQUIET_ENDPOINT }}
+          ALLQUIET_BASIC_AUTH: ${{ secrets.ALLQUIET_BASIC_AUTH }}
+        run: |
+          host="${ALLQUIET_ENDPOINT#*://}"
+          host="${host%%/*}"
+          host="${host%%:*}"
+          password="${ALLQUIET_BASIC_AUTH#*:}"
+          for value in "$host" "$password"; do
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done
       - env:
           TF_ACC: "1"
           ALLQUIET_API_KEY: ${{ secrets.ALLQUIET_API_KEY }}
           # Key of a root organization with a sub-organization; its test is skipped without it.
           ALLQUIET_ROOT_ORGANIZATION_API_KEY: ${{ secrets.ALLQUIET_ROOT_ORGANIZATION_API_KEY }}
-          # Empty means production. Attributes that need an API change pass only
-          # against an environment that already has it. Both keys belong to this environment.
-          ALLQUIET_ENDPOINT: ${{ vars.ALLQUIET_ENDPOINT }}
-          # Basic auth login in front of a test environment; production has none.
-          ALLQUIET_BASIC_AUTH_USERNAME: ${{ secrets.ALLQUIET_BASIC_AUTH_USERNAME }}
-          ALLQUIET_BASIC_AUTH_PASSWORD: ${{ secrets.ALLQUIET_BASIC_AUTH_PASSWORD }}
+          # Empty means production. Both keys belong to the environment of the endpoint.
+          # A secret, not a variable: the log shows the value of a variable.
+          ALLQUIET_ENDPOINT: ${{ secrets.ALLQUIET_ENDPOINT }}
+          # "username:password", when the environment asks for a basic auth login in front of the API.
+          ALLQUIET_BASIC_AUTH: ${{ secrets.ALLQUIET_BASIC_AUTH }}
         # The suite takes about 4 minutes when it is not rate limited. The
         # limits leave room for a few rate-limit pauses; "go test" stops just
         # before the step does, so its output names the test that was waiting.
