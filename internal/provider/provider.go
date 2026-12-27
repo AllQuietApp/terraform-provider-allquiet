@@ -135,26 +135,25 @@ func (p *AllQuietProvider) Configure(ctx context.Context, req provider.Configure
 		)
 	}
 
-	basicAuthUsername := os.Getenv("ALLQUIET_BASIC_AUTH_USERNAME")
-	basicAuthPassword := os.Getenv("ALLQUIET_BASIC_AUTH_PASSWORD")
-
-	var basicAuth *BasicAuth
-	if basicAuthUsername != "" && basicAuthPassword != "" {
-		basicAuth = &BasicAuth{
-			Username: basicAuthUsername,
-			Password: basicAuthPassword,
-		}
-	}
-
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	client := NewAllQuietAPIClient(apiKey, endpoint, basicAuth, p.version)
+	client := NewAllQuietAPIClient(apiKey, endpoint, basicAuthFromEnvironment(), p.version)
 	client.OrganizationId = organizationId
 
 	resp.DataSourceData = client
 	resp.ResourceData = client
+}
+
+// Test environments of All Quiet ask for a basic auth login in front of the API.
+func basicAuthFromEnvironment() *BasicAuth {
+	username := os.Getenv("ALLQUIET_BASIC_AUTH_USERNAME")
+	password := os.Getenv("ALLQUIET_BASIC_AUTH_PASSWORD")
+	if username == "" || password == "" {
+		return nil
+	}
+	return &BasicAuth{Username: username, Password: password}
 }
 
 func (p *AllQuietProvider) Resources(ctx context.Context) []func() resource.Resource {

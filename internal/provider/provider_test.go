@@ -4,7 +4,6 @@
 package provider
 
 import (
-	"os"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
@@ -25,6 +24,6 @@ func testAccPreCheck(t *testing.T) {
 	// function.
 }
 
-func testAccClient() *AllQuietAPIClient {
-	return NewAllQuietAPIClient(os.Getenv("ALLQUIET_API_KEY"), os.Getenv("ALLQUIET_ENDPOINT"), nil, "test")
+func testAccClient(apiKey string, endpoint string) *AllQuietAPIClient {
+	return NewAllQuietAPIClient(apiKey, endpoint, basicAuthFromEnvironment(), "test")
 }

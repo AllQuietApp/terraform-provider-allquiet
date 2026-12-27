@@ -181,7 +181,7 @@ func checkCredentials(writeOnlyEndpoint string, credential string) resource.Test
 			checks = append(checks, resource.TestCheckResourceAttr(item.address, item.attribute, credential))
 		}
 		checks = append(checks, func(state *terraform.State) error {
-			client := NewAllQuietAPIClient(os.Getenv("ALLQUIET_API_KEY"), writeOnlyEndpoint, nil, "test")
+			client := testAccClient(os.Getenv("ALLQUIET_API_KEY"), writeOnlyEndpoint)
 			response, err := client.get(context.Background(), item.apiPath+state.RootModule().Resources[item.address].Primary.ID)
 			if err != nil {
 				return err
