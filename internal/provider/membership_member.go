@@ -26,7 +26,7 @@ func memberUserIdAttribute() schema.StringAttribute {
 
 func memberEmailAttribute() schema.StringAttribute {
 	return schema.StringAttribute{
-		MarkdownDescription: "The email address of the user. Provide either `user_id` or `email`. When the API key can read an account with this address, that account becomes the member. Otherwise All Quiet sends an invitation to the address, and `user_id` stays empty until it is accepted. A change to an invitation that is not accepted yet replaces it and sends a new one.",
+		MarkdownDescription: "The email address of the user. Provide either `user_id` or `email`. When the API key can read an account with this address, that account becomes the member. Otherwise All Quiet sends an invitation to the address, and `user_id` stays empty until it is accepted. A change to an invitation that is not accepted yet replaces it and sends a new one. For a user that the same configuration manages, set `user_id`: an address that Terraform changes in the same run is not yet the address of the account when the membership is planned, and the membership would be replaced.",
 		Optional:            true,
 		Sensitive:           true,
 		Validators:          []validator.String{stringvalidator.LengthBetween(3, 500)},
