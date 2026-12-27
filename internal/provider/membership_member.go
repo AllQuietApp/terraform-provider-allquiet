@@ -2,6 +2,8 @@ package provider
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 
@@ -50,9 +52,12 @@ func planMember(ctx context.Context, client *AllQuietAPIClient, req resource.Mod
 		return
 	}
 
-	sameMember := !plannedEmail.IsUnknown() && !storedUserId.IsNull()
-	if sameMember && !strings.EqualFold(plannedEmail.ValueString(), storedEmail.ValueString()) {
-		sameMember = storedEmail.IsNull() && client.userHasEmail(ctx, storedUserId.ValueString(), plannedEmail.ValueString())
+	sameMember, err := isSameMember(plannedEmail, storedEmail, storedUserId, func(userId string, email string) (bool, error) {
+		return client.userHasEmail(ctx, userId, email)
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to check whether the member of this membership has the configured email address, got error: %s", err))
+		return
 	}
 	if !sameMember {
 		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("user_id"), types.StringUnknown())...)
@@ -62,12 +67,28 @@ func planMember(ctx context.Context, client *AllQuietAPIClient, req resource.Mod
 	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("user_id"), storedUserId)...)
 }
 
-func (c *AllQuietAPIClient) userHasEmail(ctx context.Context, userId string, email string) bool {
+// isSameMember tells whether the planned address belongs to the user of the membership. The address in the state
+// is the one of the configuration, so it is out of date once the user has a new address in All Quiet. A different
+// address is therefore looked up before a replacement is planned, which would end the membership of that user.
+func isSameMember(plannedEmail, storedEmail, storedUserId types.String, userHasEmail func(userId string, email string) (bool, error)) (bool, error) {
+	if plannedEmail.IsUnknown() || storedUserId.IsNull() {
+		return false, nil
+	}
+	if strings.EqualFold(plannedEmail.ValueString(), storedEmail.ValueString()) {
+		return true, nil
+	}
+	return userHasEmail(storedUserId.ValueString(), plannedEmail.ValueString())
+}
+
+func (c *AllQuietAPIClient) userHasEmail(ctx context.Context, userId string, email string) (bool, error) {
 	if c == nil {
-		return false
+		return false, errors.New("the provider is not configured")
 	}
 	user, err := getJSON[userDataSourceResponse](ctx, c, "/user/"+url.PathEscape(userId))
-	return err == nil && strings.EqualFold(user.Email, email)
+	if err != nil {
+		return false, err
+	}
+	return strings.EqualFold(user.Email, email), nil
 }
 
 // createMember returns what a create request sends: the user or the address, never both.
