@@ -105,8 +105,8 @@ jobs:
       # it appears as a whole, so its parts are masked as well.
       - name: Keep the endpoint and the login out of the log
         env:
-          ALLQUIET_ENDPOINT: ${{ secrets.ALLQUIET_ENDPOINT }}
-          ALLQUIET_BASIC_AUTH: ${{ secrets.ALLQUIET_BASIC_AUTH }}
+          ALLQUIET_ENDPOINT: ${{ secrets.ACCEPTANCE_ENDPOINT }}
+          ALLQUIET_BASIC_AUTH: ${{ secrets.ACCEPTANCE_BASIC_AUTH }}
         run: |
           host="${ALLQUIET_ENDPOINT#*://}"
           host="${host%%/*}"
@@ -117,14 +117,16 @@ jobs:
           done
       - env:
           TF_ACC: "1"
-          ALLQUIET_API_KEY: ${{ secrets.ALLQUIET_API_KEY }}
+          # The secrets have names of their own, so that runs of an older commit keep
+          # the key they were written for.
+          ALLQUIET_API_KEY: ${{ secrets.ACCEPTANCE_API_KEY }}
           # Key of a root organization with a sub-organization; its test is skipped without it.
-          ALLQUIET_ROOT_ORGANIZATION_API_KEY: ${{ secrets.ALLQUIET_ROOT_ORGANIZATION_API_KEY }}
+          ALLQUIET_ROOT_ORGANIZATION_API_KEY: ${{ secrets.ACCEPTANCE_ROOT_ORGANIZATION_API_KEY }}
           # Empty means production. Both keys belong to the environment of the endpoint.
           # A secret, not a variable: the log shows the value of a variable.
-          ALLQUIET_ENDPOINT: ${{ secrets.ALLQUIET_ENDPOINT }}
+          ALLQUIET_ENDPOINT: ${{ secrets.ACCEPTANCE_ENDPOINT }}
           # "username:password", when the environment asks for a basic auth login in front of the API.
-          ALLQUIET_BASIC_AUTH: ${{ secrets.ALLQUIET_BASIC_AUTH }}
+          ALLQUIET_BASIC_AUTH: ${{ secrets.ACCEPTANCE_BASIC_AUTH }}
         # The suite takes about 4 minutes when it is not rate limited. The
         # limits leave room for a few rate-limit pauses; "go test" stops just
         # before the step does, so its output names the test that was waiting.
