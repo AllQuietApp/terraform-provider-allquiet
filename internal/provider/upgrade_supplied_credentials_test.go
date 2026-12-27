@@ -182,3 +182,29 @@ func TestAccUpgrade_SuppliedCredentialsStayInTheState(t *testing.T) {
 		},
 	})
 }
+
+func TestAccUpgrade_TheIntegrationExampleWithItsCredentialsPlansNoChange(t *testing.T) {
+	released := releasedProvider(t)
+	config := testAccIntegrationResourceExample()
+	writeOnlyEndpoint := startWriteOnlyApi(t)
+	t.Setenv("ALLQUIET_ENDPOINT", startApiThatReturnsCredentials(t, writeOnlyEndpoint))
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() { testAccPreCheck(t) },
+		Steps: []resource.TestStep{
+			{ExternalProviders: released, Config: config},
+			{
+				PreConfig:                func() { t.Setenv("ALLQUIET_ENDPOINT", writeOnlyEndpoint) },
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Config:                   config,
+				ConfigPlanChecks:         resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet("allquiet_integration.webhook", "webhook_authentication.bearer.token"),
+					resource.TestCheckResourceAttrSet("allquiet_integration.http_monitoring_post", "integration_settings.http_monitoring.bearer_authentication_token"),
+					resource.TestCheckResourceAttrSet("allquiet_integration.http_monitoring_head", "integration_settings.http_monitoring.bearer_authentication_token"),
+					resource.TestCheckResourceAttrSet("allquiet_integration.http_monitoring_with_max_retries", "integration_settings.http_monitoring.bearer_authentication_token"),
+				),
+			},
+		},
+	})
+}
