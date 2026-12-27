@@ -65,13 +65,13 @@ func (r *IntegrationMaintenanceWindow) Schema(ctx context.Context, req resource.
 			},
 			"start": schema.StringAttribute{
 				Optional:    true,
-				Description: "Start of the maintenance window in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-13T22:00:00Z",
-				Validators:  []validator.String{DateTimeValidator("Not a valid date")},
+				Description: "Start of the maintenance window in UTC, in the form YYYY-MM-DDTHH:MM:SSZ, for example 2035-01-13T22:00:00Z",
+				Validators:  []validator.String{DateTimeWithFractionValidator("Not a valid date", fractionDigitsOfOverridesAndMaintenanceWindows)},
 			},
 			"end": schema.StringAttribute{
 				Optional:    true,
-				Description: "End of the maintenance window in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-14T02:00:00Z",
-				Validators:  []validator.String{DateTimeValidator("Not a valid date")},
+				Description: "End of the maintenance window in UTC, in the form YYYY-MM-DDTHH:MM:SSZ, for example 2035-01-14T02:00:00Z",
+				Validators:  []validator.String{DateTimeWithFractionValidator("Not a valid date", fractionDigitsOfOverridesAndMaintenanceWindows)},
 			},
 			"description": schema.StringAttribute{
 				Optional:            true,

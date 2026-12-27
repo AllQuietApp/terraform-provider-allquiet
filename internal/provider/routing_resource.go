@@ -241,13 +241,13 @@ func (r *Routing) Schema(ctx context.Context, req resource.SchemaRequest, resp *
 									Attributes: map[string]schema.Attribute{
 										"from": schema.StringAttribute{
 											Optional:    true,
-											Description: "Start date for the routing rule in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-13T22:00:00Z",
-											Validators:  []validator.String{DateTimeValidator("Not a valid date")},
+											Description: "Start date for the routing rule in UTC, in the form YYYY-MM-DDTHH:MM:SSZ, for example 2035-01-13T22:00:00Z",
+											Validators:  []validator.String{DateTimeWithFractionValidator("Not a valid date", fractionDigitsOfRoutingRules)},
 										},
 										"until": schema.StringAttribute{
 											Optional:    true,
-											Description: "End date for the routing rule in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-14T02:00:00Z",
-											Validators:  []validator.String{DateTimeValidator("Not a valid date")},
+											Description: "End date for the routing rule in UTC, in the form YYYY-MM-DDTHH:MM:SSZ, for example 2035-01-14T02:00:00Z",
+											Validators:  []validator.String{DateTimeWithFractionValidator("Not a valid date", fractionDigitsOfRoutingRules)},
 										},
 									},
 								}, "schedule": schema.SingleNestedAttribute{

@@ -93,13 +93,13 @@ func (r *OnCallOverride) Schema(ctx context.Context, req resource.SchemaRequest,
 			},
 			"start": schema.StringAttribute{
 				Required:    true,
-				Description: "Start date / time for the override in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-13T22:00:00Z",
-				Validators:  []validator.String{DateTimeValidator("Not a valid date / time")},
+				Description: "Start date / time for the override in UTC, in the form YYYY-MM-DDTHH:MM:SSZ, for example 2035-01-13T22:00:00Z",
+				Validators:  []validator.String{DateTimeWithFractionValidator("Not a valid date / time", fractionDigitsOfOverridesAndMaintenanceWindows)},
 			},
 			"end": schema.StringAttribute{
 				Required:    true,
-				Description: "End date / time for the override in UTC, in the form YYYY-MM-DDTHH:MM:SSZ without fractions of a second, for example 2035-01-14T02:00:00Z",
-				Validators:  []validator.String{DateTimeValidator("Not a valid date / time")},
+				Description: "End date / time for the override in UTC, in the form YYYY-MM-DDTHH:MM:SSZ, for example 2035-01-14T02:00:00Z",
+				Validators:  []validator.String{DateTimeWithFractionValidator("Not a valid date / time", fractionDigitsOfOverridesAndMaintenanceWindows)},
 			},
 			"replacement_user_ids": schema.ListAttribute{
 				MarkdownDescription: "Replacement user ids",
