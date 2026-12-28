@@ -286,6 +286,9 @@ resource "allquiet_outbound_integration" "google_sheets" {
 
   google_sheets_settings = {
     drive_folder_id = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+  }
+}
+
 # The ids of a ticket tool come from its data sources, for example allquiet_outbound_integration_jira_projects.
 # They need the integration to be connected to the tool in the All Quiet web app first.
 resource "allquiet_outbound_integration" "jira" {
