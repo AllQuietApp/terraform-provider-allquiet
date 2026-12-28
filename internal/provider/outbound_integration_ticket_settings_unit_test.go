@@ -11,6 +11,8 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	resourceschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -345,5 +347,65 @@ func TestOutboundIntegrationResource_TheTicketSettingsFitTheSchema(t *testing.T)
 				t.Errorf("expected the settings of the state in a request, got %s", body)
 			}
 		})
+	}
+}
+
+// All Quiet keeps a Jira site and project, a GitHub repository and a GitLab project that a request leaves out, and
+// returns them. An attribute that only the configuration decides would plan null and get the stored value back.
+func TestTicketSettingsPlan_WhatAllQuietKeepsIsPlannedAsItIsStored(t *testing.T) {
+	ctx := context.Background()
+	var response resource.SchemaResponse
+	NewOutboundIntegration().Schema(ctx, resource.SchemaRequest{}, &response)
+
+	kept := map[string][]string{
+		"jira_settings":   {"cloud_id", "project_id"},
+		"github_settings": {"repository_full_name"},
+		"gitlab_settings": {"project_path"},
+	}
+	for block, names := range kept {
+		settings, ok := response.Schema.Attributes[block].(resourceschema.SingleNestedAttribute)
+		if !ok {
+			t.Fatalf("%s is a %T", block, response.Schema.Attributes[block])
+		}
+		for _, name := range names {
+			t.Run(block+"."+name, func(t *testing.T) {
+				attribute, ok := settings.Attributes[name].(resourceschema.StringAttribute)
+				if !ok {
+					t.Fatalf("the attribute is a %T", settings.Attributes[name])
+				}
+				if !attribute.Optional || !attribute.Computed {
+					t.Errorf("expected an attribute that the configuration can set and All Quiet can name, got optional %t, computed %t", attribute.Optional, attribute.Computed)
+				}
+
+				request := planmodifier.StringRequest{ConfigValue: types.StringNull(), StateValue: types.StringValue("stored"), PlanValue: types.StringUnknown()}
+				planned := planmodifier.StringResponse{PlanValue: request.PlanValue}
+				for _, modifier := range attribute.PlanModifiers {
+					modifier.PlanModifyString(ctx, request, &planned)
+				}
+				if planned.PlanValue.ValueString() != "stored" {
+					t.Errorf("expected the stored value in the plan of a block that leaves the attribute out, got %s", planned.PlanValue)
+				}
+			})
+		}
+	}
+}
+
+func TestJiraSettings_ABlockWithoutSiteAndProjectReadsBackWhatItPlanned(t *testing.T) {
+	planned := nullTicketSettings().JiraSettings
+	planned.CloudId = types.StringValue("cloud-1")
+	planned.ProjectId = types.StringValue("10000")
+	planned.CreateIssueEnabled = types.BoolValue(true)
+
+	body := requestJSON(t, mapJiraSettingsToRequest(planned))
+	assertRequest(t, body, []string{`"cloudId":"cloud-1"`, `"projectId":"10000"`}, nil)
+
+	notYetKnown := nullTicketSettings().JiraSettings
+	notYetKnown.CloudId = types.StringUnknown()
+	notYetKnown.ProjectId = types.StringUnknown()
+	assertRequest(t, requestJSON(t, mapJiraSettingsToRequest(notYetKnown)), []string{`"cloudId":null`, `"projectId":null`}, nil)
+
+	read := mapJiraSettingsResponseToModel(&jiraSettings{CloudId: planned.CloudId.ValueStringPointer(), ProjectId: planned.ProjectId.ValueStringPointer(), CreateIssueEnabled: planned.CreateIssueEnabled.ValueBoolPointer()}, planned)
+	if !read.CloudId.Equal(planned.CloudId) || !read.ProjectId.Equal(planned.ProjectId) {
+		t.Errorf("expected the read after the write to match the plan, got site %s and project %s", read.CloudId, read.ProjectId)
 	}
 }

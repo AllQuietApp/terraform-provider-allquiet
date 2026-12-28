@@ -541,7 +541,7 @@ Optional:
 
 Optional:
 
-- `cloud_id` (String) The cloud id of the Jira site (see the data source `allquiet_outbound_integration_jira_resources`). All Quiet accepts a site only when the Jira connection of the integration can reach it, so create the integration without it, connect it to Jira in the web app and set it afterwards; before that the apply fails with "Connect the integration to Jira before choosing a site."
+- `cloud_id` (String) The cloud id of the Jira site (see the data source `allquiet_outbound_integration_jira_resources`). All Quiet accepts a site only when the Jira connection of the integration can reach it, so create the integration without it, connect it to Jira in the web app and set it afterwards; before that the apply fails with "Connect the integration to Jira before choosing a site." All Quiet keeps the stored value when the attribute is removed.
 - `create_issue_custom_field_values` (Attributes List) Values All Quiet fills custom fields with when it creates an issue. All Quiet checks the fields against Jira, so the integration must be connected first, and `cloud_id`, `project_id` and `issue_create_type_id` must be set. The fields of an issue type are in the data source `allquiet_outbound_integration_jira_create_meta`. (see [below for nested schema](#nestedatt--jira_settings--create_issue_custom_field_values))
 - `create_issue_enabled` (Boolean) If true, an issue that is created in Jira creates an incident.
 - `create_issue_labels` (List of String) Only issues with one of these labels create an incident.
@@ -557,7 +557,7 @@ Optional:
 - `issue_priority_id_warning` (String) The Jira priority of an issue All Quiet creates for a warning.
 - `issue_update_open_status_id` (String) The status All Quiet moves the issue to when the incident is open again.
 - `issue_update_resolved_status_id` (String) The status All Quiet moves the issue to when the incident is resolved.
-- `project_id` (String) The numeric id of the Jira project issues are created in (see the data source `allquiet_outbound_integration_jira_projects`). It needs `cloud_id`, and All Quiet accepts only a project that the Jira connection of the integration can read on that site.
+- `project_id` (String) The numeric id of the Jira project issues are created in (see the data source `allquiet_outbound_integration_jira_projects`). It needs `cloud_id`, and All Quiet accepts only a project that the Jira connection of the integration can read on that site. All Quiet keeps the stored value when the attribute is removed.
 - `resolve_status_ids` (List of String) Issue statuses that resolve the incident when the issue reaches one of them in Jira.
 - `severity_critical_priority_ids` (List of String) Jira priorities that make an incident created from an issue critical.
 - `severity_minor_priority_ids` (List of String) Jira priorities that make an incident created from an issue minor.
