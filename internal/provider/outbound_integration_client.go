@@ -27,6 +27,11 @@ type outboundIntegrationResponse struct {
 	NotionSettings              *notionSettings                `json:"notionSettings"`
 	GoogleDocsSettings          *driveFolderSettings           `json:"googleDocsSettings"`
 	GoogleSheetsSettings        *driveFolderSettings           `json:"googleSheetsSettings"`
+	JiraSettings                *jiraSettings                  `json:"jiraSettings"`
+	LinearSettings              *linearSettings                `json:"linearSettings"`
+	GitHubSettings              *gitHubSettings                `json:"gitHubSettings"`
+	GitLabSettings              *gitLabSettings                `json:"gitLabSettings"`
+	SalesforceSettings          *salesforceSettings            `json:"salesforceSettings"`
 	HasValidConfiguration       *bool                          `json:"hasValidConfiguration"`
 	Connection                  *outboundIntegrationConnection `json:"connection"`
 }
@@ -62,6 +67,11 @@ type outboundIntegrationCreateRequest struct {
 	NotionSettings              *notionSettings         `json:"notionSettings,omitempty"`
 	GoogleDocsSettings          *driveFolderSettings    `json:"googleDocsSettings,omitempty"`
 	GoogleSheetsSettings        *driveFolderSettings    `json:"googleSheetsSettings,omitempty"`
+	JiraSettings                *jiraSettings           `json:"jiraSettings,omitempty"`
+	LinearSettings              *linearSettings         `json:"linearSettings,omitempty"`
+	GitHubSettings              *gitHubSettings         `json:"gitHubSettings,omitempty"`
+	GitLabSettings              *gitLabSettings         `json:"gitLabSettings,omitempty"`
+	SalesforceSettings          *salesforceSettings     `json:"salesforceSettings,omitempty"`
 }
 
 func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outboundIntegrationCreateRequest {
@@ -83,6 +93,11 @@ func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outbou
 		NotionSettings:              mapNotionSettingsToRequest(plan.NotionSettings),
 		GoogleDocsSettings:          mapGoogleDriveFolderSettingsToRequest(plan.GoogleDocsSettings),
 		GoogleSheetsSettings:        mapGoogleDriveFolderSettingsToRequest(plan.GoogleSheetsSettings),
+		JiraSettings:                mapJiraSettingsToRequest(plan.JiraSettings),
+		LinearSettings:              mapLinearSettingsToRequest(plan.LinearSettings),
+		GitHubSettings:              mapGitHubSettingsToRequest(plan.GitHubSettings),
+		GitLabSettings:              mapGitLabSettingsToRequest(plan.GitLabSettings),
+		SalesforceSettings:          mapSalesforceSettingsToRequest(plan.SalesforceSettings),
 	}
 }
 func (c *AllQuietAPIClient) CreateOutboundIntegrationResource(ctx context.Context, data *OutboundIntegrationModel) (*outboundIntegrationResponse, error) {

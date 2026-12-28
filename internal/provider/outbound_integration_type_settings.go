@@ -238,6 +238,7 @@ func mapOutboundIntegrationResponseToDataSource(ctx context.Context, response *o
 	}
 	showChatSettingsInDataSource(response, data)
 	showReturnedDocumentSettings(response, data)
+	showTicketSettingsInDataSource(response, data)
 	mapOutboundIntegrationResponseToModel(ctx, response, data)
 }
 

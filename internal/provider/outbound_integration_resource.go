@@ -52,6 +52,11 @@ type OutboundIntegrationModel struct {
 	NotionSettings              *NotionSettings         `tfsdk:"notion_settings"`
 	GoogleDocsSettings          *DriveFolderSettings    `tfsdk:"google_docs_settings"`
 	GoogleSheetsSettings        *DriveFolderSettings    `tfsdk:"google_sheets_settings"`
+	JiraSettings                *JiraSettings           `tfsdk:"jira_settings"`
+	LinearSettings              *LinearSettings         `tfsdk:"linear_settings"`
+	GitHubSettings              *GitHubSettings         `tfsdk:"github_settings"`
+	GitLabSettings              *GitLabSettings         `tfsdk:"gitlab_settings"`
+	SalesforceSettings          *SalesforceSettings     `tfsdk:"salesforce_settings"`
 	HasValidConfiguration       types.Bool              `tfsdk:"has_valid_configuration"`
 	IsConnected                 types.Bool              `tfsdk:"is_connected"`
 	InstalledAt                 types.String            `tfsdk:"installed_at"`
@@ -343,6 +348,11 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 			"notion_settings":        notionSettingsSchema(),
 			"google_docs_settings":   googleDriveFolderSettingsSchema("Google Docs", "GoogleDocs"),
 			"google_sheets_settings": googleDriveFolderSettingsSchema("Google Sheets", "GoogleSheets"),
+			"jira_settings":          jiraSettingsSchema(),
+			"linear_settings":        linearSettingsSchema(),
+			"github_settings":        gitHubSettingsSchema(),
+			"gitlab_settings":        gitLabSettingsSchema(),
+			"salesforce_settings":    salesforceSettingsSchema(),
 		},
 	}
 }
@@ -485,6 +495,7 @@ func mapOutboundIntegrationResponseToModel(ctx context.Context, response *outbou
 	data.ServiceNowSettings = mapServiceNowSettingsResponseToModel(response.ServiceNowSettings, data.ServiceNowSettings)
 	mapChatSettingsResponseToModel(ctx, response, data, priorMattermostSettings)
 	mapDocumentSettingsResponseToModel(response, data)
+	mapTicketSettingsResponseToModel(response, data)
 	data.HasValidConfiguration = types.BoolPointerValue(response.HasValidConfiguration)
 	mapOutboundIntegrationConnectionToModel(response.Connection, data)
 }

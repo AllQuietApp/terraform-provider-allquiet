@@ -214,6 +214,22 @@ func (p *AllQuietProvider) DataSources(ctx context.Context) []func() datasource.
 		NewOutboundIntegrationConfluencePagesDataSource,
 		NewOutboundIntegrationNotionPagesDataSource,
 		NewOutboundIntegrationGoogleDriveFoldersDataSource,
+		NewOutboundIntegrationJiraResourcesDataSource,
+		NewOutboundIntegrationJiraProjectsDataSource,
+		NewOutboundIntegrationJiraLabelsDataSource,
+		NewOutboundIntegrationJiraCreateMetaDataSource,
+		NewOutboundIntegrationJiraOptionsDataSource,
+		NewOutboundIntegrationLinearOptionsDataSource,
+		NewOutboundIntegrationLinearTeamsDataSource,
+		NewOutboundIntegrationLinearProjectsDataSource,
+		NewOutboundIntegrationLinearLabelsDataSource,
+		NewOutboundIntegrationGitHubRepositoriesDataSource,
+		NewOutboundIntegrationGitHubLabelsDataSource,
+		NewOutboundIntegrationGitLabProjectsDataSource,
+		NewOutboundIntegrationGitLabLabelsDataSource,
+		NewOutboundIntegrationSalesforceRecordTypesDataSource,
+		NewOutboundIntegrationSalesforceQueuesDataSource,
+		NewOutboundIntegrationSalesforceOptionsDataSource,
 	}
 }
 

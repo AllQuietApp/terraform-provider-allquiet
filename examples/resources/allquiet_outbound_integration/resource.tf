@@ -286,5 +286,105 @@ resource "allquiet_outbound_integration" "google_sheets" {
 
   google_sheets_settings = {
     drive_folder_id = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+# The ids of a ticket tool come from its data sources, for example allquiet_outbound_integration_jira_projects.
+# They need the integration to be connected to the tool in the All Quiet web app first.
+resource "allquiet_outbound_integration" "jira" {
+  display_name = "My Jira Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Jira"
+
+  jira_settings = {
+    cloud_id                        = "11111111-2222-3333-4444-555555555555"
+    project_id                      = "10000"
+    issue_create_type_id            = "10001"
+    issue_update_resolved_status_id = "10003"
+    issue_update_open_status_id     = "10002"
+    resolve_status_ids              = ["10003"]
+    issue_priority_id_critical      = "1"
+    issue_priority_id_warning       = "3"
+    issue_priority_id_minor         = "4"
+    create_issue_enabled            = true
+    create_issue_labels             = ["all-quiet"]
+    severity_critical_priority_ids  = ["1", "2"]
+
+    # Custom fields are checked against Jira, so they need a connected integration:
+    # sync_custom_field_ids = ["customfield_10001"]
+    # create_issue_custom_field_values = [
+    #   { field_id = "customfield_10001", type = "Text", value = "Created by All Quiet" },
+    #   { field_id = "customfield_10002", type = "OptionArray", values = ["10020", "10021"] },
+    # ]
+  }
+}
+
+resource "allquiet_outbound_integration" "linear" {
+  display_name = "My Linear Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Linear"
+
+  linear_settings = {
+    team_id                               = "9cfb482a-81e3-4154-b5b9-2c805e70a02d"
+    issue_create_state_id                 = "0f4d3ba3-2a55-4a0b-9d0b-5f1c3d2f8a11"
+    issue_update_resolved_state_id        = "5a1c0c4e-6f1c-4a7f-8a52-9e3b3f0c7d22"
+    resolve_state_ids                     = ["5a1c0c4e-6f1c-4a7f-8a52-9e3b3f0c7d22"]
+    priority_for_critical                 = 1
+    priority_for_warning                  = 2
+    priority_for_minor                    = 4
+    create_issue_enabled                  = true
+    create_issue_priorities               = [1, 2]
+    incident_severity_critical_priorities = [1]
+  }
+}
+
+resource "allquiet_outbound_integration" "github" {
+  display_name = "My GitHub Integration"
+  team_id      = allquiet_team.root.id
+  type         = "GitHub"
+
+  github_settings = {
+    repository_full_name        = "example/shop"
+    repository_id               = 123456789
+    issue_create_state          = "open"
+    issue_create_label_names    = ["incident"]
+    issue_update_resolved_state = "closed"
+    issue_update_open_state     = "open"
+    resolve_state_names         = ["closed"]
+    sync_comments_to_github     = true
+  }
+}
+
+resource "allquiet_outbound_integration" "gitlab" {
+  display_name = "My GitLab Integration"
+  team_id      = allquiet_team.root.id
+  type         = "GitLab"
+
+  gitlab_settings = {
+    project_path                = "example/shop"
+    project_id                  = 123456
+    issue_type                  = "incident"
+    issue_create_label_names    = ["incident"]
+    issue_update_resolved_state = "closed"
+    issue_update_open_state     = "opened"
+    resolve_state_names         = ["closed"]
+    sync_comments_to_gitlab     = true
+  }
+}
+
+resource "allquiet_outbound_integration" "salesforce" {
+  display_name = "My Salesforce Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Salesforce"
+
+  salesforce_settings = {
+    case_create_status               = "New"
+    case_create_origin               = "Web"
+    case_priority_critical           = "High"
+    case_priority_warning            = "Medium"
+    case_priority_minor              = "Low"
+    case_update_resolved_status      = "Closed"
+    resolve_status_names             = ["Closed"]
+    unresolve_status_names           = ["Working"]
+    severity_critical_priority_names = ["High"]
+    create_case_enabled              = true
+    delete_case_action               = "Resolve"
   }
 }

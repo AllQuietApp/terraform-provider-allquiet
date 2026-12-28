@@ -301,6 +301,106 @@ resource "allquiet_outbound_integration" "google_sheets" {
 
   google_sheets_settings = {
     drive_folder_id = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+# The ids of a ticket tool come from its data sources, for example allquiet_outbound_integration_jira_projects.
+# They need the integration to be connected to the tool in the All Quiet web app first.
+resource "allquiet_outbound_integration" "jira" {
+  display_name = "My Jira Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Jira"
+
+  jira_settings = {
+    cloud_id                        = "11111111-2222-3333-4444-555555555555"
+    project_id                      = "10000"
+    issue_create_type_id            = "10001"
+    issue_update_resolved_status_id = "10003"
+    issue_update_open_status_id     = "10002"
+    resolve_status_ids              = ["10003"]
+    issue_priority_id_critical      = "1"
+    issue_priority_id_warning       = "3"
+    issue_priority_id_minor         = "4"
+    create_issue_enabled            = true
+    create_issue_labels             = ["all-quiet"]
+    severity_critical_priority_ids  = ["1", "2"]
+
+    # Custom fields are checked against Jira, so they need a connected integration:
+    # sync_custom_field_ids = ["customfield_10001"]
+    # create_issue_custom_field_values = [
+    #   { field_id = "customfield_10001", type = "Text", value = "Created by All Quiet" },
+    #   { field_id = "customfield_10002", type = "OptionArray", values = ["10020", "10021"] },
+    # ]
+  }
+}
+
+resource "allquiet_outbound_integration" "linear" {
+  display_name = "My Linear Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Linear"
+
+  linear_settings = {
+    team_id                               = "9cfb482a-81e3-4154-b5b9-2c805e70a02d"
+    issue_create_state_id                 = "0f4d3ba3-2a55-4a0b-9d0b-5f1c3d2f8a11"
+    issue_update_resolved_state_id        = "5a1c0c4e-6f1c-4a7f-8a52-9e3b3f0c7d22"
+    resolve_state_ids                     = ["5a1c0c4e-6f1c-4a7f-8a52-9e3b3f0c7d22"]
+    priority_for_critical                 = 1
+    priority_for_warning                  = 2
+    priority_for_minor                    = 4
+    create_issue_enabled                  = true
+    create_issue_priorities               = [1, 2]
+    incident_severity_critical_priorities = [1]
+  }
+}
+
+resource "allquiet_outbound_integration" "github" {
+  display_name = "My GitHub Integration"
+  team_id      = allquiet_team.root.id
+  type         = "GitHub"
+
+  github_settings = {
+    repository_full_name        = "example/shop"
+    repository_id               = 123456789
+    issue_create_state          = "open"
+    issue_create_label_names    = ["incident"]
+    issue_update_resolved_state = "closed"
+    issue_update_open_state     = "open"
+    resolve_state_names         = ["closed"]
+    sync_comments_to_github     = true
+  }
+}
+
+resource "allquiet_outbound_integration" "gitlab" {
+  display_name = "My GitLab Integration"
+  team_id      = allquiet_team.root.id
+  type         = "GitLab"
+
+  gitlab_settings = {
+    project_path                = "example/shop"
+    project_id                  = 123456
+    issue_type                  = "incident"
+    issue_create_label_names    = ["incident"]
+    issue_update_resolved_state = "closed"
+    issue_update_open_state     = "opened"
+    resolve_state_names         = ["closed"]
+    sync_comments_to_gitlab     = true
+  }
+}
+
+resource "allquiet_outbound_integration" "salesforce" {
+  display_name = "My Salesforce Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Salesforce"
+
+  salesforce_settings = {
+    case_create_status               = "New"
+    case_create_origin               = "Web"
+    case_priority_critical           = "High"
+    case_priority_warning            = "Medium"
+    case_priority_minor              = "Low"
+    case_update_resolved_status      = "Closed"
+    resolve_status_names             = ["Closed"]
+    unresolve_status_names           = ["Working"]
+    severity_critical_priority_names = ["High"]
+    create_case_enabled              = true
+    delete_case_action               = "Resolve"
   }
 }
 ```
@@ -319,10 +419,15 @@ resource "allquiet_outbound_integration" "google_sheets" {
 - `anonymize_outbound_logs` (Boolean) If true, the logs of the requests to the provider hold no content of the incident. When not set, the value in All Quiet stays as it is.
 - `confluence_settings` (Attributes) Where a Confluence integration creates its pages. Only applicable when type is 'Confluence'. The integration is connected to Confluence in the web app; the data sources `allquiet_outbound_integration_confluence_sites`, `allquiet_outbound_integration_confluence_spaces` and `allquiet_outbound_integration_confluence_pages` list what a connected integration can write to. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--confluence_settings))
 - `discord_settings` (Attributes) The channels of a Discord integration. Only applicable when type is 'Discord'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--discord_settings))
+- `github_settings` (Attributes) Repository, state mapping and filters of a GitHub integration. Repositories and labels come from the `allquiet_outbound_integration_github_*` data sources, which need the GitHub App to be installed for the integration in the All Quiet web app. Only applicable when type is 'GitHub'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An attribute that is left out of the block is cleared. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--github_settings))
+- `gitlab_settings` (Attributes) Project, state mapping and filters of a GitLab integration. Projects and labels come from the `allquiet_outbound_integration_gitlab_*` data sources, which need the integration to be connected to GitLab in the All Quiet web app. Only applicable when type is 'GitLab'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An attribute that is left out of the block is cleared. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--gitlab_settings))
 - `google_docs_settings` (Attributes) Where a Google Docs integration creates its files. Only applicable when type is 'GoogleDocs'. The integration is connected to a Google account in the web app; the data source `allquiet_outbound_integration_google_drive_folders` lists the folders a connected integration can write to. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--google_docs_settings))
 - `google_sheets_settings` (Attributes) Where a Google Sheets integration creates its files. Only applicable when type is 'GoogleSheets'. The integration is connected to a Google account in the web app; the data source `allquiet_outbound_integration_google_drive_folders` lists the folders a connected integration can write to. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--google_sheets_settings))
+- `jira_settings` (Attributes) Project, field mapping and filters of a Jira integration. The ids come from the `allquiet_outbound_integration_jira_*` data sources, which need the integration to be connected to Jira in the All Quiet web app. Only applicable when type is 'Jira'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An attribute that is left out of the block is cleared. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--jira_settings))
+- `linear_settings` (Attributes) Team, state mapping and filters of a Linear integration. The ids come from the `allquiet_outbound_integration_linear_*` data sources, which need the integration to be connected to Linear in the All Quiet web app. On a connected integration All Quiet drops states, labels, a project and priorities that the Linear team does not have, and Terraform then reports the difference. Only applicable when type is 'Linear'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An attribute that is left out of the block is cleared. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--linear_settings))
 - `mattermost_settings` (Attributes) Mattermost-specific settings for the integration. Only applicable when type is 'Mattermost'. (see [below for nested schema](#nestedatt--mattermost_settings))
 - `notion_settings` (Attributes) Where a Notion integration creates its pages. Only applicable when type is 'Notion'. The integration is connected to Notion in the web app; the data source `allquiet_outbound_integration_notion_pages` lists the pages a connected integration can write to. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--notion_settings))
+- `salesforce_settings` (Attributes) Case mapping and filters of a Salesforce integration. Record types, queues and picklist values come from the `allquiet_outbound_integration_salesforce_*` data sources, which need the integration to be connected to Salesforce in the All Quiet web app. Only applicable when type is 'Salesforce'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An attribute that is left out of the block is cleared. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--salesforce_settings))
 - `servicenow_settings` (Attributes) Connection and field mapping of a ServiceNow integration. Only applicable when type is 'ServiceNow'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--servicenow_settings))
 - `skip_updating_after_forwarding` (Boolean) If true, the integration will not trigger on updates, once it has been forwarded.
 - `slack_settings` (Attributes) Slack-specific settings for the integration. Only applicable when type is 'Slack'. (see [below for nested schema](#nestedatt--slack_settings))
@@ -359,6 +464,51 @@ Optional:
 - `selected_channel_ids` (List of String) The Discord channel IDs incidents are posted to. All Quiet refuses channels while the integration is not connected to Discord, so create the integration without them, connect it in the web app and add them afterwards. Only channels the connected bot can see are stored (see the data source `allquiet_outbound_integration_discord_channels`); the apply fails when one was not. When not set, the value in All Quiet stays as it is.
 
 
+<a id="nestedatt--github_settings"></a>
+### Nested Schema for `github_settings`
+
+Optional:
+
+- `create_issue_enabled` (Boolean) If true, an issue that is created on GitHub creates an incident.
+- `create_issue_label_names` (List of String) Only issues with one of these labels create an incident.
+- `create_issue_on_update_enabled` (Boolean) If true, an issue that is updated on GitHub and has no incident yet creates one.
+- `create_issue_state_names` (List of String) Only issues in one of these states create an open incident.
+- `create_issue_state_names_resolved` (List of String) Issues in one of these states create a resolved incident.
+- `issue_create_label_names` (List of String) Labels of an issue All Quiet creates.
+- `issue_create_state` (String) The state of an issue All Quiet creates, for example `open`.
+- `issue_update_open_state` (String) The state All Quiet sets on the issue when the incident is open again.
+- `issue_update_resolved_state` (String) The state All Quiet sets on the issue when the incident is resolved, for example `closed`.
+- `repository_full_name` (String) The repository issues are created in, as `owner/name`. All Quiet keeps the stored value when the attribute is removed.
+- `repository_id` (Number) The id of that repository on GitHub. All Quiet keeps the stored value when the attribute is removed.
+- `resolve_state_names` (List of String) Issue states that resolve the incident when the issue reaches one of them on GitHub.
+- `sync_comments_to_github` (Boolean) If true, comments on the incident are written to the issue.
+- `unresolve_state_names` (List of String) Issue states that open the incident again when the issue reaches one of them on GitHub.
+
+
+<a id="nestedatt--gitlab_settings"></a>
+### Nested Schema for `gitlab_settings`
+
+Optional:
+
+- `create_issue_enabled` (Boolean) If true, an issue that is created on GitLab creates an incident.
+- `create_issue_label_names` (List of String) Only issues with one of these labels create an incident.
+- `create_issue_on_update_enabled` (Boolean) If true, an issue that is updated on GitLab and has no incident yet creates one.
+- `create_issue_priorities` (List of Number) Only issues with one of these priorities create an incident.
+- `create_issue_state_names` (List of String) Only issues in one of these states create an open incident.
+- `create_issue_state_names_resolved` (List of String) Issues in one of these states create a resolved incident.
+- `create_issue_type_names` (List of String) Only issues of one of these types create an incident.
+- `issue_create_label_names` (List of String) Labels of an issue All Quiet creates.
+- `issue_create_state` (String) The state of an issue All Quiet creates.
+- `issue_type` (String) The type of an issue All Quiet creates, for example `issue` or `incident`.
+- `issue_update_open_state` (String) The state All Quiet sets on the issue when the incident is open again.
+- `issue_update_resolved_state` (String) The state All Quiet sets on the issue when the incident is resolved.
+- `project_id` (Number) The id of that project on GitLab. All Quiet keeps the stored value when the attribute is removed.
+- `project_path` (String) The project issues are created in, as its path with the group. All Quiet keeps the stored value when the attribute is removed.
+- `resolve_state_names` (List of String) Issue states that resolve the incident when the issue reaches one of them on GitLab.
+- `sync_comments_to_gitlab` (Boolean) If true, comments on the incident are written to the issue.
+- `unresolve_state_names` (List of String) Issue states that open the incident again when the issue reaches one of them on GitLab.
+
+
 <a id="nestedatt--google_docs_settings"></a>
 ### Nested Schema for `google_docs_settings`
 
@@ -373,6 +523,77 @@ Optional:
 Optional:
 
 - `drive_folder_id` (String) The id of the Google Drive folder the files are created in.
+
+
+<a id="nestedatt--jira_settings"></a>
+### Nested Schema for `jira_settings`
+
+Optional:
+
+- `cloud_id` (String) The cloud id of the Jira site.
+- `create_issue_custom_field_values` (Attributes List) Values All Quiet fills custom fields with when it creates an issue. All Quiet checks the fields against Jira, so the integration must be connected first, and `cloud_id`, `project_id` and `issue_create_type_id` must be set. The fields of an issue type are in the data source `allquiet_outbound_integration_jira_create_meta`. (see [below for nested schema](#nestedatt--jira_settings--create_issue_custom_field_values))
+- `create_issue_enabled` (Boolean) If true, an issue that is created in Jira creates an incident.
+- `create_issue_labels` (List of String) Only issues with one of these labels create an incident.
+- `create_issue_on_update_enabled` (Boolean) If true, an issue that is updated in Jira and has no incident yet creates one.
+- `create_issue_priority_ids` (List of String) Only issues with one of these priorities create an incident.
+- `create_issue_status_ids` (List of String) Only issues in one of these statuses create an open incident.
+- `create_issue_status_ids_resolved` (List of String) Issues in one of these statuses create a resolved incident.
+- `create_issue_type_ids` (List of String) Only issues of one of these issue types create an incident.
+- `issue_create_status_id` (String) The status of an issue All Quiet creates.
+- `issue_create_type_id` (String) The issue type of an issue All Quiet creates.
+- `issue_priority_id_critical` (String) The Jira priority of an issue All Quiet creates for a critical incident.
+- `issue_priority_id_minor` (String) The Jira priority of an issue All Quiet creates for a minor incident.
+- `issue_priority_id_warning` (String) The Jira priority of an issue All Quiet creates for a warning.
+- `issue_update_open_status_id` (String) The status All Quiet moves the issue to when the incident is open again.
+- `issue_update_resolved_status_id` (String) The status All Quiet moves the issue to when the incident is resolved.
+- `project_id` (String) The id of the Jira project issues are created in.
+- `resolve_status_ids` (List of String) Issue statuses that resolve the incident when the issue reaches one of them in Jira.
+- `severity_critical_priority_ids` (List of String) Jira priorities that make an incident created from an issue critical.
+- `severity_minor_priority_ids` (List of String) Jira priorities that make an incident created from an issue minor.
+- `severity_warning_priority_ids` (List of String) Jira priorities that make an incident created from an issue a warning.
+- `sync_custom_field_ids` (List of String) Jira fields that are synchronized to the incident as attributes. All Quiet checks them against Jira, so the integration must be connected first; before that the apply fails with "No Jira access token found."
+- `unresolve_status_ids` (List of String) Issue statuses that open the incident again when the issue reaches one of them in Jira.
+
+<a id="nestedatt--jira_settings--create_issue_custom_field_values"></a>
+### Nested Schema for `jira_settings.create_issue_custom_field_values`
+
+Required:
+
+- `field_id` (String) The id of the Jira field, for example `customfield_10001`.
+
+Optional:
+
+- `type` (String) The kind of value the field takes, as `editor_type` of the data source `allquiet_outbound_integration_jira_create_meta` reports it: Text, Number, Date, DateTime, Option, OptionArray, StringArray or Labels.
+- `value` (String) The value of a field that takes one value. For an option it is the id of the option.
+- `values` (List of String) The values of a field that takes several.
+
+
+
+<a id="nestedatt--linear_settings"></a>
+### Nested Schema for `linear_settings`
+
+Optional:
+
+- `create_issue_enabled` (Boolean) If true, an issue that is created in Linear creates an incident.
+- `create_issue_label_ids` (List of String) Only issues with one of these labels create an incident. Needs `team_id`.
+- `create_issue_on_update_enabled` (Boolean) If true, an issue that is updated in Linear and has no incident yet creates one.
+- `create_issue_priorities` (List of Number) Only issues with one of these Linear priorities create an incident.
+- `create_issue_state_ids` (List of String) Only issues in one of these workflow states create an open incident. Needs `team_id`.
+- `create_issue_state_ids_resolved` (List of String) Issues in one of these workflow states create a resolved incident. Needs `team_id`.
+- `incident_severity_critical_priorities` (List of Number) Linear priorities that make an incident created from an issue critical. Needs `team_id`.
+- `incident_severity_minor_priorities` (List of Number) Linear priorities that make an incident created from an issue minor. Needs `team_id`.
+- `incident_severity_warning_priorities` (List of Number) Linear priorities that make an incident created from an issue a warning. Needs `team_id`.
+- `issue_create_label_ids` (List of String) Labels of an issue All Quiet creates. Needs `team_id`.
+- `issue_create_state_id` (String) The workflow state of an issue All Quiet creates. Needs `team_id`.
+- `issue_update_open_state_id` (String) The workflow state All Quiet moves the issue to when the incident is open again. Needs `team_id`.
+- `issue_update_resolved_state_id` (String) The workflow state All Quiet moves the issue to when the incident is resolved. Needs `team_id`.
+- `priority_for_critical` (Number) The Linear priority of an issue All Quiet creates for a critical incident. Needs `team_id`.
+- `priority_for_minor` (Number) The Linear priority of an issue All Quiet creates for a minor incident. Needs `team_id`.
+- `priority_for_warning` (Number) The Linear priority of an issue All Quiet creates for a warning. Needs `team_id`.
+- `project_id` (String) The id of the Linear project issues are created in. Needs `team_id`.
+- `resolve_state_ids` (List of String) Workflow states that resolve the incident when the issue reaches one of them in Linear. Needs `team_id`.
+- `team_id` (String) The id of the Linear team issues are created in.
+- `unresolve_state_ids` (List of String) Workflow states that open the incident again when the issue reaches one of them in Linear. Needs `team_id`.
 
 
 <a id="nestedatt--mattermost_settings"></a>
@@ -429,6 +650,36 @@ Required:
 Optional:
 
 - `page_id` (String) The id of the Notion page below which the pages are created, as a UUID with hyphens, for example `7d0f3c1e-5b7a-4c7e-9a43-1f2e3d4c5b6a`.
+
+
+<a id="nestedatt--salesforce_settings"></a>
+### Nested Schema for `salesforce_settings`
+
+Optional:
+
+- `case_create_origin` (String) The origin of a case All Quiet creates.
+- `case_create_priority` (String) The priority of a case All Quiet creates when no priority is mapped to the severity.
+- `case_create_status` (String) The status of a case All Quiet creates.
+- `case_priority_critical` (String) The priority of a case All Quiet creates for a critical incident.
+- `case_priority_minor` (String) The priority of a case All Quiet creates for a minor incident.
+- `case_priority_warning` (String) The priority of a case All Quiet creates for a warning.
+- `case_update_open_status` (String) The status All Quiet sets on the case when the incident is open again. It cannot be one of `resolve_status_names`.
+- `case_update_resolved_status` (String) The status All Quiet sets on the case when the incident is resolved. It cannot be one of `unresolve_status_names`.
+- `create_case_enabled` (Boolean) If true, a case that is created in Salesforce creates an incident.
+- `create_case_on_update_enabled` (Boolean) If true, a case that is updated in Salesforce and has no incident yet creates one.
+- `create_case_priority_names` (List of String) Only cases with one of these priorities create an incident.
+- `create_case_record_type_ids` (List of String) Only cases of one of these record types create an incident.
+- `create_case_status_names` (List of String) Only cases in one of these statuses create an open incident.
+- `create_case_status_names_resolved` (List of String) Cases in one of these statuses create a resolved incident.
+- `delete_case_action` (String) What happens to the incident when its case is deleted in Salesforce. Possible values are: Discard, Archive, Resolve, Nothing. Without it the incident is archived.
+- `hide_in_previews_field_names` (List of String) API names of the case fields that are left out of previews of the incident, for example in a notification.
+- `queue_id` (String) The queue a case All Quiet creates is assigned to.
+- `record_type_id` (String) The record type of a case All Quiet creates.
+- `resolve_status_names` (List of String) Case statuses that resolve the incident when the case reaches one of them in Salesforce.
+- `severity_critical_priority_names` (List of String) Case priorities that make an incident created from a case critical. A priority can be mapped to one severity only.
+- `severity_minor_priority_names` (List of String) Case priorities that make an incident created from a case minor.
+- `severity_warning_priority_names` (List of String) Case priorities that make an incident created from a case a warning.
+- `unresolve_status_names` (List of String) Case statuses that open the incident again when the case reaches one of them in Salesforce.
 
 
 <a id="nestedatt--servicenow_settings"></a>
