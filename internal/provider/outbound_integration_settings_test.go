@@ -45,7 +45,7 @@ func TestAccOutboundIntegrationResourceWebhookSettings(t *testing.T) {
 				ResourceName:            name,
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"webhook_settings"},
+				ImportStateVerifyIgnore: []string{"webhook_settings.signing_secret"},
 			},
 			{
 				Config: testAccOutboundIntegrationSettingsConfig("webhook", "Webhook", "webhook_settings", unsigned),
@@ -118,7 +118,7 @@ func TestAccOutboundIntegrationResourceServiceNowSettings(t *testing.T) {
 				ResourceName:            name,
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"servicenow_settings"},
+				ImportStateVerifyIgnore: []string{"servicenow_settings.password"},
 			},
 			{
 				Config: testAccOutboundIntegrationSettingsConfig("servicenow", "ServiceNow", "servicenow_settings", withoutPassword),

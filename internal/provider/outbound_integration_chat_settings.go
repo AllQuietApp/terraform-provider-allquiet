@@ -14,6 +14,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -21,6 +25,8 @@ import (
 const leftOutStaysAsItIs = " When not set, the value in All Quiet stays as it is."
 
 const dedicatedChannelLeftOutIsKept = " Left out, the stored value is kept."
+
+const archiveDelayLeftOutIsKept = " Left out, the stored value is kept while archive_on_resolve is true; All Quiet stores none while it is false."
 
 func dedicatedChannelFirstValue(value string) string {
 	return " All Quiet uses " + value + " when the dedicated channel is first configured." + dedicatedChannelLeftOutIsKept
@@ -55,7 +61,7 @@ type teamsSettings struct {
 
 func discordSettingsSchema() schema.SingleNestedAttribute {
 	return schema.SingleNestedAttribute{
-		MarkdownDescription: "The channels of a Discord integration. Only applicable when type is 'Discord'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration.",
+		MarkdownDescription: "The channels of a Discord integration. Only applicable when type is 'Discord'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only.",
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
 			"selected_channel_ids": schema.ListAttribute{
@@ -70,7 +76,7 @@ func discordSettingsSchema() schema.SingleNestedAttribute {
 
 func teamsSettingsSchema() schema.SingleNestedAttribute {
 	return schema.SingleNestedAttribute{
-		MarkdownDescription: "Settings of a Microsoft Teams integration. Only applicable when type is 'Teams'. Such an integration is created by installing the All Quiet app in Microsoft Teams and cannot be created with Terraform: import it first. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration.",
+		MarkdownDescription: "Settings of a Microsoft Teams integration. Only applicable when type is 'Teams'. Such an integration is created by installing the All Quiet app in Microsoft Teams and cannot be created with Terraform: import it first. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only.",
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
 			"channel_ids": schema.ListAttribute{
@@ -113,6 +119,7 @@ func chatDedicatedChannelSchema(tool string) schema.SingleNestedAttribute {
 					listvalidator.UniqueValues(),
 					listvalidator.ValueStringsAre(stringvalidator.OneOf(dedicatedChannelSeverities...)),
 				},
+				PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 			},
 			"channel_name_prefix": schema.StringAttribute{
 				MarkdownDescription: "Prefix for dedicated channel names: lower-case letters, digits and single hyphens between them, at most 20 characters." + dedicatedChannelFirstValue("'inc'"),
@@ -122,32 +129,88 @@ func chatDedicatedChannelSchema(tool string) schema.SingleNestedAttribute {
 					stringvalidator.LengthAtMost(20),
 					stringvalidator.RegexMatches(dedicatedChannelNamePrefix, "must consist of lower-case letters, digits and single hyphens between them"),
 				},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"is_private": schema.BoolAttribute{
 				MarkdownDescription: "If true, create dedicated channels as private." + dedicatedChannelFirstValue("true"),
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"invite_on_call_members": schema.BoolAttribute{
 				MarkdownDescription: "If true, invite on-call members to dedicated channels." + dedicatedChannelFirstValue("true"),
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"archive_on_resolve": schema.BoolAttribute{
 				MarkdownDescription: "If true, archive dedicated channels when incidents are resolved." + dedicatedChannelFirstValue("false"),
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"archive_delay_in_seconds": schema.Int64Attribute{
-				MarkdownDescription: "Delay in seconds before archiving dedicated channels after resolve. All Quiet refuses it unless archive_on_resolve is true." + dedicatedChannelLeftOutIsKept,
+				MarkdownDescription: "Delay in seconds before archiving dedicated channels after resolve. All Quiet refuses it unless archive_on_resolve is true." + archiveDelayLeftOutIsKept,
 				Optional:            true,
 				Computed:            true,
 				Validators: []validator.Int64{
 					int64validator.Between(0, 2592000),
 				},
+				PlanModifiers: []planmodifier.Int64{archiveDelayFollowsArchiveOnResolve{}},
 			},
 		},
 	}
+}
+
+// Terraform plans an attribute that the configuration leaves out as unknown as soon as anything else of the
+// integration changes. Unknown is not sent, and All Quiet then replaces the stored value with its own. The other
+// attributes of a dedicated channel therefore plan their stored value. The delay cannot: All Quiet stores none
+// while archive_on_resolve is false and refuses one that is sent then.
+type archiveDelayFollowsArchiveOnResolve struct{}
+
+func (archiveDelayFollowsArchiveOnResolve) Description(_ context.Context) string {
+	return "Left out, the stored delay is kept while archive_on_resolve is true and removed when it is false."
+}
+
+func (m archiveDelayFollowsArchiveOnResolve) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (archiveDelayFollowsArchiveOnResolve) PlanModifyInt64(ctx context.Context, req planmodifier.Int64Request, resp *planmodifier.Int64Response) {
+	archiveOnResolve := req.Path.ParentPath().AtName("archive_on_resolve")
+
+	var configured types.Bool
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, archiveOnResolve, &configured)...)
+	stored := types.BoolNull()
+	if !req.State.Raw.IsNull() {
+		resp.Diagnostics.Append(req.State.GetAttribute(ctx, archiveOnResolve, &stored)...)
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.PlanValue = plannedArchiveDelay(req.ConfigValue, req.PlanValue, req.StateValue, configured, stored)
+}
+
+func plannedArchiveDelay(configuredDelay types.Int64, plannedDelay types.Int64, storedDelay types.Int64, configuredArchiveOnResolve types.Bool, storedArchiveOnResolve types.Bool) types.Int64 {
+	if !configuredDelay.IsNull() || !plannedDelay.IsUnknown() {
+		return plannedDelay
+	}
+
+	archiveOnResolve := configuredArchiveOnResolve
+	if archiveOnResolve.IsNull() {
+		archiveOnResolve = storedArchiveOnResolve
+	}
+	if archiveOnResolve.IsNull() || archiveOnResolve.IsUnknown() {
+		return plannedDelay
+	}
+	if !archiveOnResolve.ValueBool() {
+		return types.Int64Null()
+	}
+	if storedDelay.IsNull() {
+		return plannedDelay
+	}
+	return storedDelay
 }
 
 // knownStringList returns nil for a null and for an unknown list. ListToStringArray returns an empty list for an

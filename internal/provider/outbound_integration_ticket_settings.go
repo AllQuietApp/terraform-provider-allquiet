@@ -261,7 +261,7 @@ type salesforceSettings struct {
 }
 
 func ticketSettingsDescription(what string, integrationType string) string {
-	return what + " Only applicable when type is '" + integrationType + "'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An attribute that is left out of the block is cleared. After an import the block is empty until the next apply sets it from your configuration."
+	return what + " Only applicable when type is '" + integrationType + "'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An attribute that is left out of the block is cleared. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only."
 }
 
 func ticketText(description string) schema.StringAttribute {

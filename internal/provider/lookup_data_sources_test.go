@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -258,6 +259,50 @@ func TestListAllReadsEveryPage(t *testing.T) {
 	}
 	if len(items) != 3 || items[2] != "c" || len(offsets) != 2 {
 		t.Fatalf("unexpected items %v with offsets %v", items, offsets)
+	}
+}
+
+func TestListAll_ReadsOnAfterAnEmptyPageWhileThereIsMore(t *testing.T) {
+	var offsets []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		offset := r.URL.Query().Get("offset")
+		offsets = append(offsets, offset)
+		answer := `{"items":[],"hasMore":true}`
+		switch offset {
+		case "0":
+			answer = `{"items":["a","b"],"hasMore":true}`
+		case "102":
+			answer = `{"items":["c"],"hasMore":false}`
+		}
+		_, _ = w.Write([]byte(answer))
+	}))
+	defer server.Close()
+
+	client := NewAllQuietAPIClient("EXAMPLE_SECRET_key", server.URL, nil, "test")
+	items, err := listAll[string](context.Background(), client, "/things", "items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 3 || items[2] != "c" || strings.Join(offsets, ",") != "0,2,102" {
+		t.Fatalf("unexpected items %v with offsets %v", items, offsets)
+	}
+}
+
+func TestListAll_AListThatNeverEndsIsAnErrorAndNotAShorterList(t *testing.T) {
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests++
+		_, _ = w.Write([]byte(`{"items":[],"hasMore":true}`))
+	}))
+	defer server.Close()
+
+	client := NewAllQuietAPIClient("EXAMPLE_SECRET_key", server.URL, nil, "test")
+	items, err := listPages[string](context.Background(), client, "/things", "items", 5)
+	if err == nil || !strings.Contains(err.Error(), "still has more") {
+		t.Fatalf("expected an error that says there is more, got %v with %d items", err, len(items))
+	}
+	if requests != 5 {
+		t.Fatalf("expected 5 requests, got %d", requests)
 	}
 }
 

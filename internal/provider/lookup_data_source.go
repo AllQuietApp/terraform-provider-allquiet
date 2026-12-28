@@ -73,34 +73,47 @@ func exactlyOneOf(attributes ...string) []datasource.ConfigValidator {
 }
 
 const listPageSize = 100
+const listMaximumPages = 1000
 
-// listAll reads every page of a list endpoint. itemsName is the property that holds the items.
+// listAll reads every page of a list endpoint. itemsName is the property that holds the items. A page can be empty
+// although there is more; the next request then skips a whole page, because the same offset would return it again.
 func listAll[T any](ctx context.Context, client *AllQuietAPIClient, listPath string, itemsName string) ([]T, error) {
+	return listPages[T](ctx, client, listPath, itemsName, listMaximumPages)
+}
+
+func listPages[T any](ctx context.Context, client *AllQuietAPIClient, listPath string, itemsName string, maximumPages int) ([]T, error) {
 	all := []T{}
-	for {
+	offset := 0
+	for page := 1; page <= maximumPages; page++ {
 		pagePath := AddQueryParam(listPath, "limit", strconv.Itoa(listPageSize))
-		pagePath = AddQueryParam(pagePath, "offset", strconv.Itoa(len(all)))
-		page, err := getJSON[map[string]json.RawMessage](ctx, client, pagePath)
+		pagePath = AddQueryParam(pagePath, "offset", strconv.Itoa(offset))
+		answer, err := getJSON[map[string]json.RawMessage](ctx, client, pagePath)
 		if err != nil {
 			return nil, err
 		}
 
 		var items []T
-		if err := json.Unmarshal((*page)[itemsName], &items); err != nil {
+		if err := json.Unmarshal((*answer)[itemsName], &items); err != nil {
 			return nil, fmt.Errorf("unexpected answer of %s: %w", listPath, err)
 		}
 		all = append(all, items...)
 
 		var hasMore bool
-		if raw, ok := (*page)["hasMore"]; ok {
+		if raw, ok := (*answer)["hasMore"]; ok {
 			if err := json.Unmarshal(raw, &hasMore); err != nil {
 				return nil, fmt.Errorf("unexpected answer of %s: %w", listPath, err)
 			}
 		}
-		if !hasMore || len(items) == 0 {
+		if !hasMore {
 			return all, nil
 		}
+		if len(items) == 0 {
+			offset += listPageSize
+		} else {
+			offset += len(items)
+		}
 	}
+	return nil, fmt.Errorf("%s still has more entries after %d requests, so the list would be incomplete", listPath, maximumPages)
 }
 
 // findOne returns the only item of a list endpoint that matches.

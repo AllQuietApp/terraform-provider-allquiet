@@ -42,7 +42,7 @@ func NewOutboundIntegrationDataSource() datasource.DataSource {
 		lookup: func(data *OutboundIntegrationModel) (types.String, types.String) { return data.Id, data.DisplayName },
 		get:    (*AllQuietAPIClient).GetOutboundIntegrationResource,
 		named:  func(response outboundIntegrationResponse) (string, string) { return response.Id, response.DisplayName },
-		write:  mapOutboundIntegrationResponseToDataSource,
+		write:  mapOutboundIntegrationResponseWithReturnedSettings,
 	}.create()
 }
 

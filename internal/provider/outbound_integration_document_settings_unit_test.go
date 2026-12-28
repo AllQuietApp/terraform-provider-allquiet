@@ -187,7 +187,7 @@ func TestOutboundDataSource_ShowsTheReturnedDocumentSettings(t *testing.T) {
 	}
 	data := &OutboundIntegrationModel{}
 
-	mapOutboundIntegrationResponseToDataSource(context.Background(), &response, data)
+	mapOutboundIntegrationResponseWithReturnedSettings(context.Background(), &response, data)
 
 	if data.ConfluenceSettings == nil || data.ConfluenceSettings.PageId.ValueString() != "page-2" {
 		t.Error("expected the returned Confluence settings")
@@ -206,7 +206,7 @@ func TestOutboundDataSource_ShowsTheReturnedDocumentSettings(t *testing.T) {
 func TestOutboundDataSource_ShowsNoDocumentSettingsOfAnotherType(t *testing.T) {
 	data := &OutboundIntegrationModel{}
 
-	mapOutboundIntegrationResponseToDataSource(context.Background(), &outboundIntegrationResponse{Type: "Webhook"}, data)
+	mapOutboundIntegrationResponseWithReturnedSettings(context.Background(), &outboundIntegrationResponse{Type: "Webhook"}, data)
 
 	if data.ConfluenceSettings != nil || data.NotionSettings != nil || data.GoogleDocsSettings != nil || data.GoogleSheetsSettings != nil {
 		t.Error("expected no document settings for an integration that has none")

@@ -40,7 +40,7 @@ type driveFolderSettings struct {
 	DriveFolderId *string `json:"driveFolderId"`
 }
 
-const documentSettingsWithoutTheBlock = " Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. After an import the block is empty until the next apply sets it from your configuration."
+const documentSettingsWithoutTheBlock = " Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only."
 
 func confluenceSettingsSchema() schema.SingleNestedAttribute {
 	return schema.SingleNestedAttribute{

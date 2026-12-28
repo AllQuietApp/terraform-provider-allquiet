@@ -43,7 +43,7 @@ func TestAccOutboundIntegrationResourceJiraSettings(t *testing.T) {
 				resource.TestCheckNoResourceAttr(name, "jira_settings.create_issue_custom_field_values.#"),
 			),
 		},
-		importStep(name, "jira_settings"),
+		importStep(name),
 		resource.TestStep{
 			Config: testAccOutboundIntegrationSettingsConfig("jira", "Jira", "jira_settings", updated),
 			Check: resource.ComposeAggregateTestCheckFunc(
@@ -144,7 +144,7 @@ func TestAccOutboundIntegrationResourceLinearSettings(t *testing.T) {
 				resource.TestCheckNoResourceAttr(name, "linear_settings.priority_for_warning"),
 			),
 		},
-		importStep(name, "linear_settings"),
+		importStep(name),
 		resource.TestStep{
 			Config: testAccOutboundIntegrationSettingsConfig("linear", "Linear", "linear_settings", updated),
 			Check: resource.ComposeAggregateTestCheckFunc(
@@ -211,7 +211,7 @@ func TestAccOutboundIntegrationResourceGitHubSettings(t *testing.T) {
 				resource.TestCheckNoResourceAttr(name, "github_settings.create_issue_enabled"),
 			),
 		},
-		importStep(name, "github_settings"),
+		importStep(name),
 		resource.TestStep{
 			Config: testAccOutboundIntegrationSettingsConfig("github", "GitHub", "github_settings", updated),
 			Check: resource.ComposeAggregateTestCheckFunc(
@@ -280,7 +280,7 @@ func TestAccOutboundIntegrationResourceGitLabSettings(t *testing.T) {
 				resource.TestCheckResourceAttr(name, "gitlab_settings.create_issue_enabled", "true"),
 			),
 		},
-		importStep(name, "gitlab_settings"),
+		importStep(name),
 		resource.TestStep{
 			Config: testAccOutboundIntegrationSettingsConfig("gitlab", "GitLab", "gitlab_settings", withoutTheProject),
 			Check: resource.ComposeAggregateTestCheckFunc(
@@ -332,7 +332,8 @@ func TestAccOutboundIntegrationResourceSalesforceSettings(t *testing.T) {
 				resource.TestCheckNoResourceAttr(name, "salesforce_settings.delete_case_action"),
 			),
 		},
-		importStep(name, "salesforce_settings"),
+		// An import shows these two as All Quiet stores them, without spaces and doubles.
+		importStep(name, "salesforce_settings.case_priority_critical", "salesforce_settings.severity_critical_priority_names"),
 		resource.TestStep{
 			Config: testAccOutboundIntegrationSettingsConfig("salesforce", "Salesforce", "salesforce_settings", updated),
 			Check: resource.ComposeAggregateTestCheckFunc(

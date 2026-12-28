@@ -183,16 +183,15 @@ func TestNotionPagesDataSource_StopsAtTheMaximum(t *testing.T) {
 	}
 }
 
-func TestNotionPagesDataSource_StopsWhenAllQuietNamesNoNextPage(t *testing.T) {
+func TestNotionPagesDataSource_WithoutACursorTheNextPageCannotBeReadAndThereIsMore(t *testing.T) {
 	cases := map[string]string{
 		"no cursor":       `{"items":[{"title":"Page","level":0,"disabled":false}],"hasMore":true}`,
 		"an empty cursor": `{"items":[{"title":"Page","level":0,"disabled":false}],"hasMore":true,"nextCursor":""}`,
-		"no entries":      `{"items":[],"hasMore":true,"nextCursor":"next"}`,
 	}
 
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, requests, failure := readDocumentLookup[NotionPagesModel](t, NewOutboundIntegrationNotionPagesDataSource(),
+			data, requests, failure := readDocumentLookup[NotionPagesModel](t, NewOutboundIntegrationNotionPagesDataSource(),
 				map[string]string{"outbound_integration_id": documentLookupIntegration}, answerWith(body))
 			if failure != "" {
 				t.Fatal(failure)
@@ -200,7 +199,41 @@ func TestNotionPagesDataSource_StopsWhenAllQuietNamesNoNextPage(t *testing.T) {
 			if len(requests) != 1 {
 				t.Errorf("expected one request, got %d", len(requests))
 			}
+			if !data.HasMore.ValueBool() {
+				t.Error("expected has_more to say that Notion holds more entries")
+			}
 		})
+	}
+}
+
+func TestNotionPagesDataSource_ReadsOnAfterAnEmptyPageWhileThereIsMore(t *testing.T) {
+	answer := func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("cursor") {
+		case "":
+			_, _ = w.Write([]byte(`{"items":[],"hasMore":true,"nextCursor":"second page"}`))
+		default:
+			_, _ = w.Write([]byte(`{"items":[{"title":"Page","level":0,"disabled":false}],"hasMore":false}`))
+		}
+	}
+
+	data, requests, failure := readDocumentLookup[NotionPagesModel](t, NewOutboundIntegrationNotionPagesDataSource(),
+		map[string]string{"outbound_integration_id": documentLookupIntegration}, answer)
+	if failure != "" {
+		t.Fatal(failure)
+	}
+	if len(requests) != 2 || len(data.Pages) != 1 || data.HasMore.ValueBool() {
+		t.Errorf("read %d entries with %d requests, more %t", len(data.Pages), len(requests), data.HasMore.ValueBool())
+	}
+}
+
+func TestNotionPagesDataSource_EmptyPagesWithoutAnEndStopAndThereIsMore(t *testing.T) {
+	data, requests, failure := readDocumentLookup[NotionPagesModel](t, NewOutboundIntegrationNotionPagesDataSource(),
+		map[string]string{"outbound_integration_id": documentLookupIntegration}, answerWith(`{"items":[],"hasMore":true,"nextCursor":"next"}`))
+	if failure != "" {
+		t.Fatal(failure)
+	}
+	if len(requests) != notionPagesMaximum/notionPagesPerRequest || len(data.Pages) != 0 || !data.HasMore.ValueBool() {
+		t.Errorf("read %d entries with %d requests, more %t", len(data.Pages), len(requests), data.HasMore.ValueBool())
 	}
 }
 

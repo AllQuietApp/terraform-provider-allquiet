@@ -256,21 +256,47 @@ func TestReadTicketLookupPages_StopsAtTheCapAndSaysThatThereIsMore(t *testing.T)
 			hasMore:  true,
 			lastPath: "/things?search=a&after=cursor-2",
 		},
-		"a cursor that is missing ends the list": {
+		"without a cursor the next page cannot be read, and there is more": {
 			pageOf:   cursorTicketLookupPage,
 			answer:   func(int) string { return `{"things":["a"],"hasMore":true}` },
 			pages:    1,
 			items:    1,
-			hasMore:  false,
+			hasMore:  true,
 			lastPath: "/things?search=a",
 		},
-		"an empty page ends the list": {
+		"an empty numbered page does not end the list while there is more": {
+			pageOf: numberedTicketLookupPage,
+			answer: func(request int) string {
+				if request == 1 {
+					return `{"things":[],"hasMore":true}`
+				}
+				return `{"things":["a"],"hasMore":false}`
+			},
+			pages:    2,
+			items:    1,
+			hasMore:  false,
+			lastPath: "/things?search=a&page=2&perPage=100",
+		},
+		"an empty cursor page does not end the list while there is more": {
+			pageOf: cursorTicketLookupPage,
+			answer: func(request int) string {
+				if request == 1 {
+					return `{"things":[],"hasMore":true,"nextCursor":"cursor-1"}`
+				}
+				return `{"things":["a"],"hasMore":false}`
+			},
+			pages:    2,
+			items:    1,
+			hasMore:  false,
+			lastPath: "/things?search=a&after=cursor-1",
+		},
+		"empty pages without an end stop at the cap, and there is more": {
 			pageOf:   numberedTicketLookupPage,
 			answer:   func(int) string { return `{"things":[],"hasMore":true}` },
-			pages:    1,
+			pages:    3,
 			items:    0,
-			hasMore:  false,
-			lastPath: "/things?search=a&page=1&perPage=100",
+			hasMore:  true,
+			lastPath: "/things?search=a&page=3&perPage=100",
 		},
 	}
 

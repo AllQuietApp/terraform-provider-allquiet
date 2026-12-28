@@ -30,6 +30,7 @@ func TestAccOutboundIntegrationResourceMattermostDedicatedChannel(t *testing.T) 
       severities               = ["Critical", "Warning"]
       channel_name_prefix      = "major"
       is_private               = false
+      invite_on_call_members   = false
       archive_on_resolve       = true
       archive_delay_in_seconds = 600
     }
@@ -39,11 +40,34 @@ func TestAccOutboundIntegrationResourceMattermostDedicatedChannel(t *testing.T) 
       is_enabled = true
     }
 `
+	archivingOff := `
+    dedicated_channel = {
+      is_enabled         = true
+      archive_on_resolve = false
+    }
+`
+	archivingOn := `
+    dedicated_channel = {
+      is_enabled         = true
+      archive_on_resolve = true
+    }
+`
 	switchedOff := `
     dedicated_channel = {
       is_enabled = false
     }
 `
+	readOnlyMessages := `
+    is_message_read_only = true
+`
+	holdsTheConfiguredDedicatedChannel := resource.ComposeAggregateTestCheckFunc(
+		resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.is_enabled", "true"),
+		resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.severities.#", "2"),
+		resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.severities.1", "Warning"),
+		resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.channel_name_prefix", "major"),
+		resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.is_private", "false"),
+		resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.invite_on_call_members", "false"),
+	)
 
 	testAccSteps(t,
 		resource.TestStep{
@@ -54,7 +78,7 @@ func TestAccOutboundIntegrationResourceMattermostDedicatedChannel(t *testing.T) 
 				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.severities.1", "Warning"),
 				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.channel_name_prefix", "major"),
 				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.is_private", "false"),
-				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.invite_on_call_members", "true"),
+				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.invite_on_call_members", "false"),
 				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.archive_on_resolve", "true"),
 				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.archive_delay_in_seconds", "600"),
 			),
@@ -68,6 +92,35 @@ func TestAccOutboundIntegrationResourceMattermostDedicatedChannel(t *testing.T) 
 				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.archive_delay_in_seconds", "600"),
 			),
 		},
+		// Another setting changes, so Terraform plans the integration anew. What is left out stays as it is stored.
+		resource.TestStep{
+			Config: testAccMattermostSettingsConfig(readOnlyMessages + leftOutIsKept),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr(name, "mattermost_settings.is_message_read_only", "true"),
+				holdsTheConfiguredDedicatedChannel,
+				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.archive_on_resolve", "true"),
+				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.archive_delay_in_seconds", "600"),
+				resource.TestCheckResourceAttr(read, "mattermost_settings.dedicated_channel.is_private", "false"),
+				resource.TestCheckResourceAttr(read, "mattermost_settings.dedicated_channel.archive_delay_in_seconds", "600"),
+			),
+		},
+		// The delay is left out and stored. All Quiet refuses a delay without archiving, so it goes with the archiving.
+		resource.TestStep{
+			Config: testAccMattermostSettingsConfig(readOnlyMessages + archivingOff),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				holdsTheConfiguredDedicatedChannel,
+				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.archive_on_resolve", "false"),
+				resource.TestCheckNoResourceAttr(name, "mattermost_settings.dedicated_channel.archive_delay_in_seconds"),
+			),
+		},
+		resource.TestStep{
+			Config: testAccMattermostSettingsConfig(readOnlyMessages + archivingOn),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				holdsTheConfiguredDedicatedChannel,
+				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.archive_on_resolve", "true"),
+				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.archive_delay_in_seconds", "0"),
+			),
+		},
 		// All Quiet keeps the dedicated channels that the configuration no longer holds.
 		resource.TestStep{
 			Config: testAccMattermostSettingsConfig(""),
@@ -79,6 +132,79 @@ func TestAccOutboundIntegrationResourceMattermostDedicatedChannel(t *testing.T) 
 		resource.TestStep{
 			Config: testAccMattermostSettingsConfig(switchedOff),
 			Check:  resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.is_enabled", "false"),
+		},
+	)
+}
+
+func testAccSlackDedicatedChannelConfig(displayName string, dedicatedChannel string) string {
+	return `
+resource "allquiet_team" "test" {
+  display_name = "Slack dedicated channel"
+}
+
+resource "allquiet_outbound_integration" "slack" {
+  display_name = "` + displayName + `"
+  team_id      = allquiet_team.test.id
+  type         = "Slack"
+
+  slack_settings = {
+    selected_channel_ids = ["channel1"]
+    dedicated_channel = {` + dedicatedChannel + `    }
+  }
+}
+`
+}
+
+func TestAccOutboundIntegrationResourceSlackDedicatedChannel_WhatIsLeftOutStaysAsItIsStored(t *testing.T) {
+	name := "allquiet_outbound_integration.slack"
+	configured := `
+      is_enabled               = true
+      severities               = ["Critical", "Minor"]
+      channel_name_prefix      = "major"
+      is_private               = false
+      invite_on_call_members   = false
+      archive_on_resolve       = true
+      archive_delay_in_seconds = 600
+`
+	onlyEnabled := `
+      is_enabled = true
+`
+	holdsTheStoredValues := resource.ComposeAggregateTestCheckFunc(
+		resource.TestCheckResourceAttr(name, "slack_settings.dedicated_channel.severities.#", "2"),
+		resource.TestCheckResourceAttr(name, "slack_settings.dedicated_channel.severities.1", "Minor"),
+		resource.TestCheckResourceAttr(name, "slack_settings.dedicated_channel.channel_name_prefix", "major"),
+		resource.TestCheckResourceAttr(name, "slack_settings.dedicated_channel.is_private", "false"),
+		resource.TestCheckResourceAttr(name, "slack_settings.dedicated_channel.invite_on_call_members", "false"),
+		resource.TestCheckResourceAttr(name, "slack_settings.dedicated_channel.archive_on_resolve", "true"),
+		resource.TestCheckResourceAttr(name, "slack_settings.dedicated_channel.archive_delay_in_seconds", "600"),
+	)
+
+	testAccSteps(t,
+		resource.TestStep{
+			Config: testAccSlackDedicatedChannelConfig("Slack dedicated channel", configured),
+			Check:  holdsTheStoredValues,
+		},
+		// From here on the state holds the values as a refresh reads them, as it does for values set in the web app.
+		resource.TestStep{
+			Config:           testAccSlackDedicatedChannelConfig("Slack dedicated channel", onlyEnabled),
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
+		},
+		resource.TestStep{
+			Config: testAccSlackDedicatedChannelConfig("Slack dedicated channel renamed", onlyEnabled),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr(name, "display_name", "Slack dedicated channel renamed"),
+				holdsTheStoredValues,
+			),
+		},
+		resource.TestStep{
+			Config: testAccSlackDedicatedChannelConfig("Slack dedicated channel renamed", onlyEnabled+`
+      archive_on_resolve = false
+`),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr(name, "slack_settings.dedicated_channel.is_private", "false"),
+				resource.TestCheckResourceAttr(name, "slack_settings.dedicated_channel.archive_on_resolve", "false"),
+				resource.TestCheckNoResourceAttr(name, "slack_settings.dedicated_channel.archive_delay_in_seconds"),
+			),
 		},
 	)
 }
@@ -126,7 +252,7 @@ func TestAccOutboundIntegrationResourceDiscordSettings(t *testing.T) {
 			Config: testAccOutboundIntegrationSettingsConfig("discord", "Discord", "discord_settings", "\n"),
 			Check:  resource.TestCheckResourceAttr(name, "discord_settings.selected_channel_ids.#", "0"),
 		},
-		importStep(name, "discord_settings"),
+		importStep(name),
 		// Channels can be chosen only after the integration was connected in the web app.
 		resource.TestStep{
 			Config: testAccOutboundIntegrationSettingsConfig("discord", "Discord", "discord_settings", `

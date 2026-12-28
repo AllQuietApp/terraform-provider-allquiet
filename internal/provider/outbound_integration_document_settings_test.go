@@ -50,10 +50,9 @@ func testAccDocumentSettings(t *testing.T, resourceName string, integrationType 
 				Check:  holds(created),
 			},
 			{
-				ResourceName:            name,
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{block},
+				ResourceName:      name,
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 			{
 				Config: testAccOutboundIntegrationSettingsConfig(resourceName, integrationType, block, settings(changed)),

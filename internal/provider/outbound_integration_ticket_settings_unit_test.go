@@ -296,7 +296,7 @@ func TestOutboundDataSource_ShowsTheReturnedTicketSettings(t *testing.T) {
 	}
 	data := &OutboundIntegrationModel{}
 
-	mapOutboundIntegrationResponseToDataSource(context.Background(), &response, data)
+	mapOutboundIntegrationResponseWithReturnedSettings(context.Background(), &response, data)
 
 	if data.JiraSettings == nil || data.JiraSettings.ProjectId.ValueString() != "10000" || len(data.JiraSettings.CreateIssueCustomFieldValues) != 2 {
 		t.Fatal("expected the returned Jira settings")

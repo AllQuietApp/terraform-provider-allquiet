@@ -237,18 +237,19 @@ func readNotionPages(ctx context.Context, client *AllQuietAPIClient, data *Notio
 	data.Pages = []NotionPageModel{}
 	data.HasMore = types.BoolValue(false)
 	path := firstPath
-	for {
+	// A page can be empty although there is more, so the requests are counted as well as the entries.
+	for request := 1; ; request++ {
 		response, err := getJSON[notionPagesResponse](ctx, client, path)
 		if err != nil {
 			return err
 		}
 		data.Pages = append(data.Pages, response.Items...)
 
-		hasNext := response.HasMore && response.NextCursor != nil && *response.NextCursor != "" && len(response.Items) > 0
-		if !hasNext {
+		if !response.HasMore {
 			return nil
 		}
-		if len(data.Pages) >= notionPagesMaximum {
+		hasNoCursor := response.NextCursor == nil || *response.NextCursor == ""
+		if hasNoCursor || len(data.Pages) >= notionPagesMaximum || request >= notionPagesMaximum/notionPagesPerRequest {
 			data.HasMore = types.BoolValue(true)
 			return nil
 		}

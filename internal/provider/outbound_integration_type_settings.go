@@ -78,7 +78,7 @@ type serviceNowSettings struct {
 
 func webhookSettingsSchema() schema.SingleNestedAttribute {
 	return schema.SingleNestedAttribute{
-		MarkdownDescription: "The request a webhook integration sends. Only applicable when type is 'Webhook'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration.",
+		MarkdownDescription: "The request a webhook integration sends. Only applicable when type is 'Webhook'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only.",
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
 			"template": schema.StringAttribute{
@@ -118,7 +118,7 @@ func serviceNowField(description string) schema.StringAttribute {
 
 func serviceNowSettingsSchema() schema.SingleNestedAttribute {
 	return schema.SingleNestedAttribute{
-		MarkdownDescription: "Connection and field mapping of a ServiceNow integration. Only applicable when type is 'ServiceNow'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration.",
+		MarkdownDescription: "Connection and field mapping of a ServiceNow integration. Only applicable when type is 'ServiceNow'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only.",
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
 			"instance_url": serviceNowField("The URL of the ServiceNow instance, for example `https://example.service-now.com`. When instance URL, user name and password are all set, All Quiet checks the connection before it saves. Changing the URL of an integration that has a password needs `password` in the configuration."),
@@ -228,8 +228,9 @@ func mapServiceNowSettingsResponseToModel(settings *serviceNowSettings, prior *S
 	}
 }
 
-// A data source has no configuration, so it shows the settings All Quiet returns. Its credentials stay empty.
-func mapOutboundIntegrationResponseToDataSource(ctx context.Context, response *outboundIntegrationResponse, data *OutboundIntegrationModel) {
+// A data source and an import have no configuration, so they show the settings All Quiet returns. The credentials
+// stay empty.
+func mapOutboundIntegrationResponseWithReturnedSettings(ctx context.Context, response *outboundIntegrationResponse, data *OutboundIntegrationModel) {
 	if response.WebhookSettings != nil {
 		data.WebhookSettings = &WebhookSettings{}
 	}

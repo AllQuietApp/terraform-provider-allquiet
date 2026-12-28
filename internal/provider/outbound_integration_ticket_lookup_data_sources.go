@@ -45,14 +45,15 @@ type ticketLookupPaging struct {
 }
 
 // readTicketLookupPages reads the pages of a lookup until the tool has no more entries or maximumPages are read.
-// The second result says whether the tool has more entries than were read.
+// The second result says whether the tool has more entries than were read. A page can be empty although there is
+// more: All Quiet filters a page after it has read it.
 func readTicketLookupPages[T any](ctx context.Context, client *AllQuietAPIClient, lookupPath string, itemsName string, pageOf ticketLookupPage, maximumPages int) ([]T, bool, error) {
 	all := []T{}
 	cursor := ""
 	for page := 1; ; page++ {
 		pagePath, isPage := pageOf(lookupPath, page, cursor)
 		if !isPage {
-			return all, false, nil
+			return all, true, nil
 		}
 		answer, err := getJSON[json.RawMessage](ctx, client, pagePath)
 		if err != nil {
@@ -75,7 +76,7 @@ func readTicketLookupPages[T any](ctx context.Context, client *AllQuietAPIClient
 		}
 		all = append(all, items...)
 
-		if !paging.HasMore || len(items) == 0 {
+		if !paging.HasMore {
 			return all, false, nil
 		}
 		if page == maximumPages {

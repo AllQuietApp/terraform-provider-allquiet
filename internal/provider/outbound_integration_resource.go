@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -24,6 +25,7 @@ import (
 
 var _ resource.Resource = &OutboundIntegration{}
 var _ resource.ResourceWithImportState = &OutboundIntegration{}
+var _ resource.ResourceWithModifyPlan = &OutboundIntegration{}
 
 func NewOutboundIntegration() resource.Resource {
 	return &OutboundIntegration{}
@@ -236,34 +238,40 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 								Validators: []validator.List{
 									listvalidator.ValueStringsAre(stringvalidator.OneOf("Critical", "Warning", "Minor")),
 								},
+								PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 							},
 							"channel_name_prefix": schema.StringAttribute{
 								MarkdownDescription: "Prefix for dedicated channel names." + dedicatedChannelFirstValue("'inc'"),
 								Optional:            true,
 								Computed:            true,
+								PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 							},
 							"is_private": schema.BoolAttribute{
 								MarkdownDescription: "If true, create dedicated channels as private." + dedicatedChannelFirstValue("true"),
 								Optional:            true,
 								Computed:            true,
+								PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 							},
 							"invite_on_call_members": schema.BoolAttribute{
 								MarkdownDescription: "If true, invite on-call members to dedicated channels." + dedicatedChannelFirstValue("true"),
 								Optional:            true,
 								Computed:            true,
+								PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 							},
 							"archive_on_resolve": schema.BoolAttribute{
 								MarkdownDescription: "If true, archive dedicated channels when incidents are resolved." + dedicatedChannelFirstValue("false"),
 								Optional:            true,
 								Computed:            true,
+								PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 							},
 							"archive_delay_in_seconds": schema.Int64Attribute{
-								MarkdownDescription: "Delay in seconds before archiving dedicated channels after resolve. Only valid when archive_on_resolve is true." + dedicatedChannelLeftOutIsKept,
+								MarkdownDescription: "Delay in seconds before archiving dedicated channels after resolve. Only valid when archive_on_resolve is true." + archiveDelayLeftOutIsKept,
 								Optional:            true,
 								Computed:            true,
 								Validators: []validator.Int64{
 									int64validator.Between(0, 2592000),
 								},
+								PlanModifiers: []planmodifier.Int64{archiveDelayFollowsArchiveOnResolve{}},
 							},
 						},
 					},
@@ -417,8 +425,7 @@ func (r *OutboundIntegration) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 
-	mapOutboundIntegrationResponseToModel(ctx, integrationResponse, &data)
-	dropOutboundCredentialsRemovedElsewhere(integrationResponse, &data)
+	mapOutboundIntegrationResponseToState(ctx, integrationResponse, &data)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -469,6 +476,46 @@ func (r *OutboundIntegration) Delete(ctx context.Context, req resource.DeleteReq
 
 func (r *OutboundIntegration) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// The state of an import holds the id and nothing else. It gets every settings block All Quiet returns, so that the
+// first plan shows what the configuration changes or removes. Later the state holds a block only while the
+// configuration does.
+func mapOutboundIntegrationResponseToState(ctx context.Context, response *outboundIntegrationResponse, data *OutboundIntegrationModel) {
+	if data.DisplayName.IsNull() {
+		mapOutboundIntegrationResponseWithReturnedSettings(ctx, response, data)
+		return
+	}
+	mapOutboundIntegrationResponseToModel(ctx, response, data)
+	dropOutboundCredentialsRemovedElsewhere(response, data)
+}
+
+// The settings blocks that stay in All Quiet when the configuration has none.
+var outboundSettingsKeptWithoutABlock = []string{
+	"webhook_settings", "servicenow_settings", "discord_settings", "teams_settings",
+	"confluence_settings", "notion_settings", "google_docs_settings", "google_sheets_settings",
+	"jira_settings", "linear_settings", "github_settings", "gitlab_settings", "salesforce_settings",
+}
+
+// Terraform shows a block that the state holds and the configuration does not as removed, which it is only from the
+// state: after an import, and after the block was taken out of the configuration.
+func (r *OutboundIntegration) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+
+	for _, block := range outboundSettingsKeptWithoutABlock {
+		var stored, configured types.Object
+		resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(block), &stored)...)
+		resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(block), &configured)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		if !stored.IsNull() && configured.IsNull() {
+			resp.Diagnostics.AddAttributeWarning(path.Root(block), "The settings stay as they are in All Quiet",
+				"The configuration has no "+block+" block, so applying removes the block from the Terraform state only. All Quiet keeps the settings. To change them, set them in a "+block+" block.")
+		}
+	}
 }
 
 func mapOutboundIntegrationResponseToModel(ctx context.Context, response *outboundIntegrationResponse, data *OutboundIntegrationModel) {
