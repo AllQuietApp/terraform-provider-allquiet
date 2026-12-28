@@ -44,6 +44,8 @@ type OutboundIntegrationModel struct {
 	TeamConnectionSettings      *TeamConnectionSettings `tfsdk:"team_connection_settings"`
 	SlackSettings               *SlackSettings          `tfsdk:"slack_settings"`
 	MattermostSettings          *MattermostSettings     `tfsdk:"mattermost_settings"`
+	WebhookSettings             *WebhookSettings        `tfsdk:"webhook_settings"`
+	ServiceNowSettings          *ServiceNowSettings     `tfsdk:"servicenow_settings"`
 	HasValidConfiguration       types.Bool              `tfsdk:"has_valid_configuration"`
 	IsConnected                 types.Bool              `tfsdk:"is_connected"`
 	InstalledAt                 types.String            `tfsdk:"installed_at"`
@@ -325,6 +327,8 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 					},
 				},
 			},
+			"webhook_settings":    webhookSettingsSchema(),
+			"servicenow_settings": serviceNowSettingsSchema(),
 		},
 	}
 }
@@ -462,6 +466,8 @@ func mapOutboundIntegrationResponseToModel(ctx context.Context, response *outbou
 
 	data.SlackSettings = MapSlackSettingsResponseToModel(ctx, response.SlackSettings)
 	data.MattermostSettings = MapMattermostSettingsResponseToModel(ctx, response.MattermostSettings, data.MattermostSettings)
+	data.WebhookSettings = mapWebhookSettingsResponseToModel(response.WebhookSettings, data.WebhookSettings)
+	data.ServiceNowSettings = mapServiceNowSettingsResponseToModel(response.ServiceNowSettings, data.ServiceNowSettings)
 	data.HasValidConfiguration = types.BoolPointerValue(response.HasValidConfiguration)
 	mapOutboundIntegrationConnectionToModel(response.Connection, data)
 }

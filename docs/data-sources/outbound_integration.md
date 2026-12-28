@@ -44,10 +44,12 @@ output "slack_is_connected" {
 - `installed_at` (String) When the connection to the provider was made (RFC3339 format). Not set while the integration is not connected.
 - `is_connected` (Boolean) Whether All Quiet is connected to the provider, for example to the Slack workspace. Terraform cannot make the connection: an administrator makes it in the All Quiet web app or with a one-time link from the Public API, and the next refresh shows it. Not set for types that need no connection.
 - `mattermost_settings` (Attributes) Mattermost-specific settings for the integration. Only applicable when type is 'Mattermost'. (see [below for nested schema](#nestedatt--mattermost_settings))
+- `servicenow_settings` (Attributes) Connection and field mapping of a ServiceNow integration. Only applicable when type is 'ServiceNow'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--servicenow_settings))
 - `skip_updating_after_forwarding` (Boolean) If true, the integration will not trigger on updates, once it has been forwarded.
 - `slack_settings` (Attributes) Slack-specific settings for the integration. Only applicable when type is 'Slack'. (see [below for nested schema](#nestedatt--slack_settings))
 - `team_connection_settings` (Attributes) The team connection settings for the integration (see [below for nested schema](#nestedatt--team_connection_settings))
 - `triggers_only_on_forwarded` (Boolean) If true, the integration will only trigger once explicitly forwarded.
+- `webhook_settings` (Attributes) The request a webhook integration sends. Only applicable when type is 'Webhook'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--webhook_settings))
 
 <a id="nestedatt--mattermost_settings"></a>
 ### Nested Schema for `mattermost_settings`
@@ -74,6 +76,32 @@ Read-Only:
 - `selected_channel_ids_minor` (List of String) Mattermost channel IDs for minor severity. Set to an empty list to disable notifications for this severity.
 - `selected_channel_ids_warning` (List of String) Mattermost channel IDs for warning severity. Set to an empty list to disable notifications for this severity.
 
+
+
+<a id="nestedatt--servicenow_settings"></a>
+### Nested Schema for `servicenow_settings`
+
+Read-Only:
+
+- `close_code_field_name` (String) The field that holds the close code. Defaults to `close_code`.
+- `close_notes_field_name` (String) The field that holds the close notes. Defaults to `close_notes`.
+- `instance_url` (String) The URL of the ServiceNow instance, for example `https://example.service-now.com`. When instance URL, user name and password are all set, All Quiet checks the connection before it saves. Changing the URL of an integration that has a password needs `password` in the configuration.
+- `issue_update_open_state` (String) The state value written when the incident is open again.
+- `issue_update_resolved_close_code` (String) The close code written when the incident is resolved.
+- `issue_update_resolved_close_notes` (String) The close notes written when the incident is resolved.
+- `issue_update_resolved_state` (String) The state value written when the incident is resolved.
+- `password` (String, Sensitive) The password of that user. Write-only: it is never read back from All Quiet. All Quiet keeps the stored password when the attribute is removed; it accepts no empty one.
+- `secondary_severity_field_name` (String) A second field the severity is written to, for example `impact`.
+- `secondary_severity_for_critical` (String) The value of the second field for a critical incident.
+- `secondary_severity_for_minor` (String) The value of the second field for a minor incident.
+- `secondary_severity_for_warning` (String) The value of the second field for a warning.
+- `severity_field_name` (String) The field the severity is written to. Defaults to `urgency`.
+- `severity_for_critical` (String) The value of the severity field for a critical incident.
+- `severity_for_minor` (String) The value of the severity field for a minor incident.
+- `severity_for_warning` (String) The value of the severity field for a warning.
+- `state_field_name` (String) The field that holds the state of a record. Defaults to `state`.
+- `table_name` (String) The table records are created in. Defaults to `incident`.
+- `username` (String) The ServiceNow user All Quiet signs in as.
 
 
 <a id="nestedatt--slack_settings"></a>
@@ -132,3 +160,14 @@ Read-Only:
 
 - `team_connection_mode` (String) The team connection mode for the integration. Possible values are: OrganizationTeams, SelectedTeams
 - `team_ids` (List of String) The team ids for the integration. If not provided, team_connection_mode must be set to 'OrganizationTeams'.
+
+
+<a id="nestedatt--webhook_settings"></a>
+### Nested Schema for `webhook_settings`
+
+Read-Only:
+
+- `model` (String) A sample incident as JSON text, with only fields an incident has in a webhook (for example `id`, `title`, `url`, `attributes`). The template is validated with it, and the web app shows it as the preview.
+- `signing_method` (String) How requests are signed. Possible values are: HMAC_SHA256_AllQuiet, HMAC_SHA256_AwsDevOpsAgent. Without it requests are not signed and a stored signing secret is removed.
+- `signing_secret` (String, Sensitive) The secret requests are signed with. Write-only: it is never read back from All Quiet. Removing the attribute clears it.
+- `template` (String) Handlebars template that renders the request as JSON: `method`, `url`, and optionally `headers` and `body`. All Quiet refuses a template that renders no request with `model`.

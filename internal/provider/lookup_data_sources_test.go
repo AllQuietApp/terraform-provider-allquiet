@@ -37,6 +37,13 @@ resource "allquiet_outbound_integration" "test" {
   display_name = "` + name + `"
   team_id      = allquiet_team.test.id
   type         = "Webhook"
+
+  webhook_settings = {
+    template       = jsonencode({ method = "POST", url = "https://hooks.example/{{id}}" })
+    model          = jsonencode({ id = "81cd20be-5837-4dd8-a951-2207a025a231", title = "Disk full" })
+    signing_method = "HMAC_SHA256_AllQuiet"
+    signing_secret = "EXAMPLE_SECRET_SIGNING"
+  }
 }
 
 resource "allquiet_routing" "test" {
@@ -78,6 +85,9 @@ resource "allquiet_team_escalations" "test" {
 		resource.TestCheckResourceAttr("data.allquiet_integration.by_id", "labels.0", "shop"),
 		resource.TestCheckResourceAttrPair("data.allquiet_integration.by_id", "webhook_url", "allquiet_integration.test", "webhook_url"),
 		resource.TestCheckResourceAttr("data.allquiet_outbound_integration.by_id", "type", "Webhook"),
+		resource.TestCheckResourceAttrPair("data.allquiet_outbound_integration.by_id", "webhook_settings.template", "allquiet_outbound_integration.test", "webhook_settings.template"),
+		resource.TestCheckResourceAttr("data.allquiet_outbound_integration.by_id", "webhook_settings.signing_method", "HMAC_SHA256_AllQuiet"),
+		resource.TestCheckNoResourceAttr("data.allquiet_outbound_integration.by_id", "webhook_settings.signing_secret"),
 		resource.TestCheckResourceAttrPair("data.allquiet_outbound_integration.by_id", "has_valid_configuration", "allquiet_outbound_integration.test", "has_valid_configuration"),
 		resource.TestCheckResourceAttr("data.allquiet_routing.by_id", "rules.0.conditions.statuses.0", "Open"),
 		resource.TestCheckResourceAttr("data.allquiet_routing.by_id", "rules.0.actions.discard", "true"),
