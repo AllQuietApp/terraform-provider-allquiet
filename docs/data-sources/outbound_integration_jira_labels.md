@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_jira_labels Data Source - allquiet"
 subcategory: ""
 description: |-
-  The labels of a Jira site. Jira returns its first page of labels only; with search it returns the labels it suggests for that text. The integration must be connected to Jira in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+  The labels of a Jira site. Jira returns its first page of labels only; with search it returns the labels it suggests for that text. The integration must be connected to Jira in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_jira_labels (Data Source)
 
-The labels of a Jira site. Jira returns its first page of labels only; with `search` it returns the labels it suggests for that text. The integration must be connected to Jira in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+The labels of a Jira site. Jira returns its first page of labels only; with `search` it returns the labels it suggests for that text. The integration must be connected to Jira in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

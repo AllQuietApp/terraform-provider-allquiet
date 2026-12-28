@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_teams_installation Data Source - allquiet"
 subcategory: ""
 description: |-
-  The Microsoft Teams team a Microsoft Teams integration is connected to, its channels without the dedicated incident channels, and what the permissions granted in Microsoft Teams allow. The integration is created by installing the All Quiet app in Microsoft Teams, and the API key needs the Administrator role in the All Quiet team of the integration.
+  The Microsoft Teams team a Microsoft Teams integration is connected to, its channels without the dedicated incident channels, and what the permissions granted in Microsoft Teams allow. The integration is created by installing the All Quiet app in Microsoft Teams, and the API key needs the Administrator role in the All Quiet team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_teams_installation (Data Source)
 
-The Microsoft Teams team a Microsoft Teams integration is connected to, its channels without the dedicated incident channels, and what the permissions granted in Microsoft Teams allow. The integration is created by installing the All Quiet app in Microsoft Teams, and the API key needs the Administrator role in the All Quiet team of the integration.
+The Microsoft Teams team a Microsoft Teams integration is connected to, its channels without the dedicated incident channels, and what the permissions granted in Microsoft Teams allow. The integration is created by installing the All Quiet app in Microsoft Teams, and the API key needs the Administrator role in the All Quiet team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

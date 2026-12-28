@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_salesforce_record_types Data Source - allquiet"
 subcategory: ""
 description: |-
-  The active record types of the Case object a Salesforce integration can create cases with, sorted by name. Reads at most 1000 record types. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+  The active record types of the Case object a Salesforce integration can create cases with, sorted by name. Reads at most 1000 record types. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_salesforce_record_types (Data Source)
 
-The active record types of the Case object a Salesforce integration can create cases with, sorted by name. Reads at most 1000 record types. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+The active record types of the Case object a Salesforce integration can create cases with, sorted by name. Reads at most 1000 record types. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

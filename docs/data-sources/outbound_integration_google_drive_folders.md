@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_google_drive_folders Data Source - allquiet"
 subcategory: ""
 description: |-
-  The Google Drive folders a Google Docs or Google Sheets integration can write to. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration.
+  The Google Drive folders a Google Docs or Google Sheets integration can write to. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_google_drive_folders (Data Source)
 
-The Google Drive folders a Google Docs or Google Sheets integration can write to. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration.
+The Google Drive folders a Google Docs or Google Sheets integration can write to. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

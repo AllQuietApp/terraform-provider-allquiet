@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_mattermost_teams Data Source - allquiet"
 subcategory: ""
 description: |-
-  The Mattermost teams the bot of a Mattermost integration is a member of. All Quiet reads them from the server with the base_url and bot_token of mattermost_settings, so both must be set on the integration first. The API key needs the Administrator role in the team of the integration.
+  The Mattermost teams the bot of a Mattermost integration is a member of. All Quiet reads them from the server with the base_url and bot_token of mattermost_settings, so both must be set on the integration first. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_mattermost_teams (Data Source)
 
-The Mattermost teams the bot of a Mattermost integration is a member of. All Quiet reads them from the server with the `base_url` and `bot_token` of `mattermost_settings`, so both must be set on the integration first. The API key needs the Administrator role in the team of the integration.
+The Mattermost teams the bot of a Mattermost integration is a member of. All Quiet reads them from the server with the `base_url` and `bot_token` of `mattermost_settings`, so both must be set on the integration first. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

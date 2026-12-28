@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_confluence_sites Data Source - allquiet"
 subcategory: ""
 description: |-
-  The Confluence sites a Confluence integration can write to. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration.
+  The Confluence sites a Confluence integration can write to. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_confluence_sites (Data Source)
 
-The Confluence sites a Confluence integration can write to. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration.
+The Confluence sites a Confluence integration can write to. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

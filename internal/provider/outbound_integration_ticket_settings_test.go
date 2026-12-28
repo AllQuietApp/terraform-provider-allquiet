@@ -15,8 +15,6 @@ import (
 func TestAccOutboundIntegrationResourceJiraSettings(t *testing.T) {
 	name := "allquiet_outbound_integration.jira"
 	created := `
-    cloud_id             = "cloud-1"
-    project_id           = "10000"
     issue_create_type_id = "10001"
     create_issue_enabled = true
     resolve_status_ids   = ["3"]
@@ -24,8 +22,6 @@ func TestAccOutboundIntegrationResourceJiraSettings(t *testing.T) {
     unresolve_status_ids = []
 `
 	updated := `
-    cloud_id                   = "cloud-1"
-    project_id                 = "10000"
     issue_create_status_id     = "1"
     issue_priority_id_critical = "2"
     create_issue_enabled       = false
@@ -36,8 +32,8 @@ func TestAccOutboundIntegrationResourceJiraSettings(t *testing.T) {
 		resource.TestStep{
 			Config: testAccOutboundIntegrationSettingsConfig("jira", "Jira", "jira_settings", created),
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr(name, "jira_settings.cloud_id", "cloud-1"),
-				resource.TestCheckResourceAttr(name, "jira_settings.project_id", "10000"),
+				resource.TestCheckNoResourceAttr(name, "jira_settings.cloud_id"),
+				resource.TestCheckNoResourceAttr(name, "jira_settings.project_id"),
 				resource.TestCheckResourceAttr(name, "jira_settings.issue_create_type_id", "10001"),
 				resource.TestCheckResourceAttr(name, "jira_settings.create_issue_enabled", "true"),
 				resource.TestCheckResourceAttr(name, "jira_settings.resolve_status_ids.0", "3"),
@@ -61,15 +57,36 @@ func TestAccOutboundIntegrationResourceJiraSettings(t *testing.T) {
 		},
 		resource.TestStep{
 			Config: testAccOutboundIntegrationSettingsConfig("jira", "Jira", "", ""),
-			Check:  resource.TestCheckNoResourceAttr(name, "jira_settings.cloud_id"),
+			Check:  resource.TestCheckNoResourceAttr(name, "jira_settings.create_issue_enabled"),
+		},
+	)
+}
+
+func TestAccOutboundIntegrationResourceJiraSettings_TheSiteAndTheProjectBeforeTheConnectionAreRefused(t *testing.T) {
+	refused := func(settings string, reason string) resource.TestStep {
+		return resource.TestStep{
+			Config:      testAccOutboundIntegrationSettingsConfig("jira", "Jira", "jira_settings", settings),
+			ExpectError: regexp.MustCompile(strings.ReplaceAll(regexp.QuoteMeta(reason), " ", `\s+`)),
+		}
+	}
+
+	testAccSteps(t,
+		refused("\n    cloud_id = \"cloud-1\"\n", "Connect the integration to Jira before choosing a site."),
+		refused("\n    cloud_id   = \"cloud-1\"\n    project_id = \"10000\"\n", "Connect the integration to Jira before choosing a site."),
+		refused("\n    project_id = \"10000\"\n", "Choose a Jira site before choosing a project."),
+		refused("\n    project_id = \"SHOP\"\n", "The Jira project id must be the numeric id of the project."),
+		resource.TestStep{
+			Config: testAccOutboundIntegrationSettingsConfig("jira", "Jira", "jira_settings", "\n    create_issue_enabled = true\n"),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("allquiet_outbound_integration.jira", "jira_settings.create_issue_enabled", "true"),
+				resource.TestCheckNoResourceAttr("allquiet_outbound_integration.jira", "jira_settings.cloud_id"),
+			),
 		},
 	)
 }
 
 func TestAccOutboundIntegrationResourceJiraSettings_CustomFieldsBeforeTheConnectionAreRefused(t *testing.T) {
 	customFields := `
-    cloud_id             = "cloud-1"
-    project_id           = "10000"
     issue_create_type_id = "10001"
     create_issue_custom_field_values = [
       { field_id = "customfield_10001", type = "Text", value = "from All Quiet" },
@@ -77,7 +94,6 @@ func TestAccOutboundIntegrationResourceJiraSettings_CustomFieldsBeforeTheConnect
     ]
 `
 	syncedFields := `
-    cloud_id              = "cloud-1"
     sync_custom_field_ids = ["customfield_10001"]
 `
 
@@ -173,28 +189,22 @@ func TestAccOutboundIntegrationResourceLinearSettings_WhatDependsOnTheTeamNeedsT
 func TestAccOutboundIntegrationResourceGitHubSettings(t *testing.T) {
 	name := "allquiet_outbound_integration.github"
 	created := `
-    repository_full_name     = "example/repository"
-    repository_id            = 42
     issue_create_state       = "open"
     issue_create_label_names = ["incident"]
     sync_comments_to_github  = true
 `
-	withoutTheRepository := `
+	updated := `
     issue_update_resolved_state = "closed"
     resolve_state_names         = ["closed"]
     create_issue_enabled        = true
-`
-	otherRepository := `
-    repository_full_name = "example/other"
-    repository_id        = 43
 `
 
 	testAccSteps(t,
 		resource.TestStep{
 			Config: testAccOutboundIntegrationSettingsConfig("github", "GitHub", "github_settings", created),
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr(name, "github_settings.repository_full_name", "example/repository"),
-				resource.TestCheckResourceAttr(name, "github_settings.repository_id", "42"),
+				resource.TestCheckNoResourceAttr(name, "github_settings.repository_full_name"),
+				resource.TestCheckNoResourceAttr(name, "github_settings.repository_id"),
 				resource.TestCheckResourceAttr(name, "github_settings.issue_create_state", "open"),
 				resource.TestCheckResourceAttr(name, "github_settings.issue_create_label_names.0", "incident"),
 				resource.TestCheckResourceAttr(name, "github_settings.sync_comments_to_github", "true"),
@@ -203,10 +213,9 @@ func TestAccOutboundIntegrationResourceGitHubSettings(t *testing.T) {
 		},
 		importStep(name, "github_settings"),
 		resource.TestStep{
-			Config: testAccOutboundIntegrationSettingsConfig("github", "GitHub", "github_settings", withoutTheRepository),
+			Config: testAccOutboundIntegrationSettingsConfig("github", "GitHub", "github_settings", updated),
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr(name, "github_settings.repository_full_name", "example/repository"),
-				resource.TestCheckResourceAttr(name, "github_settings.repository_id", "42"),
+				resource.TestCheckNoResourceAttr(name, "github_settings.repository_full_name"),
 				resource.TestCheckNoResourceAttr(name, "github_settings.issue_create_state"),
 				resource.TestCheckNoResourceAttr(name, "github_settings.sync_comments_to_github"),
 				resource.TestCheckResourceAttr(name, "github_settings.issue_update_resolved_state", "closed"),
@@ -215,20 +224,31 @@ func TestAccOutboundIntegrationResourceGitHubSettings(t *testing.T) {
 			),
 		},
 		resource.TestStep{
-			Config: testAccOutboundIntegrationSettingsConfig("github", "GitHub", "github_settings", otherRepository),
-			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr(name, "github_settings.repository_full_name", "example/other"),
-				resource.TestCheckResourceAttr(name, "github_settings.repository_id", "43"),
-				resource.TestCheckNoResourceAttr(name, "github_settings.create_issue_enabled"),
-			),
-		},
-		resource.TestStep{
 			Config: testAccOutboundIntegrationSettingsConfig("github", "GitHub", "", ""),
-			Check:  resource.TestCheckNoResourceAttr(name, "github_settings.repository_full_name"),
+			Check:  resource.TestCheckNoResourceAttr(name, "github_settings.create_issue_enabled"),
 		},
+	)
+}
+
+func TestAccOutboundIntegrationResourceGitHubSettings_TheRepositoryBeforeTheConnectionIsRefused(t *testing.T) {
+	notConnected := regexp.MustCompile(`Connect\s+the\s+integration\s+to\s+GitHub\s+before\s+choosing\s+a\s+repository\.`)
+	refused := func(settings string) resource.TestStep {
+		return resource.TestStep{
+			Config:      testAccOutboundIntegrationSettingsConfig("github", "GitHub", "github_settings", settings),
+			ExpectError: notConnected,
+		}
+	}
+
+	testAccSteps(t,
+		refused("\n    repository_full_name = \"example/repository\"\n    repository_id        = 42\n"),
+		refused("\n    repository_id = 42\n"),
+		refused("\n    repository_full_name = \"example/repository\"\n"),
 		resource.TestStep{
 			Config: testAccOutboundIntegrationSettingsConfig("github", "GitHub", "github_settings", "\n    create_issue_enabled = true\n"),
-			Check:  resource.TestCheckResourceAttr(name, "github_settings.repository_full_name", "example/other"),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("allquiet_outbound_integration.github", "github_settings.create_issue_enabled", "true"),
+				resource.TestCheckNoResourceAttr("allquiet_outbound_integration.github", "github_settings.repository_id"),
+			),
 		},
 	)
 }
@@ -352,15 +372,14 @@ func TestAccOutboundIntegrationResourceSalesforceSettings_SettingsThatBreakARule
 
 func TestAccOutboundIntegrationResourceTicketSettings_AreRefusedOnAnIntegrationOfAnotherType(t *testing.T) {
 	testAccSteps(t, resource.TestStep{
-		Config:      testAccOutboundIntegrationSettingsConfig("webhook", "Webhook", "jira_settings", "\n    cloud_id = \"cloud-1\"\n"),
+		Config:      testAccOutboundIntegrationSettingsConfig("webhook", "Webhook", "jira_settings", "\n    create_issue_enabled = true\n"),
 		ExpectError: regexp.MustCompile(`The\s+integration\s+is\s+not\s+of\s+type\s+Jira\.`),
 	})
 }
 
 func TestAccOutboundIntegrationDataSource_ShowsTheTicketSettings(t *testing.T) {
 	config := testAccOutboundIntegrationSettingsConfig("github", "GitHub", "github_settings", `
-    repository_full_name     = "example/repository"
-    repository_id            = 42
+    issue_create_state       = "open"
     issue_create_label_names = ["incident"]
 `) + `
 data "allquiet_outbound_integration" "github" {
@@ -371,8 +390,8 @@ data "allquiet_outbound_integration" "github" {
 	testAccSteps(t, resource.TestStep{
 		Config: config,
 		Check: resource.ComposeAggregateTestCheckFunc(
-			resource.TestCheckResourceAttr("data.allquiet_outbound_integration.github", "github_settings.repository_full_name", "example/repository"),
-			resource.TestCheckResourceAttr("data.allquiet_outbound_integration.github", "github_settings.repository_id", "42"),
+			resource.TestCheckResourceAttr("data.allquiet_outbound_integration.github", "github_settings.issue_create_state", "open"),
+			resource.TestCheckNoResourceAttr("data.allquiet_outbound_integration.github", "github_settings.repository_id"),
 			resource.TestCheckResourceAttr("data.allquiet_outbound_integration.github", "github_settings.issue_create_label_names.0", "incident"),
 			resource.TestCheckNoResourceAttr("data.allquiet_outbound_integration.github", "jira_settings.cloud_id"),
 		),

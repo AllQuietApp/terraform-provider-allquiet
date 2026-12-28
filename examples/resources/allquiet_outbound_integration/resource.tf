@@ -291,14 +291,19 @@ resource "allquiet_outbound_integration" "google_sheets" {
 
 # The ids of a ticket tool come from its data sources, for example allquiet_outbound_integration_jira_projects.
 # They need the integration to be connected to the tool in the All Quiet web app first.
+# All Quiet accepts the Jira site and project, and the GitHub repository, only from that connection:
+# create the integration without them, connect it in the web app, then set them.
 resource "allquiet_outbound_integration" "jira" {
   display_name = "My Jira Integration"
   team_id      = allquiet_team.root.id
   type         = "Jira"
 
   jira_settings = {
-    cloud_id                        = "11111111-2222-3333-4444-555555555555"
-    project_id                      = "10000"
+    # After the integration is connected to Jira, from the data sources
+    # allquiet_outbound_integration_jira_resources and allquiet_outbound_integration_jira_projects:
+    # cloud_id   = "11111111-2222-3333-4444-555555555555"
+    # project_id = "10000"
+
     issue_create_type_id            = "10001"
     issue_update_resolved_status_id = "10003"
     issue_update_open_status_id     = "10002"
@@ -344,8 +349,11 @@ resource "allquiet_outbound_integration" "github" {
   type         = "GitHub"
 
   github_settings = {
-    repository_full_name        = "example/shop"
-    repository_id               = 123456789
+    # After the GitHub App is installed for the integration, from the data source
+    # allquiet_outbound_integration_github_repositories:
+    # repository_id        = 123456789
+    # repository_full_name = "example/shop"
+
     issue_create_state          = "open"
     issue_create_label_names    = ["incident"]
     issue_update_resolved_state = "closed"

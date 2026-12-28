@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_linear_labels Data Source - allquiet"
 subcategory: ""
 description: |-
-  The issue labels of a Linear team together with the labels of the workspace. Reads at most 1000 labels. The integration must be connected to Linear in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+  The issue labels of a Linear team together with the labels of the workspace. Reads at most 1000 labels. The integration must be connected to Linear in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_linear_labels (Data Source)
 
-The issue labels of a Linear team together with the labels of the workspace. Reads at most 1000 labels. The integration must be connected to Linear in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+The issue labels of a Linear team together with the labels of the workspace. Reads at most 1000 labels. The integration must be connected to Linear in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

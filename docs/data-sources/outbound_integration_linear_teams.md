@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_linear_teams Data Source - allquiet"
 subcategory: ""
 description: |-
-  The Linear teams a Linear integration can create issues in, each with its workflow states. Reads at most 1000 teams. The integration must be connected to Linear in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+  The Linear teams a Linear integration can create issues in, each with its workflow states. Reads at most 1000 teams. The integration must be connected to Linear in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_linear_teams (Data Source)
 
-The Linear teams a Linear integration can create issues in, each with its workflow states. Reads at most 1000 teams. The integration must be connected to Linear in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+The Linear teams a Linear integration can create issues in, each with its workflow states. Reads at most 1000 teams. The integration must be connected to Linear in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

@@ -9,6 +9,14 @@ UPGRADE NOTES:
 * After an import these attributes are empty until the next apply sets them from your configuration.
 * Attributes that are new in this version are managed by Terraform from now on. If one of them was set in the web app on a resource that Terraform manages, the first plan after the upgrade shows it as a change, and applying resets it. The upgrade guide lists them.
 
+NOTES:
+
+* resource/allquiet_outbound_integration: All Quiet accepts `jira_settings.cloud_id` and `jira_settings.project_id` only when the Jira connection of the integration can reach that site and project, and `github_settings.repository_id` and `github_settings.repository_full_name` only when its GitHub App installation can access the repository. An integration that Terraform creates is not connected, so the order is: create it without these attributes, connect it in the web app, then set the site, project or repository. Before that the apply fails with the reason of All Quiet, for example "Connect the integration to Jira before choosing a site." The other attributes of both blocks can be set before the connection, and a value that is already stored is accepted unchanged. (ALL-3230)
+* resource/allquiet_outbound_integration: All Quiet stores `github_settings.repository_full_name` as GitHub spells it. A configuration that differs only in upper and lower case plans no change. (ALL-3230)
+* resource/allquiet_outbound_integration: changing `mattermost_settings.base_url` of an integration that has a bot token needs `bot_token` in the configuration, which the provider then sends along. Without it the apply fails with "Enter the Mattermost bot token again when the server URL changes." (ALL-3230)
+* resource/allquiet_outbound_integration: a new id in `teams_settings.channel_ids` must be a channel of the Microsoft Teams team the integration is installed in (data source `allquiet_outbound_integration_teams_installation`). (ALL-3230)
+* data sources `allquiet_outbound_integration_<tool>_…`: All Quiet answers at most 30 lookups a minute per integration. Above that the provider waits as long as All Quiet says, up to a minute, and tries again, so a plan with many lookups of one integration takes longer; after five attempts it fails with "All Quiet API rate limit exceeded". When the tool rejects the stored connection, the lookup fails with "The tool rejected the stored connection. Reconnect the integration in the web app." (ALL-3230)
+
 FEATURES:
 
 * **New Resource:** `allquiet_service_maintenance`. Applying a maintenance notifies the subscribers of the status pages. (ALL-3036)

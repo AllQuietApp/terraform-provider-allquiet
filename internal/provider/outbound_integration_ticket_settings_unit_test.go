@@ -264,6 +264,31 @@ func TestSalesforceSettingsRead_ValuesAllQuietTidiesStayAsConfigured(t *testing.
 	}
 }
 
+func TestGitHubSettingsRead_TheRepositoryNameStaysAsTheConfigurationSpellsIt(t *testing.T) {
+	cases := map[string]struct {
+		configured types.String
+		returned   string
+		want       string
+	}{
+		"another case":       {types.StringValue("example/shop"), "Example/Shop", "example/shop"},
+		"the same spelling":  {types.StringValue("Example/Shop"), "Example/Shop", "Example/Shop"},
+		"another repository": {types.StringValue("example/shop"), "Example/Shop-Api", "Example/Shop-Api"},
+		"left out":           {types.StringUnknown(), "Example/Shop", "Example/Shop"},
+		"after an import":    {types.StringNull(), "Example/Shop", "Example/Shop"},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			prior := nullTicketSettings().GitHubSettings
+			prior.RepositoryFullName = tc.configured
+			state := mapGitHubSettingsResponseToModel(&gitHubSettings{RepositoryFullName: &tc.returned}, prior)
+			if got := state.RepositoryFullName.ValueString(); got != tc.want {
+				t.Errorf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestOutboundDataSource_ShowsTheReturnedTicketSettings(t *testing.T) {
 	var response outboundIntegrationResponse
 	if err := json.Unmarshal([]byte(ticketSettingsAnswer), &response); err != nil {

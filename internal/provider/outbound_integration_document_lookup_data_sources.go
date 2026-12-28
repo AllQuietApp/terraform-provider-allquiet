@@ -19,7 +19,7 @@ const (
 	notionPagesMaximum    = 1000
 )
 
-const documentLookupNeedsAConnection = " The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration."
+const documentLookupNeedsAConnection = " The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration." + lookupRateLimit
 
 func documentLookupIntegrationId(integrationType string) schema.StringAttribute {
 	return schema.StringAttribute{

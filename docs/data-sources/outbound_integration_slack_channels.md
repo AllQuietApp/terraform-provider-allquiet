@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_slack_channels Data Source - allquiet"
 subcategory: ""
 description: |-
-  The Slack channels a Slack integration can post to: the channels the All Quiet app is a member of, without the dedicated incident channels. A private channel comes without its name unless the user of a personal access token is a member of it in Slack; with an organization API key every private channel comes without its name (is_anonymized), so select it by its ID. The integration must be connected in the All Quiet web app first, and the API key needs the Administrator role in the team of the integration.
+  The Slack channels a Slack integration can post to: the channels the All Quiet app is a member of, without the dedicated incident channels. A private channel comes without its name unless the user of a personal access token is a member of it in Slack; with an organization API key every private channel comes without its name (is_anonymized), so select it by its ID. The integration must be connected in the All Quiet web app first, and the API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_slack_channels (Data Source)
 
-The Slack channels a Slack integration can post to: the channels the All Quiet app is a member of, without the dedicated incident channels. A private channel comes without its name unless the user of a personal access token is a member of it in Slack; with an organization API key every private channel comes without its name (`is_anonymized`), so select it by its ID. The integration must be connected in the All Quiet web app first, and the API key needs the Administrator role in the team of the integration.
+The Slack channels a Slack integration can post to: the channels the All Quiet app is a member of, without the dedicated incident channels. A private channel comes without its name unless the user of a personal access token is a member of it in Slack; with an organization API key every private channel comes without its name (`is_anonymized`), so select it by its ID. The integration must be connected in the All Quiet web app first, and the API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

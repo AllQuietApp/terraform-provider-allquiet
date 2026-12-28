@@ -74,7 +74,7 @@ func teamsSettingsSchema() schema.SingleNestedAttribute {
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
 			"channel_ids": schema.ListAttribute{
-				MarkdownDescription: "The Microsoft Teams channel IDs incidents are posted to (see the data source `allquiet_outbound_integration_teams_installation`)." + leftOutStaysAsItIs,
+				MarkdownDescription: "The Microsoft Teams channel IDs incidents are posted to. All Quiet accepts a new ID only when it is a channel of the Microsoft Teams team the integration is installed in (see the data source `allquiet_outbound_integration_teams_installation`)." + leftOutStaysAsItIs,
 				Optional:            true,
 				Computed:            true,
 				ElementType:         types.StringType,

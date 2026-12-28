@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_salesforce_queues Data Source - allquiet"
 subcategory: ""
 description: |-
-  The queues a Salesforce integration can assign cases to, sorted by name. Reads at most 1000 queues. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+  The queues a Salesforce integration can assign cases to, sorted by name. Reads at most 1000 queues. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_salesforce_queues (Data Source)
 
-The queues a Salesforce integration can assign cases to, sorted by name. Reads at most 1000 queues. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+The queues a Salesforce integration can assign cases to, sorted by name. Reads at most 1000 queues. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

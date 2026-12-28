@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_salesforce_options Data Source - allquiet"
 subcategory: ""
 description: |-
-  What salesforce_settings can refer to: the active values of the Status, Priority and Origin picklists of the Case object, and the case fields that can be synced to an incident. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+  What salesforce_settings can refer to: the active values of the Status, Priority and Origin picklists of the Case object, and the case fields that can be synced to an incident. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_salesforce_options (Data Source)
 
-What `salesforce_settings` can refer to: the active values of the Status, Priority and Origin picklists of the Case object, and the case fields that can be synced to an incident. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+What `salesforce_settings` can refer to: the active values of the Status, Priority and Origin picklists of the Case object, and the case fields that can be synced to an incident. The integration must be connected to Salesforce in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

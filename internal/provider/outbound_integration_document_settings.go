@@ -132,7 +132,7 @@ func mapNotionSettingsResponseToModel(settings *notionSettings, prior *NotionSet
 	if settings == nil || prior == nil {
 		return prior
 	}
-	return &NotionSettings{PageId: uuidAsConfigured(settings.PageId, prior.PageId)}
+	return &NotionSettings{PageId: spellingAsConfigured(settings.PageId, prior.PageId)}
 }
 
 func mapGoogleDriveFolderSettingsResponseToModel(settings *driveFolderSettings, prior *DriveFolderSettings) *DriveFolderSettings {
@@ -165,8 +165,8 @@ func showReturnedDocumentSettings(response *outboundIntegrationResponse, data *O
 	}
 }
 
-// All Quiet returns a UUID in lower case.
-func uuidAsConfigured(returned *string, prior types.String) types.String {
+// All Quiet returns a UUID in lower case and the name of a GitHub repository as GitHub spells it.
+func spellingAsConfigured(returned *string, prior types.String) types.String {
 	if returned != nil && !prior.IsNull() && !prior.IsUnknown() && strings.EqualFold(prior.ValueString(), *returned) {
 		return prior
 	}

@@ -34,7 +34,12 @@ func TestOutboundUpdate_CredentialsInTheRequest(t *testing.T) {
 		prior *MattermostSettings
 		want  []string
 	}{
-		"sent while configured":              {supplied, supplied, []string{`"botToken":"EXAMPLE_SECRET_BOT"`, `"slashCommandToken":"EXAMPLE_SECRET_SLASH"`}},
+		"sent while configured": {supplied, supplied, []string{`"botToken":"EXAMPLE_SECRET_BOT"`, `"slashCommandToken":"EXAMPLE_SECRET_SLASH"`}},
+		"sent with a new server URL": {
+			&MattermostSettings{BaseUrl: types.StringValue("https://mattermost.example.org"), BotToken: supplied.BotToken},
+			&MattermostSettings{BaseUrl: types.StringValue("https://mattermost.example.com"), BotToken: supplied.BotToken},
+			[]string{`"baseUrl":"https://mattermost.example.org"`, `"botToken":"EXAMPLE_SECRET_BOT"`},
+		},
 		"cleared when the attribute is gone": {&MattermostSettings{SlashCommandToken: supplied.SlashCommandToken}, supplied, []string{`"botToken":""`, `"slashCommandToken":"EXAMPLE_SECRET_SLASH"`}},
 		"cleared when the block is gone":     {nil, supplied, []string{`"botToken":""`, `"slashCommandToken":""`}},
 		"left out when never supplied":       {&MattermostSettings{}, &MattermostSettings{}, []string{`"botToken":null`, `"slashCommandToken":null`}},

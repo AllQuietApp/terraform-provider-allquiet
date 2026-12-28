@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_discord_channels Data Source - allquiet"
 subcategory: ""
 description: |-
-  The Discord servers of the connected account with the text channels the All Quiet bot can see. Only these channels can be selected in discord_settings. The integration must be connected in the All Quiet web app first, and the API key needs the Administrator role in the team of the integration.
+  The Discord servers of the connected account with the text channels the All Quiet bot can see. Only these channels can be selected in discord_settings. The integration must be connected in the All Quiet web app first, and the API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_discord_channels (Data Source)
 
-The Discord servers of the connected account with the text channels the All Quiet bot can see. Only these channels can be selected in `discord_settings`. The integration must be connected in the All Quiet web app first, and the API key needs the Administrator role in the team of the integration.
+The Discord servers of the connected account with the text channels the All Quiet bot can see. Only these channels can be selected in `discord_settings`. The integration must be connected in the All Quiet web app first, and the API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

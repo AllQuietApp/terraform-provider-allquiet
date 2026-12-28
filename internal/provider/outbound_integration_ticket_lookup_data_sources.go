@@ -97,7 +97,7 @@ func withTicketLookupParameter(lookupPath string, name string, value types.Strin
 }
 
 func ticketLookupDescription(what string, connection string) string {
-	return what + " " + connection + " Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration."
+	return what + " " + connection + " Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration." + lookupRateLimit
 }
 
 const (

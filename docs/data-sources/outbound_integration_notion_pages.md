@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_notion_pages Data Source - allquiet"
 subcategory: ""
 description: |-
-  The pages and databases that were shared with a Notion integration in Notion. Reads at most 1000 entries; has_more says whether Notion holds more, narrow the list with search then. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration.
+  The pages and databases that were shared with a Notion integration in Notion. Reads at most 1000 entries; has_more says whether Notion holds more, narrow the list with search then. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_notion_pages (Data Source)
 
-The pages and databases that were shared with a Notion integration in Notion. Reads at most 1000 entries; `has_more` says whether Notion holds more, narrow the list with `search` then. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration.
+The pages and databases that were shared with a Notion integration in Notion. Reads at most 1000 entries; `has_more` says whether Notion holds more, narrow the list with `search` then. The integration must be connected in the web app first; until then All Quiet refuses the lookup and the error says why. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

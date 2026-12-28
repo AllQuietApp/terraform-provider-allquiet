@@ -306,14 +306,19 @@ resource "allquiet_outbound_integration" "google_sheets" {
 
 # The ids of a ticket tool come from its data sources, for example allquiet_outbound_integration_jira_projects.
 # They need the integration to be connected to the tool in the All Quiet web app first.
+# All Quiet accepts the Jira site and project, and the GitHub repository, only from that connection:
+# create the integration without them, connect it in the web app, then set them.
 resource "allquiet_outbound_integration" "jira" {
   display_name = "My Jira Integration"
   team_id      = allquiet_team.root.id
   type         = "Jira"
 
   jira_settings = {
-    cloud_id                        = "11111111-2222-3333-4444-555555555555"
-    project_id                      = "10000"
+    # After the integration is connected to Jira, from the data sources
+    # allquiet_outbound_integration_jira_resources and allquiet_outbound_integration_jira_projects:
+    # cloud_id   = "11111111-2222-3333-4444-555555555555"
+    # project_id = "10000"
+
     issue_create_type_id            = "10001"
     issue_update_resolved_status_id = "10003"
     issue_update_open_status_id     = "10002"
@@ -359,8 +364,11 @@ resource "allquiet_outbound_integration" "github" {
   type         = "GitHub"
 
   github_settings = {
-    repository_full_name        = "example/shop"
-    repository_id               = 123456789
+    # After the GitHub App is installed for the integration, from the data source
+    # allquiet_outbound_integration_github_repositories:
+    # repository_id        = 123456789
+    # repository_full_name = "example/shop"
+
     issue_create_state          = "open"
     issue_create_label_names    = ["incident"]
     issue_update_resolved_state = "closed"
@@ -481,8 +489,8 @@ Optional:
 - `issue_create_state` (String) The state of an issue All Quiet creates, for example `open`.
 - `issue_update_open_state` (String) The state All Quiet sets on the issue when the incident is open again.
 - `issue_update_resolved_state` (String) The state All Quiet sets on the issue when the incident is resolved, for example `closed`.
-- `repository_full_name` (String) The repository issues are created in, as `owner/name`. All Quiet keeps the stored value when the attribute is removed.
-- `repository_id` (Number) The id of that repository on GitHub. All Quiet keeps the stored value when the attribute is removed.
+- `repository_full_name` (String) The repository issues are created in, as `owner/name`. It must be the name of the repository with `repository_id`; All Quiet stores it as GitHub spells it, and a configuration that differs only in upper and lower case plans no change. All Quiet keeps the stored value when the attribute is removed.
+- `repository_id` (Number) The id of that repository on GitHub (see the data source `allquiet_outbound_integration_github_repositories`). All Quiet accepts a repository only when the GitHub App installation of the integration can access it, so create the integration without it, install the GitHub App for it in the web app and set it afterwards; before that the apply fails with "Connect the integration to GitHub before choosing a repository." All Quiet keeps the stored value when the attribute is removed.
 - `resolve_state_names` (List of String) Issue states that resolve the incident when the issue reaches one of them on GitHub.
 - `sync_comments_to_github` (Boolean) If true, comments on the incident are written to the issue.
 - `unresolve_state_names` (List of String) Issue states that open the incident again when the issue reaches one of them on GitHub.
@@ -533,7 +541,7 @@ Optional:
 
 Optional:
 
-- `cloud_id` (String) The cloud id of the Jira site.
+- `cloud_id` (String) The cloud id of the Jira site (see the data source `allquiet_outbound_integration_jira_resources`). All Quiet accepts a site only when the Jira connection of the integration can reach it, so create the integration without it, connect it to Jira in the web app and set it afterwards; before that the apply fails with "Connect the integration to Jira before choosing a site."
 - `create_issue_custom_field_values` (Attributes List) Values All Quiet fills custom fields with when it creates an issue. All Quiet checks the fields against Jira, so the integration must be connected first, and `cloud_id`, `project_id` and `issue_create_type_id` must be set. The fields of an issue type are in the data source `allquiet_outbound_integration_jira_create_meta`. (see [below for nested schema](#nestedatt--jira_settings--create_issue_custom_field_values))
 - `create_issue_enabled` (Boolean) If true, an issue that is created in Jira creates an incident.
 - `create_issue_labels` (List of String) Only issues with one of these labels create an incident.
@@ -549,7 +557,7 @@ Optional:
 - `issue_priority_id_warning` (String) The Jira priority of an issue All Quiet creates for a warning.
 - `issue_update_open_status_id` (String) The status All Quiet moves the issue to when the incident is open again.
 - `issue_update_resolved_status_id` (String) The status All Quiet moves the issue to when the incident is resolved.
-- `project_id` (String) The id of the Jira project issues are created in.
+- `project_id` (String) The numeric id of the Jira project issues are created in (see the data source `allquiet_outbound_integration_jira_projects`). It needs `cloud_id`, and All Quiet accepts only a project that the Jira connection of the integration can read on that site.
 - `resolve_status_ids` (List of String) Issue statuses that resolve the incident when the issue reaches one of them in Jira.
 - `severity_critical_priority_ids` (List of String) Jira priorities that make an incident created from an issue critical.
 - `severity_minor_priority_ids` (List of String) Jira priorities that make an incident created from an issue minor.
@@ -609,8 +617,8 @@ Required:
 
 Optional:
 
-- `base_url` (String) The Mattermost server URL (e.g. https://your-mattermost-server.com).
-- `bot_token` (String, Sensitive) The Mattermost bot token. Write-only: it is never read back from All Quiet. Removing the attribute clears it.
+- `base_url` (String) The Mattermost server URL (e.g. https://your-mattermost-server.com). All Quiet changes the URL of an integration that has a bot token only when the same apply sends `bot_token`, so keep the token in the configuration.
+- `bot_token` (String, Sensitive) The Mattermost bot token. Write-only: it is never read back from All Quiet. Removing the attribute clears it. It must be set when `base_url` changes; without it the apply fails with "Enter the Mattermost bot token again when the server URL changes."
 - `dedicated_channel` (Attributes) Settings for creating a dedicated Mattermost channel per incident. Without this block Terraform leaves them as they are in All Quiet; removing the block does not switch them off, set `is_enabled` to false for that. (see [below for nested schema](#nestedatt--mattermost_settings--dedicated_channel))
 - `is_message_read_only` (Boolean) If true, the Mattermost message will be read-only.
 - `selected_channel_ids` (List of String) List of Mattermost channel IDs to send notifications to. Either this or severity_based_channel_settings must be provided, but not both.
@@ -777,7 +785,7 @@ Optional:
 
 Optional:
 
-- `channel_ids` (List of String) The Microsoft Teams channel IDs incidents are posted to (see the data source `allquiet_outbound_integration_teams_installation`). When not set, the value in All Quiet stays as it is.
+- `channel_ids` (List of String) The Microsoft Teams channel IDs incidents are posted to. All Quiet accepts a new ID only when it is a channel of the Microsoft Teams team the integration is installed in (see the data source `allquiet_outbound_integration_teams_installation`). When not set, the value in All Quiet stays as it is.
 - `dedicated_channel` (Attributes) Settings for creating a dedicated Microsoft Teams channel per incident. Without this block Terraform leaves them as they are in All Quiet; removing the block does not switch them off, set `is_enabled` to false for that. (see [below for nested schema](#nestedatt--teams_settings--dedicated_channel))
 - `is_teams_message_payload_read_only` (Boolean) If true, the messages in Microsoft Teams carry no buttons to act on the incident. When not set, the value in All Quiet stays as it is.
 - `tag_on_call_members` (Boolean) If true, on-call members are mentioned in the message. When not set, the value in All Quiet stays as it is.

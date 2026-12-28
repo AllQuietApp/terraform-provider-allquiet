@@ -282,11 +282,11 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 						Required:            true,
 					},
 					"base_url": schema.StringAttribute{
-						MarkdownDescription: "The Mattermost server URL (e.g. https://your-mattermost-server.com).",
+						MarkdownDescription: "The Mattermost server URL (e.g. https://your-mattermost-server.com). All Quiet changes the URL of an integration that has a bot token only when the same apply sends `bot_token`, so keep the token in the configuration.",
 						Optional:            true,
 					},
 					"bot_token": schema.StringAttribute{
-						MarkdownDescription: "The Mattermost bot token. Write-only: it is never read back from All Quiet. Removing the attribute clears it.",
+						MarkdownDescription: "The Mattermost bot token. Write-only: it is never read back from All Quiet. Removing the attribute clears it. It must be set when `base_url` changes; without it the apply fails with \"Enter the Mattermost bot token again when the server URL changes.\"",
 						Optional:            true,
 						Sensitive:           true,
 					},

@@ -14,7 +14,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-const chatLookupNeedsAConnection = " The integration must be connected in the All Quiet web app first, and the API key needs the Administrator role in the team of the integration."
+// The limit holds for the lookups of every tool.
+const lookupRateLimit = " All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again."
+
+const chatLookupNeedsAConnection = " The integration must be connected in the All Quiet web app first, and the API key needs the Administrator role in the team of the integration." + lookupRateLimit
 
 const (
 	mattermostLookupPageSize = 200
@@ -135,7 +138,7 @@ func NewOutboundIntegrationMattermostTeamsDataSource() datasource.DataSource {
 	return &lookupDataSource[MattermostTeamsModel]{
 		name: "outbound_integration_mattermost_teams",
 		schema: schema.Schema{
-			MarkdownDescription: "The Mattermost teams the bot of a Mattermost integration is a member of. All Quiet reads them from the server with the `base_url` and `bot_token` of `mattermost_settings`, so both must be set on the integration first. The API key needs the Administrator role in the team of the integration.",
+			MarkdownDescription: "The Mattermost teams the bot of a Mattermost integration is a member of. All Quiet reads them from the server with the `base_url` and `bot_token` of `mattermost_settings`, so both must be set on the integration first. The API key needs the Administrator role in the team of the integration." + lookupRateLimit,
 			Attributes: map[string]schema.Attribute{
 				"outbound_integration_id": chatLookupIntegrationId("Mattermost"),
 				"search":                  schema.StringAttribute{Optional: true, MarkdownDescription: "Only teams whose name contains this text"},
@@ -173,7 +176,7 @@ func NewOutboundIntegrationMattermostChannelsDataSource() datasource.DataSource 
 	return &lookupDataSource[MattermostChannelsModel]{
 		name: "outbound_integration_mattermost_channels",
 		schema: schema.Schema{
-			MarkdownDescription: "The public and private channels of a Mattermost team that a Mattermost integration can post to, without the dedicated incident channels. All Quiet reads them from the server with the `base_url` and `bot_token` of `mattermost_settings`, so both must be set on the integration first. The API key needs the Administrator role in the team of the integration.",
+			MarkdownDescription: "The public and private channels of a Mattermost team that a Mattermost integration can post to, without the dedicated incident channels. All Quiet reads them from the server with the `base_url` and `bot_token` of `mattermost_settings`, so both must be set on the integration first. The API key needs the Administrator role in the team of the integration." + lookupRateLimit,
 			Attributes: map[string]schema.Attribute{
 				"outbound_integration_id": chatLookupIntegrationId("Mattermost"),
 				"team_id": schema.StringAttribute{
@@ -224,7 +227,7 @@ func NewOutboundIntegrationTeamsInstallationDataSource() datasource.DataSource {
 	return &lookupDataSource[TeamsInstallationModel]{
 		name: "outbound_integration_teams_installation",
 		schema: schema.Schema{
-			MarkdownDescription: "The Microsoft Teams team a Microsoft Teams integration is connected to, its channels without the dedicated incident channels, and what the permissions granted in Microsoft Teams allow. The integration is created by installing the All Quiet app in Microsoft Teams, and the API key needs the Administrator role in the All Quiet team of the integration.",
+			MarkdownDescription: "The Microsoft Teams team a Microsoft Teams integration is connected to, its channels without the dedicated incident channels, and what the permissions granted in Microsoft Teams allow. The integration is created by installing the All Quiet app in Microsoft Teams, and the API key needs the Administrator role in the All Quiet team of the integration." + lookupRateLimit,
 			Attributes: map[string]schema.Attribute{
 				"outbound_integration_id": chatLookupIntegrationId("Microsoft Teams"),
 				"team_id":                 readOnlyString("Microsoft Teams ID of the connected team. This is not an All Quiet team."),

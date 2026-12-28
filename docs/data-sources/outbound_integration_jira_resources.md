@@ -3,12 +3,12 @@
 page_title: "allquiet_outbound_integration_jira_resources Data Source - allquiet"
 subcategory: ""
 description: |-
-  The Jira sites a Jira integration can reach. The id of a site is the cloud_id of jira_settings and of the other Jira data sources. The integration must be connected to Jira in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+  The Jira sites a Jira integration can reach. The id of a site is the cloud_id of jira_settings and of the other Jira data sources. The integration must be connected to Jira in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 ---
 
 # allquiet_outbound_integration_jira_resources (Data Source)
 
-The Jira sites a Jira integration can reach. The id of a site is the `cloud_id` of `jira_settings` and of the other Jira data sources. The integration must be connected to Jira in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration.
+The Jira sites a Jira integration can reach. The id of a site is the `cloud_id` of `jira_settings` and of the other Jira data sources. The integration must be connected to Jira in the All Quiet web app first. Until then All Quiet refuses the lookup and Terraform shows its reason. The API key needs the Administrator role in the team of the integration. All Quiet answers at most 30 lookups a minute per integration; above that the provider waits and tries again.
 
 ## Example Usage
 

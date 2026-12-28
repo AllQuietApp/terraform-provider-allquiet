@@ -304,8 +304,8 @@ func jiraSettingsSchema() schema.SingleNestedAttribute {
 		MarkdownDescription: ticketSettingsDescription("Project, field mapping and filters of a Jira integration. The ids come from the `allquiet_outbound_integration_jira_*` data sources, which need the integration to be connected to Jira in the All Quiet web app.", "Jira"),
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
-			"cloud_id":                         ticketText("The cloud id of the Jira site."),
-			"project_id":                       ticketText("The id of the Jira project issues are created in."),
+			"cloud_id":                         ticketText("The cloud id of the Jira site (see the data source `allquiet_outbound_integration_jira_resources`). All Quiet accepts a site only when the Jira connection of the integration can reach it, so create the integration without it, connect it to Jira in the web app and set it afterwards; before that the apply fails with \"Connect the integration to Jira before choosing a site.\""),
+			"project_id":                       ticketText("The numeric id of the Jira project issues are created in (see the data source `allquiet_outbound_integration_jira_projects`). It needs `cloud_id`, and All Quiet accepts only a project that the Jira connection of the integration can read on that site."),
 			"issue_create_type_id":             ticketText("The issue type of an issue All Quiet creates."),
 			"issue_create_status_id":           ticketText("The status of an issue All Quiet creates."),
 			"issue_update_resolved_status_id":  ticketText("The status All Quiet moves the issue to when the incident is resolved."),
@@ -411,8 +411,8 @@ func gitHubSettingsSchema() schema.SingleNestedAttribute {
 		MarkdownDescription: ticketSettingsDescription("Repository, state mapping and filters of a GitHub integration. Repositories and labels come from the `allquiet_outbound_integration_github_*` data sources, which need the GitHub App to be installed for the integration in the All Quiet web app.", "GitHub"),
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
-			"repository_full_name":              ticketTextAllQuietKeeps("The repository issues are created in, as `owner/name`."),
-			"repository_id":                     ticketNumberAllQuietKeeps("The id of that repository on GitHub."),
+			"repository_full_name":              ticketTextAllQuietKeeps("The repository issues are created in, as `owner/name`. It must be the name of the repository with `repository_id`; All Quiet stores it as GitHub spells it, and a configuration that differs only in upper and lower case plans no change."),
+			"repository_id":                     ticketNumberAllQuietKeeps("The id of that repository on GitHub (see the data source `allquiet_outbound_integration_github_repositories`). All Quiet accepts a repository only when the GitHub App installation of the integration can access it, so create the integration without it, install the GitHub App for it in the web app and set it afterwards; before that the apply fails with \"Connect the integration to GitHub before choosing a repository.\""),
 			"issue_create_state":                ticketText("The state of an issue All Quiet creates, for example `open`."),
 			"issue_create_label_names":          ticketTexts("Labels of an issue All Quiet creates."),
 			"issue_update_resolved_state":       ticketText("The state All Quiet sets on the issue when the incident is resolved, for example `closed`."),
@@ -743,7 +743,7 @@ func mapGitHubSettingsResponseToModel(settings *gitHubSettings, prior *GitHubSet
 		return prior
 	}
 	return &GitHubSettings{
-		RepositoryFullName:            types.StringPointerValue(settings.RepositoryFullName),
+		RepositoryFullName:            spellingAsConfigured(settings.RepositoryFullName, prior.RepositoryFullName),
 		RepositoryId:                  types.Int64PointerValue(settings.RepositoryId),
 		IssueCreateState:              types.StringPointerValue(settings.IssueCreateState),
 		IssueCreateLabelNames:         ticketStringsAsConfigured(settings.IssueCreateLabelNames, prior.IssueCreateLabelNames),
