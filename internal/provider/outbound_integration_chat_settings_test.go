@@ -34,7 +34,7 @@ func TestAccOutboundIntegrationResourceMattermostDedicatedChannel(t *testing.T) 
       archive_delay_in_seconds = 600
     }
 `
-	withDefaults := `
+	leftOutIsKept := `
     dedicated_channel = {
       is_enabled = true
     }
@@ -61,16 +61,11 @@ func TestAccOutboundIntegrationResourceMattermostDedicatedChannel(t *testing.T) 
 		},
 		importStep(name),
 		resource.TestStep{
-			Config: testAccMattermostSettingsConfig(withDefaults),
+			Config: testAccMattermostSettingsConfig(leftOutIsKept),
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.is_enabled", "true"),
-				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.severities.#", "1"),
-				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.severities.0", "Critical"),
-				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.channel_name_prefix", "inc"),
-				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.is_private", "true"),
-				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.invite_on_call_members", "true"),
-				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.archive_on_resolve", "false"),
-				resource.TestCheckNoResourceAttr(name, "mattermost_settings.dedicated_channel.archive_delay_in_seconds"),
+				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.channel_name_prefix", "major"),
+				resource.TestCheckResourceAttr(name, "mattermost_settings.dedicated_channel.archive_delay_in_seconds", "600"),
 			),
 		},
 		// All Quiet keeps the dedicated channels that the configuration no longer holds.

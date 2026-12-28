@@ -386,11 +386,34 @@ resource "allquiet_team" "test" {
   display_name = "Ticket integrations"
 }
 
-resource "allquiet_outbound_integration" "ticket" {
-  for_each     = toset(["Jira", "Linear", "GitHub", "GitLab", "Salesforce"])
-  display_name = "Ticket integration (${each.key})"
+resource "allquiet_outbound_integration" "jira" {
+  display_name = "Ticket integration (Jira)"
   team_id      = allquiet_team.test.id
-  type         = each.key
+  type         = "Jira"
+}
+
+resource "allquiet_outbound_integration" "linear" {
+  display_name = "Ticket integration (Linear)"
+  team_id      = allquiet_team.test.id
+  type         = "Linear"
+}
+
+resource "allquiet_outbound_integration" "github" {
+  display_name = "Ticket integration (GitHub)"
+  team_id      = allquiet_team.test.id
+  type         = "GitHub"
+}
+
+resource "allquiet_outbound_integration" "gitlab" {
+  display_name = "Ticket integration (GitLab)"
+  team_id      = allquiet_team.test.id
+  type         = "GitLab"
+}
+
+resource "allquiet_outbound_integration" "salesforce" {
+  display_name = "Ticket integration (Salesforce)"
+  team_id      = allquiet_team.test.id
+  type         = "Salesforce"
 }
 `
 
@@ -403,9 +426,9 @@ resource "allquiet_outbound_integration" "ticket" {
 				Config:                   config,
 				ConfigPlanChecks:         resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(`allquiet_outbound_integration.ticket["Jira"]`, "type", "Jira"),
-					resource.TestCheckNoResourceAttr(`allquiet_outbound_integration.ticket["Jira"]`, "jira_settings.cloud_id"),
-					resource.TestCheckNoResourceAttr(`allquiet_outbound_integration.ticket["Salesforce"]`, "salesforce_settings.case_create_status"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.jira", "type", "Jira"),
+					resource.TestCheckNoResourceAttr("allquiet_outbound_integration.jira", "jira_settings.cloud_id"),
+					resource.TestCheckNoResourceAttr("allquiet_outbound_integration.salesforce", "salesforce_settings.case_create_status"),
 				),
 			},
 		},

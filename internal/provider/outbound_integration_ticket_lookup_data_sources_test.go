@@ -84,7 +84,7 @@ func TestJiraLookupDataSources_ReadWhatAllQuietReturns(t *testing.T) {
 	if requests[0] != ticketLookupTestPath("jira/projects")+"?cloudId=cloud-1&search=shop+%26+more&limit=100" {
 		t.Errorf("unexpected request %s", requests[0])
 	}
-	if len(projects.Projects) != 1 || *projects.Projects[0].Key != "SHOP" || !projects.HasMore {
+	if len(projects.Projects) != 1 || *projects.Projects[0].Key != "SHOP" || !projects.HasMore.ValueBool() {
 		t.Errorf("unexpected projects %v", projects)
 	}
 
@@ -143,7 +143,7 @@ func TestLinearLookupDataSources_FollowTheCursorToTheLastPage(t *testing.T) {
 		ticketLookupTestPath("linear/teams") + "?search=shop":                `{"teams":[{"id":"team-1","name":"Shop","states":[{"id":"state-1","name":"Todo","type":"unstarted","color":"#e2e2e2"}]}],"hasMore":true,"nextCursor":"cursor 1"}`,
 		ticketLookupTestPath("linear/teams") + "?search=shop&after=cursor+1": `{"teams":[{"id":"team-2","name":"Shop support","states":[]}],"hasMore":false}`,
 	})
-	if len(requests) != 2 || len(teams.Teams) != 2 || teams.Teams[1].Id != "team-2" || *teams.Teams[0].States[0].Type != "unstarted" || teams.HasMore {
+	if len(requests) != 2 || len(teams.Teams) != 2 || teams.Teams[1].Id != "team-2" || *teams.Teams[0].States[0].Type != "unstarted" || teams.HasMore.ValueBool() {
 		t.Errorf("unexpected teams %v with requests %v", teams, requests)
 	}
 
@@ -172,7 +172,7 @@ func TestGitHubAndGitLabLookupDataSources_ReadEveryPage(t *testing.T) {
 		ticketLookupTestPath("github/repositories") + "?page=1&perPage=100": `{"repositories":[{"id":42,"fullName":"example/repository","htmlUrl":"https://github.example/example/repository"}],"hasMore":true}`,
 		ticketLookupTestPath("github/repositories") + "?page=2&perPage=100": `{"repositories":[{"id":43,"fullName":"example/other"}],"hasMore":false}`,
 	})
-	if len(requests) != 2 || len(repositories.Repositories) != 2 || repositories.Repositories[1].Id != 43 || repositories.Repositories[1].HtmlUrl != nil || repositories.HasMore {
+	if len(requests) != 2 || len(repositories.Repositories) != 2 || repositories.Repositories[1].Id != 43 || repositories.Repositories[1].HtmlUrl != nil || repositories.HasMore.ValueBool() {
 		t.Errorf("unexpected repositories %v with requests %v", repositories, requests)
 	}
 

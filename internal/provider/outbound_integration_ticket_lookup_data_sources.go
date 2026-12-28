@@ -190,7 +190,12 @@ type JiraProjectsModel struct {
 	CloudId               types.String       `tfsdk:"cloud_id" json:"-"`
 	Search                types.String       `tfsdk:"search" json:"-"`
 	Projects              []JiraProjectModel `tfsdk:"projects" json:"projects"`
-	HasMore               bool               `tfsdk:"has_more" json:"hasMore"`
+	HasMore               types.Bool         `tfsdk:"has_more" json:"-"`
+}
+
+type jiraProjectsResponse struct {
+	Projects []JiraProjectModel `json:"projects"`
+	HasMore  bool               `json:"hasMore"`
 }
 
 func NewOutboundIntegrationJiraProjectsDataSource() datasource.DataSource {
@@ -213,12 +218,12 @@ func NewOutboundIntegrationJiraProjectsDataSource() datasource.DataSource {
 		read: func(ctx context.Context, client *AllQuietAPIClient, data *JiraProjectsModel) error {
 			lookupPath := AddQueryParam(ticketLookupPath(data.OutboundIntegrationId, "jira/projects"), "cloudId", data.CloudId.ValueString())
 			lookupPath = withTicketLookupParameter(lookupPath, "search", data.Search)
-			response, err := getJSON[JiraProjectsModel](ctx, client, AddQueryParam(lookupPath, "limit", strconv.Itoa(jiraProjectLookupLimit)))
+			response, err := getJSON[jiraProjectsResponse](ctx, client, AddQueryParam(lookupPath, "limit", strconv.Itoa(jiraProjectLookupLimit)))
 			if err != nil {
 				return err
 			}
 			data.Projects = response.Projects
-			data.HasMore = response.HasMore
+			data.HasMore = types.BoolValue(response.HasMore)
 			return nil
 		},
 	}
@@ -492,7 +497,7 @@ type LinearTeamsModel struct {
 	OutboundIntegrationId types.String      `tfsdk:"outbound_integration_id"`
 	Search                types.String      `tfsdk:"search"`
 	Teams                 []LinearTeamModel `tfsdk:"teams"`
-	HasMore               bool              `tfsdk:"has_more"`
+	HasMore               types.Bool        `tfsdk:"has_more"`
 }
 
 func NewOutboundIntegrationLinearTeamsDataSource() datasource.DataSource {
@@ -522,7 +527,7 @@ func NewOutboundIntegrationLinearTeamsDataSource() datasource.DataSource {
 				return err
 			}
 			data.Teams = teams
-			data.HasMore = hasMore
+			data.HasMore = types.BoolValue(hasMore)
 			return nil
 		},
 	}
@@ -538,7 +543,7 @@ type LinearProjectsModel struct {
 	TeamId                types.String         `tfsdk:"team_id"`
 	Search                types.String         `tfsdk:"search"`
 	Projects              []LinearProjectModel `tfsdk:"projects"`
-	HasMore               bool                 `tfsdk:"has_more"`
+	HasMore               types.Bool           `tfsdk:"has_more"`
 }
 
 func NewOutboundIntegrationLinearProjectsDataSource() datasource.DataSource {
@@ -564,7 +569,7 @@ func NewOutboundIntegrationLinearProjectsDataSource() datasource.DataSource {
 				return err
 			}
 			data.Projects = projects
-			data.HasMore = hasMore
+			data.HasMore = types.BoolValue(hasMore)
 			return nil
 		},
 	}
@@ -581,7 +586,7 @@ type LinearLabelsModel struct {
 	TeamId                types.String       `tfsdk:"team_id"`
 	Search                types.String       `tfsdk:"search"`
 	Labels                []LinearLabelModel `tfsdk:"labels"`
-	HasMore               bool               `tfsdk:"has_more"`
+	HasMore               types.Bool         `tfsdk:"has_more"`
 }
 
 func NewOutboundIntegrationLinearLabelsDataSource() datasource.DataSource {
@@ -608,7 +613,7 @@ func NewOutboundIntegrationLinearLabelsDataSource() datasource.DataSource {
 				return err
 			}
 			data.Labels = labels
-			data.HasMore = hasMore
+			data.HasMore = types.BoolValue(hasMore)
 			return nil
 		},
 	}
@@ -624,7 +629,7 @@ type GitHubRepositoriesModel struct {
 	OutboundIntegrationId types.String            `tfsdk:"outbound_integration_id"`
 	Search                types.String            `tfsdk:"search"`
 	Repositories          []GitHubRepositoryModel `tfsdk:"repositories"`
-	HasMore               bool                    `tfsdk:"has_more"`
+	HasMore               types.Bool              `tfsdk:"has_more"`
 }
 
 func NewOutboundIntegrationGitHubRepositoriesDataSource() datasource.DataSource {
@@ -649,7 +654,7 @@ func NewOutboundIntegrationGitHubRepositoriesDataSource() datasource.DataSource 
 				return err
 			}
 			data.Repositories = repositories
-			data.HasMore = hasMore
+			data.HasMore = types.BoolValue(hasMore)
 			return nil
 		},
 	}
@@ -665,7 +670,7 @@ type GitHubLabelsModel struct {
 	RepositoryFullName    types.String       `tfsdk:"repository_full_name"`
 	Search                types.String       `tfsdk:"search"`
 	Labels                []TicketLabelModel `tfsdk:"labels"`
-	HasMore               bool               `tfsdk:"has_more"`
+	HasMore               types.Bool         `tfsdk:"has_more"`
 }
 
 func NewOutboundIntegrationGitHubLabelsDataSource() datasource.DataSource {
@@ -691,7 +696,7 @@ func NewOutboundIntegrationGitHubLabelsDataSource() datasource.DataSource {
 				return err
 			}
 			data.Labels = labels
-			data.HasMore = hasMore
+			data.HasMore = types.BoolValue(hasMore)
 			return nil
 		},
 	}
@@ -707,7 +712,7 @@ type GitLabProjectsModel struct {
 	OutboundIntegrationId types.String         `tfsdk:"outbound_integration_id"`
 	Search                types.String         `tfsdk:"search"`
 	Projects              []GitLabProjectModel `tfsdk:"projects"`
-	HasMore               bool                 `tfsdk:"has_more"`
+	HasMore               types.Bool           `tfsdk:"has_more"`
 }
 
 func NewOutboundIntegrationGitLabProjectsDataSource() datasource.DataSource {
@@ -732,7 +737,7 @@ func NewOutboundIntegrationGitLabProjectsDataSource() datasource.DataSource {
 				return err
 			}
 			data.Projects = projects
-			data.HasMore = hasMore
+			data.HasMore = types.BoolValue(hasMore)
 			return nil
 		},
 	}
@@ -743,7 +748,7 @@ type GitLabLabelsModel struct {
 	ProjectId             types.Int64        `tfsdk:"project_id"`
 	Search                types.String       `tfsdk:"search"`
 	Labels                []TicketLabelModel `tfsdk:"labels"`
-	HasMore               bool               `tfsdk:"has_more"`
+	HasMore               types.Bool         `tfsdk:"has_more"`
 }
 
 func NewOutboundIntegrationGitLabLabelsDataSource() datasource.DataSource {
@@ -773,7 +778,7 @@ func NewOutboundIntegrationGitLabLabelsDataSource() datasource.DataSource {
 				return err
 			}
 			data.Labels = labels
-			data.HasMore = hasMore
+			data.HasMore = types.BoolValue(hasMore)
 			return nil
 		},
 	}
@@ -789,7 +794,7 @@ type SalesforceRecordTypesModel struct {
 	OutboundIntegrationId types.String                `tfsdk:"outbound_integration_id"`
 	Search                types.String                `tfsdk:"search"`
 	RecordTypes           []SalesforceRecordTypeModel `tfsdk:"record_types"`
-	HasMore               bool                        `tfsdk:"has_more"`
+	HasMore               types.Bool                  `tfsdk:"has_more"`
 }
 
 func NewOutboundIntegrationSalesforceRecordTypesDataSource() datasource.DataSource {
@@ -814,7 +819,7 @@ func NewOutboundIntegrationSalesforceRecordTypesDataSource() datasource.DataSour
 				return err
 			}
 			data.RecordTypes = recordTypes
-			data.HasMore = hasMore
+			data.HasMore = types.BoolValue(hasMore)
 			return nil
 		},
 	}
@@ -829,7 +834,7 @@ type SalesforceQueuesModel struct {
 	OutboundIntegrationId types.String           `tfsdk:"outbound_integration_id"`
 	Search                types.String           `tfsdk:"search"`
 	Queues                []SalesforceQueueModel `tfsdk:"queues"`
-	HasMore               bool                   `tfsdk:"has_more"`
+	HasMore               types.Bool             `tfsdk:"has_more"`
 }
 
 func NewOutboundIntegrationSalesforceQueuesDataSource() datasource.DataSource {
@@ -853,7 +858,7 @@ func NewOutboundIntegrationSalesforceQueuesDataSource() datasource.DataSource {
 				return err
 			}
 			data.Queues = queues
-			data.HasMore = hasMore
+			data.HasMore = types.BoolValue(hasMore)
 			return nil
 		},
 	}
