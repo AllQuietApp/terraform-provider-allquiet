@@ -160,3 +160,48 @@ resource "allquiet_outbound_integration" "mattermost_severity_channels" {
     }
   }
 }
+resource "allquiet_outbound_integration" "zapier" {
+  display_name = "My Zapier Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Zapier"
+}
+
+# The request a webhook integration sends, and how it is signed
+resource "allquiet_outbound_integration" "webhook_with_template" {
+  display_name = "My Webhook Integration (With Template)"
+  team_id      = allquiet_team.root.id
+  type         = "Webhook"
+
+  webhook_settings = {
+    template = jsonencode({
+      method  = "POST"
+      url     = "https://hooks.example.com/incidents/{{id}}"
+      headers = { "Content-Type" = "application/json" }
+      body    = { json = { title = "{{title}}", link = "{{url}}" } }
+    })
+    model = jsonencode({
+      id    = "81cd20be-5837-4dd8-a951-2207a025a231"
+      title = "Disk full"
+      url   = "https://example.com/incidents/81cd20be-5837-4dd8-a951-2207a025a231"
+    })
+    signing_method = "HMAC_SHA256_AllQuiet"
+    signing_secret = "EXAMPLE_SECRET_SIGNING"
+  }
+}
+
+resource "allquiet_outbound_integration" "servicenow" {
+  display_name = "My ServiceNow Integration"
+  team_id      = allquiet_team.root.id
+  type         = "ServiceNow"
+
+  servicenow_settings = {
+    username                    = "allquiet.integration"
+    password                    = "EXAMPLE_SECRET_SERVICENOW"
+    table_name                  = "incident"
+    issue_update_resolved_state = "6"
+    issue_update_open_state     = "2"
+    severity_for_critical       = "1"
+    severity_for_warning        = "2"
+    severity_for_minor          = "3"
+  }
+}

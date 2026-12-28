@@ -30,6 +30,7 @@ func credentialAfterRead(prior types.String, isSet *bool) types.String {
 }
 
 func clearOutboundCredentialsMissingInPlan(request *outboundIntegrationCreateRequest, plan *OutboundIntegrationModel, prior *OutboundIntegrationModel) {
+	clearWebhookSigningSecretMissingInPlan(request, plan, prior)
 	if prior.MattermostSettings == nil {
 		return
 	}
@@ -51,6 +52,14 @@ func clearOutboundCredentialsMissingInPlan(request *outboundIntegrationCreateReq
 	request.MattermostSettings.SlashCommandToken = slashCommandToken
 }
 
+// The webhook settings are sent only as a whole, so a block that left the configuration clears nothing.
+func clearWebhookSigningSecretMissingInPlan(request *outboundIntegrationCreateRequest, plan *OutboundIntegrationModel, prior *OutboundIntegrationModel) {
+	if request.WebhookSettings == nil || plan.WebhookSettings == nil || prior.WebhookSettings == nil {
+		return
+	}
+	request.WebhookSettings.SigningSecret = credentialForUpdate(plan.WebhookSettings.SigningSecret, prior.WebhookSettings.SigningSecret)
+}
+
 func clearInboundCredentialsMissingInPlan(request *integrationCreateRequest, plan *IntegrationModel, prior *IntegrationModel) {
 	planned := httpMonitoringOf(plan)
 	stored := httpMonitoringOf(prior)
@@ -66,6 +75,12 @@ func clearInboundCredentialsMissingInPlan(request *integrationCreateRequest, pla
 }
 
 func dropOutboundCredentialsRemovedElsewhere(response *outboundIntegrationResponse, data *OutboundIntegrationModel) {
+	if response.WebhookSettings != nil && data.WebhookSettings != nil {
+		data.WebhookSettings.SigningSecret = credentialAfterRead(data.WebhookSettings.SigningSecret, response.WebhookSettings.HasSigningSecret)
+	}
+	if response.ServiceNowSettings != nil && data.ServiceNowSettings != nil {
+		data.ServiceNowSettings.Password = credentialAfterRead(data.ServiceNowSettings.Password, response.ServiceNowSettings.HasPassword)
+	}
 	if response.MattermostSettings == nil || data.MattermostSettings == nil {
 		return
 	}

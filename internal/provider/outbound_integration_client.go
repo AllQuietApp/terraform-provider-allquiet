@@ -19,6 +19,8 @@ type outboundIntegrationResponse struct {
 	TeamConnectionSettings      *teamConnectionSettings
 	SlackSettings               *slackSettings                 `json:"slackSettings"`
 	MattermostSettings          *mattermostSettings            `json:"mattermostSettings"`
+	WebhookSettings             *webhookSettings               `json:"webhookSettings"`
+	ServiceNowSettings          *serviceNowSettings            `json:"serviceNowSettings"`
 	HasValidConfiguration       *bool                          `json:"hasValidConfiguration"`
 	Connection                  *outboundIntegrationConnection `json:"connection"`
 }
@@ -46,6 +48,8 @@ type outboundIntegrationCreateRequest struct {
 	TeamConnectionSettings      *teamConnectionSettings `json:"teamConnectionSettings"`
 	SlackSettings               *slackSettings          `json:"slackSettings"`
 	MattermostSettings          *mattermostSettings     `json:"mattermostSettings"`
+	WebhookSettings             *webhookSettings        `json:"webhookSettings,omitempty"`
+	ServiceNowSettings          *serviceNowSettings     `json:"serviceNowSettings,omitempty"`
 }
 
 func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outboundIntegrationCreateRequest {
@@ -59,6 +63,8 @@ func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outbou
 		TeamConnectionSettings:      MapTeamConnectionSettingsToRequest(plan.TeamConnectionSettings),
 		SlackSettings:               MapSlackSettingsToRequest(plan.SlackSettings),
 		MattermostSettings:          MapMattermostSettingsToRequest(plan.MattermostSettings),
+		WebhookSettings:             mapWebhookSettingsToRequest(plan.WebhookSettings),
+		ServiceNowSettings:          mapServiceNowSettingsToRequest(plan.ServiceNowSettings),
 	}
 }
 func (c *AllQuietAPIClient) CreateOutboundIntegrationResource(ctx context.Context, data *OutboundIntegrationModel) (*outboundIntegrationResponse, error) {

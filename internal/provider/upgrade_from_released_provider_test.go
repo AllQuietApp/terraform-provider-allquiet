@@ -19,6 +19,16 @@ func withoutTheMembershipByAddress(t *testing.T, example string) string {
 	return known
 }
 
+// The released provider does not know the settings of a webhook and of ServiceNow, which the examples show last.
+func withoutTheSettingsOfWebhookAndServiceNow(t *testing.T, example string) string {
+	t.Helper()
+	known, _, found := strings.Cut(example, "# The request a webhook integration sends")
+	if !found {
+		t.Fatal("the example no longer marks where the settings of a webhook start")
+	}
+	return known
+}
+
 var resourceBlock = regexp.MustCompile(`(?ms)^resource "[^"]+" "[^"]+" \{\n.*?^\}\n`)
 var suppliedCredential = regexp.MustCompile(`(?m)^\s*\w*(token|password)\s*=`)
 
@@ -63,7 +73,9 @@ func TestAccUpgrade_AnUnchangedConfigurationPlansNoChange(t *testing.T) {
 		}},
 		{"allquiet_integration_mapping", func(*testing.T) string { return testAccIntegrationMappingResourceExample() }},
 		{"allquiet_integration_maintenance_window", func(*testing.T) string { return testAccIntegrationMaintenanceWindowResourceExample() }},
-		{"allquiet_outbound_integration", func(*testing.T) string { return testAccOutboundIntegrationResourceExample() }},
+		{"allquiet_outbound_integration", func(t *testing.T) string {
+			return withoutTheSettingsOfWebhookAndServiceNow(t, testAccOutboundIntegrationResourceExample())
+		}},
 		{"allquiet_routing", func(*testing.T) string { return testAccRoutingResourceExample() }},
 		{"allquiet_service", func(*testing.T) string { return testAccServiceResourceExample() }},
 		{"allquiet_status_page", func(*testing.T) string { return testAccStatusPageResourceExample() }},
