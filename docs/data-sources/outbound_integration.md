@@ -231,13 +231,13 @@ Read-Only:
 
 Read-Only:
 
-- `archive_delay_in_seconds` (Number) Delay in seconds before archiving dedicated channels after resolve. All Quiet refuses it unless archive_on_resolve is true.
-- `archive_on_resolve` (Boolean) If true, archive dedicated channels when incidents are resolved. Defaults to false.
-- `channel_name_prefix` (String) Prefix for dedicated channel names: lower-case letters, digits and single hyphens between them, at most 20 characters. Defaults to 'inc'.
-- `invite_on_call_members` (Boolean) If true, invite on-call members to dedicated channels. Defaults to true.
+- `archive_delay_in_seconds` (Number) Delay in seconds before archiving dedicated channels after resolve. All Quiet refuses it unless archive_on_resolve is true. Left out, the stored value is kept.
+- `archive_on_resolve` (Boolean) If true, archive dedicated channels when incidents are resolved. All Quiet uses false when the dedicated channel is first configured. Left out, the stored value is kept.
+- `channel_name_prefix` (String) Prefix for dedicated channel names: lower-case letters, digits and single hyphens between them, at most 20 characters. All Quiet uses 'inc' when the dedicated channel is first configured. Left out, the stored value is kept.
+- `invite_on_call_members` (Boolean) If true, invite on-call members to dedicated channels. All Quiet uses true when the dedicated channel is first configured. Left out, the stored value is kept.
 - `is_enabled` (Boolean) If true, create a dedicated Mattermost channel for each matching incident.
-- `is_private` (Boolean) If true, create dedicated channels as private. Defaults to true.
-- `severities` (List of String) Incident severities that trigger dedicated channel creation. Allowed values: Critical, Warning, Minor. Defaults to Critical.
+- `is_private` (Boolean) If true, create dedicated channels as private. All Quiet uses true when the dedicated channel is first configured. Left out, the stored value is kept.
+- `severities` (List of String) Incident severities that trigger dedicated channel creation. Allowed values: Critical, Warning, Minor. All Quiet uses Critical when the dedicated channel is first configured. Left out, the stored value is kept.
 
 
 <a id="nestedatt--mattermost_settings--severity_based_channel_settings"></a>
@@ -335,13 +335,13 @@ Read-Only:
 
 Read-Only:
 
-- `archive_delay_in_seconds` (Number) Delay in seconds before archiving dedicated channels after resolve. Only valid when archive_on_resolve is true.
-- `archive_on_resolve` (Boolean) If true, archive dedicated channels when incidents are resolved. Defaults to false.
-- `channel_name_prefix` (String) Prefix for dedicated channel names. Defaults to 'inc'.
-- `invite_on_call_members` (Boolean) If true, invite on-call members to dedicated channels. Defaults to true.
+- `archive_delay_in_seconds` (Number) Delay in seconds before archiving dedicated channels after resolve. Only valid when archive_on_resolve is true. Left out, the stored value is kept.
+- `archive_on_resolve` (Boolean) If true, archive dedicated channels when incidents are resolved. All Quiet uses false when the dedicated channel is first configured. Left out, the stored value is kept.
+- `channel_name_prefix` (String) Prefix for dedicated channel names. All Quiet uses 'inc' when the dedicated channel is first configured. Left out, the stored value is kept.
+- `invite_on_call_members` (Boolean) If true, invite on-call members to dedicated channels. All Quiet uses true when the dedicated channel is first configured. Left out, the stored value is kept.
 - `is_enabled` (Boolean) If true, create a dedicated Slack channel for each matching incident.
-- `is_private` (Boolean) If true, create dedicated channels as private. Defaults to true.
-- `severities` (List of String) Incident severities that trigger dedicated channel creation. Allowed values: Critical, Warning, Minor.
+- `is_private` (Boolean) If true, create dedicated channels as private. All Quiet uses true when the dedicated channel is first configured. Left out, the stored value is kept.
+- `severities` (List of String) Incident severities that trigger dedicated channel creation. Allowed values: Critical, Warning, Minor. All Quiet uses Critical when the dedicated channel is first configured. Left out, the stored value is kept.
 
 
 <a id="nestedatt--slack_settings--on_call_reminder_schedule_settings"></a>
@@ -388,13 +388,13 @@ Read-Only:
 
 Read-Only:
 
-- `archive_delay_in_seconds` (Number) Delay in seconds before archiving dedicated channels after resolve. All Quiet refuses it unless archive_on_resolve is true.
-- `archive_on_resolve` (Boolean) If true, archive dedicated channels when incidents are resolved. Defaults to false.
-- `channel_name_prefix` (String) Prefix for dedicated channel names: lower-case letters, digits and single hyphens between them, at most 20 characters. Defaults to 'inc'.
-- `invite_on_call_members` (Boolean) If true, invite on-call members to dedicated channels. Defaults to true.
+- `archive_delay_in_seconds` (Number) Delay in seconds before archiving dedicated channels after resolve. All Quiet refuses it unless archive_on_resolve is true. Left out, the stored value is kept.
+- `archive_on_resolve` (Boolean) If true, archive dedicated channels when incidents are resolved. All Quiet uses false when the dedicated channel is first configured. Left out, the stored value is kept.
+- `channel_name_prefix` (String) Prefix for dedicated channel names: lower-case letters, digits and single hyphens between them, at most 20 characters. All Quiet uses 'inc' when the dedicated channel is first configured. Left out, the stored value is kept.
+- `invite_on_call_members` (Boolean) If true, invite on-call members to dedicated channels. All Quiet uses true when the dedicated channel is first configured. Left out, the stored value is kept.
 - `is_enabled` (Boolean) If true, create a dedicated Microsoft Teams channel for each matching incident.
-- `is_private` (Boolean) If true, create dedicated channels as private. Defaults to true.
-- `severities` (List of String) Incident severities that trigger dedicated channel creation. Allowed values: Critical, Warning, Minor. Defaults to Critical.
+- `is_private` (Boolean) If true, create dedicated channels as private. All Quiet uses true when the dedicated channel is first configured. Left out, the stored value is kept.
+- `severities` (List of String) Incident severities that trigger dedicated channel creation. Allowed values: Critical, Warning, Minor. All Quiet uses Critical when the dedicated channel is first configured. Left out, the stored value is kept.
 
 
 

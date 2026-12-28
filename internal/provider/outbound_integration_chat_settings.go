@@ -20,6 +20,12 @@ import (
 
 const leftOutStaysAsItIs = " When not set, the value in All Quiet stays as it is."
 
+const dedicatedChannelLeftOutIsKept = " Left out, the stored value is kept."
+
+func dedicatedChannelFirstValue(value string) string {
+	return " All Quiet uses " + value + " when the dedicated channel is first configured." + dedicatedChannelLeftOutIsKept
+}
+
 var dedicatedChannelSeverities = []string{"Critical", "Warning", "Minor"}
 
 // All Quiet rewrites any other prefix to this form, and the state would no longer match the configuration.
@@ -98,7 +104,7 @@ func chatDedicatedChannelSchema(tool string) schema.SingleNestedAttribute {
 				Optional:            true,
 			},
 			"severities": schema.ListAttribute{
-				MarkdownDescription: "Incident severities that trigger dedicated channel creation. Allowed values: " + strings.Join(dedicatedChannelSeverities, ", ") + ". Defaults to Critical.",
+				MarkdownDescription: "Incident severities that trigger dedicated channel creation. Allowed values: " + strings.Join(dedicatedChannelSeverities, ", ") + "." + dedicatedChannelFirstValue("Critical"),
 				Optional:            true,
 				Computed:            true,
 				ElementType:         types.StringType,
@@ -109,7 +115,7 @@ func chatDedicatedChannelSchema(tool string) schema.SingleNestedAttribute {
 				},
 			},
 			"channel_name_prefix": schema.StringAttribute{
-				MarkdownDescription: "Prefix for dedicated channel names: lower-case letters, digits and single hyphens between them, at most 20 characters. Defaults to 'inc'.",
+				MarkdownDescription: "Prefix for dedicated channel names: lower-case letters, digits and single hyphens between them, at most 20 characters." + dedicatedChannelFirstValue("'inc'"),
 				Optional:            true,
 				Computed:            true,
 				Validators: []validator.String{
@@ -118,22 +124,22 @@ func chatDedicatedChannelSchema(tool string) schema.SingleNestedAttribute {
 				},
 			},
 			"is_private": schema.BoolAttribute{
-				MarkdownDescription: "If true, create dedicated channels as private. Defaults to true.",
+				MarkdownDescription: "If true, create dedicated channels as private." + dedicatedChannelFirstValue("true"),
 				Optional:            true,
 				Computed:            true,
 			},
 			"invite_on_call_members": schema.BoolAttribute{
-				MarkdownDescription: "If true, invite on-call members to dedicated channels. Defaults to true.",
+				MarkdownDescription: "If true, invite on-call members to dedicated channels." + dedicatedChannelFirstValue("true"),
 				Optional:            true,
 				Computed:            true,
 			},
 			"archive_on_resolve": schema.BoolAttribute{
-				MarkdownDescription: "If true, archive dedicated channels when incidents are resolved. Defaults to false.",
+				MarkdownDescription: "If true, archive dedicated channels when incidents are resolved." + dedicatedChannelFirstValue("false"),
 				Optional:            true,
 				Computed:            true,
 			},
 			"archive_delay_in_seconds": schema.Int64Attribute{
-				MarkdownDescription: "Delay in seconds before archiving dedicated channels after resolve. All Quiet refuses it unless archive_on_resolve is true.",
+				MarkdownDescription: "Delay in seconds before archiving dedicated channels after resolve. All Quiet refuses it unless archive_on_resolve is true." + dedicatedChannelLeftOutIsKept,
 				Optional:            true,
 				Computed:            true,
 				Validators: []validator.Int64{
@@ -160,7 +166,8 @@ func knownInt64Pointer(value types.Int64) *int64 {
 	return value.ValueInt64Pointer()
 }
 
-// An attribute that the configuration leaves out is not sent, so that All Quiet fills in its default.
+// An attribute that the configuration leaves out is unknown while the dedicated channel is new and is not sent, so
+// that All Quiet fills in its own value. Later the plan holds the value of the state for it.
 func mapChatDedicatedChannelToRequest(settings *DedicatedChannelSettings) *dedicatedChannelSettings {
 	if settings == nil {
 		return nil

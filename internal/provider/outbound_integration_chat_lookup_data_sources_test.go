@@ -136,6 +136,63 @@ func TestMattermostChannelsDataSource_ATeamWithoutChannelsIsAnEmptyList(t *testi
 	}
 }
 
+func TestMattermostLookupDataSources_ReadOnAfterAnEmptyPageWhileThereIsMore(t *testing.T) {
+	pages := func(itemsName string) func(r *http.Request) string {
+		return func(r *http.Request) string {
+			switch r.URL.Query().Get("page") {
+			case "0":
+				return `{"` + itemsName + `":[{"id":"first","name":"First"}],"hasMore":true}`
+			case "1":
+				return `{"` + itemsName + `":[],"hasMore":true}`
+			default:
+				return `{"` + itemsName + `":[{"id":"last","name":"Last"}],"hasMore":false}`
+			}
+		}
+	}
+
+	channels := MattermostChannelsModel{OutboundIntegrationId: types.StringValue(chatLookupIntegration), TeamId: types.StringValue("t1")}
+	requested, err := readChatLookup(t, NewOutboundIntegrationMattermostChannelsDataSource, &channels, http.StatusOK, pages("channels"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(requested) != 3 {
+		t.Errorf("expected three pages to be read, got %v", requested)
+	}
+	if len(channels.Channels) != 2 || channels.Channels[0].Id != "first" || channels.Channels[1].Id != "last" {
+		t.Errorf("unexpected channels %+v", channels.Channels)
+	}
+
+	teams := MattermostTeamsModel{OutboundIntegrationId: types.StringValue(chatLookupIntegration)}
+	requested, err = readChatLookup(t, NewOutboundIntegrationMattermostTeamsDataSource, &teams, http.StatusOK, pages("teams"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(requested) != 3 {
+		t.Errorf("expected three pages to be read, got %v", requested)
+	}
+	if len(teams.Teams) != 2 || teams.Teams[1].Id != "last" {
+		t.Errorf("unexpected teams %+v", teams.Teams)
+	}
+}
+
+func TestChatLookupDataSources_ARefusalThatIsAnsweredWithSuccessIsAnError(t *testing.T) {
+	refused := always(`{"succeeded":false,"errors":[{"description":"The lookup was refused for a reason."}]}`)
+	id := types.StringValue(chatLookupIntegration)
+
+	errs := map[string]error{}
+	_, errs["slack channels"] = readChatLookup(t, NewOutboundIntegrationSlackChannelsDataSource, &SlackChannelsModel{OutboundIntegrationId: id}, http.StatusOK, refused)
+	_, errs["discord channels"] = readChatLookup(t, NewOutboundIntegrationDiscordChannelsDataSource, &DiscordChannelsModel{OutboundIntegrationId: id}, http.StatusOK, refused)
+	_, errs["mattermost teams"] = readChatLookup(t, NewOutboundIntegrationMattermostTeamsDataSource, &MattermostTeamsModel{OutboundIntegrationId: id}, http.StatusOK, refused)
+	_, errs["mattermost channels"] = readChatLookup(t, NewOutboundIntegrationMattermostChannelsDataSource, &MattermostChannelsModel{OutboundIntegrationId: id, TeamId: types.StringValue("t1")}, http.StatusOK, refused)
+	_, errs["confluence sites"] = readChatLookup(t, NewOutboundIntegrationConfluenceSitesDataSource, &ConfluenceSitesModel{OutboundIntegrationId: id}, http.StatusOK, refused)
+
+	for name, err := range errs {
+		if err == nil || !strings.Contains(err.Error(), "The lookup was refused for a reason.") {
+			t.Errorf("%s: expected the reason of the API, got %v", name, err)
+		}
+	}
+}
+
 func TestTeamsInstallationDataSource_ReadsTheTeamItsChannelsAndThePermissions(t *testing.T) {
 	data := TeamsInstallationModel{OutboundIntegrationId: types.StringValue(chatLookupIntegration)}
 

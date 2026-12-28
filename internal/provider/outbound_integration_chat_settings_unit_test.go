@@ -123,6 +123,37 @@ func TestMattermostSettingsRequest_LeavesOutDedicatedChannelsThatAreNotConfigure
 	}, nil)
 }
 
+func TestSlackSettingsRequest_LeavesOutDedicatedChannelAttributesThatAreNotConfigured(t *testing.T) {
+	onlyEnabled := &SlackSettings{DedicatedChannel: &DedicatedChannelSettings{
+		IsEnabled:             types.BoolValue(true),
+		Severities:            types.ListUnknown(types.StringType),
+		ChannelNamePrefix:     types.StringUnknown(),
+		IsPrivate:             types.BoolUnknown(),
+		InviteOnCallMembers:   types.BoolUnknown(),
+		ArchiveOnResolve:      types.BoolUnknown(),
+		ArchiveDelayInSeconds: types.Int64Unknown(),
+	}}
+	configured := &SlackSettings{DedicatedChannel: &DedicatedChannelSettings{
+		IsEnabled:             types.BoolValue(true),
+		Severities:            stringList("Critical", "Warning"),
+		ChannelNamePrefix:     types.StringValue("major"),
+		IsPrivate:             types.BoolValue(false),
+		InviteOnCallMembers:   types.BoolValue(false),
+		ArchiveOnResolve:      types.BoolValue(true),
+		ArchiveDelayInSeconds: types.Int64Value(0),
+	}}
+
+	leftOut := requestJSON(t, mapOutboundIntegrationCreateRequest(&OutboundIntegrationModel{SlackSettings: onlyEnabled}))
+	assertRequest(t, leftOut, []string{
+		`"dedicatedChannel":{"isEnabled":true,"severities":null,"channelNamePrefix":null,"isPrivate":null,"inviteOnCallMembers":null,"archiveOnResolve":null,"archiveDelayInSeconds":null}`,
+	}, nil)
+
+	sent := requestJSON(t, mapOutboundIntegrationCreateRequest(&OutboundIntegrationModel{SlackSettings: configured}))
+	assertRequest(t, sent, []string{
+		`"dedicatedChannel":{"isEnabled":true,"severities":["Critical","Warning"],"channelNamePrefix":"major","isPrivate":false,"inviteOnCallMembers":false,"archiveOnResolve":true,"archiveDelayInSeconds":0}`,
+	}, nil)
+}
+
 const chatSettingsAnswer = `{
 	"discordSettings":{"selectedChannelIds":["111"]},
 	"teamsSettings":{"channelIds":["19:general"],"tagOnCallMembers":true,"dedicatedChannel":{"isEnabled":true,"severities":["Critical"],"channelNamePrefix":"inc","isPrivate":true,"inviteOnCallMembers":true,"archiveOnResolve":false}},

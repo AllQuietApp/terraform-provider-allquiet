@@ -229,7 +229,7 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 								Optional:            true,
 							},
 							"severities": schema.ListAttribute{
-								MarkdownDescription: "Incident severities that trigger dedicated channel creation. Allowed values: Critical, Warning, Minor.",
+								MarkdownDescription: "Incident severities that trigger dedicated channel creation. Allowed values: Critical, Warning, Minor." + dedicatedChannelFirstValue("Critical"),
 								Optional:            true,
 								Computed:            true,
 								ElementType:         types.StringType,
@@ -238,27 +238,27 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 								},
 							},
 							"channel_name_prefix": schema.StringAttribute{
-								MarkdownDescription: "Prefix for dedicated channel names. Defaults to 'inc'.",
+								MarkdownDescription: "Prefix for dedicated channel names." + dedicatedChannelFirstValue("'inc'"),
 								Optional:            true,
 								Computed:            true,
 							},
 							"is_private": schema.BoolAttribute{
-								MarkdownDescription: "If true, create dedicated channels as private. Defaults to true.",
+								MarkdownDescription: "If true, create dedicated channels as private." + dedicatedChannelFirstValue("true"),
 								Optional:            true,
 								Computed:            true,
 							},
 							"invite_on_call_members": schema.BoolAttribute{
-								MarkdownDescription: "If true, invite on-call members to dedicated channels. Defaults to true.",
+								MarkdownDescription: "If true, invite on-call members to dedicated channels." + dedicatedChannelFirstValue("true"),
 								Optional:            true,
 								Computed:            true,
 							},
 							"archive_on_resolve": schema.BoolAttribute{
-								MarkdownDescription: "If true, archive dedicated channels when incidents are resolved. Defaults to false.",
+								MarkdownDescription: "If true, archive dedicated channels when incidents are resolved." + dedicatedChannelFirstValue("false"),
 								Optional:            true,
 								Computed:            true,
 							},
 							"archive_delay_in_seconds": schema.Int64Attribute{
-								MarkdownDescription: "Delay in seconds before archiving dedicated channels after resolve. Only valid when archive_on_resolve is true.",
+								MarkdownDescription: "Delay in seconds before archiving dedicated channels after resolve. Only valid when archive_on_resolve is true." + dedicatedChannelLeftOutIsKept,
 								Optional:            true,
 								Computed:            true,
 								Validators: []validator.Int64{
@@ -663,31 +663,7 @@ func MapSlackSettingsToRequest(settings *SlackSettings) *slackSettings {
 		}
 	}
 
-	if settings.DedicatedChannel != nil {
-		result.DedicatedChannel = MapDedicatedChannelToRequest(settings.DedicatedChannel)
-	}
-
-	return result
-}
-
-func MapDedicatedChannelToRequest(settings *DedicatedChannelSettings) *dedicatedChannelSettings {
-	if settings == nil {
-		return nil
-	}
-
-	result := &dedicatedChannelSettings{
-		IsEnabled:             settings.IsEnabled.ValueBoolPointer(),
-		Severities:            ListToStringArray(settings.Severities),
-		InviteOnCallMembers:   settings.InviteOnCallMembers.ValueBoolPointer(),
-		IsPrivate:             settings.IsPrivate.ValueBoolPointer(),
-		ArchiveOnResolve:      settings.ArchiveOnResolve.ValueBoolPointer(),
-		ArchiveDelayInSeconds: settings.ArchiveDelayInSeconds.ValueInt64Pointer(),
-	}
-
-	if !settings.ChannelNamePrefix.IsNull() && !settings.ChannelNamePrefix.IsUnknown() {
-		channelNamePrefix := settings.ChannelNamePrefix.ValueString()
-		result.ChannelNamePrefix = &channelNamePrefix
-	}
+	result.DedicatedChannel = mapChatDedicatedChannelToRequest(settings.DedicatedChannel)
 
 	return result
 }

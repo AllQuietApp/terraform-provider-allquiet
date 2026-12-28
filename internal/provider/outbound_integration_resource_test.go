@@ -225,6 +225,19 @@ func TestAccOutboundIntegrationResourceSlackSettings(t *testing.T) {
 					resource.TestCheckResourceAttr("allquiet_outbound_integration.slack_with_dedicated_channel", "slack_settings.dedicated_channel.archive_delay_in_seconds", "3600"),
 				),
 			},
+			// Attributes that are left out are not sent, so All Quiet fills in its own values
+			{
+				Config: testAccOutboundIntegrationSlackSettingsConfig("dedicated_channel_only_enabled"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.slack_dedicated_channel_only_enabled", "slack_settings.dedicated_channel.is_enabled", "true"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.slack_dedicated_channel_only_enabled", "slack_settings.dedicated_channel.severities.#", "1"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.slack_dedicated_channel_only_enabled", "slack_settings.dedicated_channel.severities.0", "Critical"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.slack_dedicated_channel_only_enabled", "slack_settings.dedicated_channel.is_private", "true"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.slack_dedicated_channel_only_enabled", "slack_settings.dedicated_channel.invite_on_call_members", "true"),
+					resource.TestCheckResourceAttr("allquiet_outbound_integration.slack_dedicated_channel_only_enabled", "slack_settings.dedicated_channel.archive_on_resolve", "false"),
+					resource.TestCheckNoResourceAttr("allquiet_outbound_integration.slack_dedicated_channel_only_enabled", "slack_settings.dedicated_channel.archive_delay_in_seconds"),
+				),
+			},
 		},
 	})
 }
@@ -325,6 +338,21 @@ resource "allquiet_outbound_integration" "slack_with_dedicated_channel" {
       invite_on_call_members   = true
       archive_on_resolve       = true
       archive_delay_in_seconds = 3600
+    }
+  }
+}
+`
+	case "dedicated_channel_only_enabled":
+		return baseConfig + `
+resource "allquiet_outbound_integration" "slack_dedicated_channel_only_enabled" {
+  display_name = "Slack Dedicated Channel Only Enabled"
+  team_id      = allquiet_team.test.id
+  type         = "Slack"
+
+  slack_settings = {
+    selected_channel_ids = ["channel1"]
+    dedicated_channel = {
+      is_enabled = true
     }
   }
 }

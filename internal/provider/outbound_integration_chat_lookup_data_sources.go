@@ -294,7 +294,8 @@ func mattermostLookupPages[T any](ctx context.Context, client *AllQuietAPIClient
 				return nil, fmt.Errorf("unexpected answer of %s: %w", lookupPath, err)
 			}
 		}
-		if !hasMore || len(items) == 0 {
+		// A page can be empty although there is more: All Quiet filters a page after it has read it.
+		if !hasMore {
 			break
 		}
 	}

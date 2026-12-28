@@ -313,6 +313,67 @@ func TestTicketLookupDataSource_ShowsTheReasonOfARefusedLookup(t *testing.T) {
 	}
 }
 
+func TestTicketLookupDataSources_ARefusalThatIsAnsweredWithSuccessIsAnError(t *testing.T) {
+	var requests int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests++
+		_, _ = w.Write([]byte(`{"succeeded":false,"errors":[{"description":"The tool refused the stored token."},{"field":"repository","description":"Not found."}]}`))
+	}))
+	defer server.Close()
+	client := NewAllQuietAPIClient("EXAMPLE_SECRET_key", server.URL, nil, "test")
+	id := types.StringValue(ticketLookupTestIntegrationId)
+
+	_, _, pagedErr := readTicketLookupPages[map[string]any](context.Background(), client, ticketLookupPath(id, "github/repositories"), "repositories", numberedTicketLookupPage, ticketLookupMaximumPages)
+
+	single, ok := NewOutboundIntegrationJiraResourcesDataSource().(*lookupDataSource[JiraResourcesModel])
+	if !ok {
+		t.Fatal("unexpected type of the data source")
+	}
+	singleErr := single.read(context.Background(), client, &JiraResourcesModel{OutboundIntegrationId: id})
+
+	for name, err := range map[string]error{"paged lookup": pagedErr, "lookup without pages": singleErr} {
+		if err == nil || !strings.Contains(err.Error(), "The tool refused the stored token.") || !strings.Contains(err.Error(), "repository: Not found.") {
+			t.Errorf("%s: expected the reasons of All Quiet, got %v", name, err)
+		}
+	}
+	if requests != 2 {
+		t.Errorf("expected no further page after the refusal, got %d requests", requests)
+	}
+}
+
+func TestReadJSON_AnAnswerWithoutAFailedEnvelopeIsRead(t *testing.T) {
+	answers := map[string]string{
+		"an object without succeeded": `{"name":"kept"}`,
+		"succeeded is true":           `{"succeeded":true,"name":"kept"}`,
+		"succeeded is no boolean":     `{"succeeded":"no","name":"kept"}`,
+	}
+	for name, answer := range answers {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(answer))
+			}))
+			defer server.Close()
+
+			read, err := getJSON[struct {
+				Name string `json:"name"`
+			}](context.Background(), NewAllQuietAPIClient("EXAMPLE_SECRET_key", server.URL, nil, "test"), "/anything")
+
+			if err != nil || read.Name != "kept" {
+				t.Fatalf("expected the answer to be read, got %+v and %v", read, err)
+			}
+		})
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"succeeded":false}]`))
+	}))
+	defer server.Close()
+	list, err := getJSON[[]map[string]bool](context.Background(), NewAllQuietAPIClient("EXAMPLE_SECRET_key", server.URL, nil, "test"), "/anything")
+	if err != nil || len(*list) != 1 {
+		t.Fatalf("expected a list to be read as it is, got %v and %v", list, err)
+	}
+}
+
 func testAccTicketLookupConfig(integrationType string, lookups string) string {
 	return fmt.Sprintf(`
 resource "allquiet_team" "test" {
