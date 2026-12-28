@@ -46,6 +46,8 @@ type OutboundIntegrationModel struct {
 	MattermostSettings          *MattermostSettings     `tfsdk:"mattermost_settings"`
 	WebhookSettings             *WebhookSettings        `tfsdk:"webhook_settings"`
 	ServiceNowSettings          *ServiceNowSettings     `tfsdk:"servicenow_settings"`
+	DiscordSettings             *DiscordSettings        `tfsdk:"discord_settings"`
+	TeamsSettings               *TeamsSettings          `tfsdk:"teams_settings"`
 	HasValidConfiguration       types.Bool              `tfsdk:"has_valid_configuration"`
 	IsConnected                 types.Bool              `tfsdk:"is_connected"`
 	InstalledAt                 types.String            `tfsdk:"installed_at"`
@@ -325,10 +327,13 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 						MarkdownDescription: "If true, the Mattermost message will be read-only.",
 						Optional:            true,
 					},
+					"dedicated_channel": chatDedicatedChannelSchema("Mattermost"),
 				},
 			},
 			"webhook_settings":    webhookSettingsSchema(),
 			"servicenow_settings": serviceNowSettingsSchema(),
+			"discord_settings":    discordSettingsSchema(),
+			"teams_settings":      teamsSettingsSchema(),
 		},
 	}
 }
@@ -448,6 +453,7 @@ func (r *OutboundIntegration) ImportState(ctx context.Context, req resource.Impo
 }
 
 func mapOutboundIntegrationResponseToModel(ctx context.Context, response *outboundIntegrationResponse, data *OutboundIntegrationModel) {
+	priorMattermostSettings := data.MattermostSettings
 
 	data.Id = types.StringValue(response.Id)
 	data.DisplayName = types.StringValue(response.DisplayName)
@@ -468,6 +474,7 @@ func mapOutboundIntegrationResponseToModel(ctx context.Context, response *outbou
 	data.MattermostSettings = MapMattermostSettingsResponseToModel(ctx, response.MattermostSettings, data.MattermostSettings)
 	data.WebhookSettings = mapWebhookSettingsResponseToModel(response.WebhookSettings, data.WebhookSettings)
 	data.ServiceNowSettings = mapServiceNowSettingsResponseToModel(response.ServiceNowSettings, data.ServiceNowSettings)
+	mapChatSettingsResponseToModel(ctx, response, data, priorMattermostSettings)
 	data.HasValidConfiguration = types.BoolPointerValue(response.HasValidConfiguration)
 	mapOutboundIntegrationConnectionToModel(response.Connection, data)
 }
@@ -537,6 +544,7 @@ type MattermostSettings struct {
 	SlashCommandUrl               types.String                            `tfsdk:"slash_command_url"`
 	SelectedTeamId                types.String                            `tfsdk:"selected_team_id"`
 	IsMessageReadOnly             types.Bool                              `tfsdk:"is_message_read_only"`
+	DedicatedChannel              *DedicatedChannelSettings               `tfsdk:"dedicated_channel"`
 }
 
 type MattermostSeverityBasedChannelSettings struct {
@@ -591,6 +599,7 @@ type mattermostSettings struct {
 	SeverityBasedChannelSettings  *mattermostSeverityBasedChannelSettings `json:"severityBasedChannelSettings"`
 	SelectedTeamId                *string                                 `json:"selectedTeamId"`
 	IsMessageReadOnly             *bool                                   `json:"isMessageReadOnly"`
+	DedicatedChannel              *dedicatedChannelSettings               `json:"dedicatedChannel,omitempty"`
 }
 
 type mattermostSeverityBasedChannelSettings struct {
@@ -699,6 +708,8 @@ func MapMattermostSettingsToRequest(settings *MattermostSettings) *mattermostSet
 			SelectedChannelIdsCritical: ListToStringArray(settings.SeverityBasedChannelSettings.SelectedChannelIdsCritical),
 		}
 	}
+
+	result.DedicatedChannel = mapChatDedicatedChannelToRequest(settings.DedicatedChannel)
 
 	return result
 }

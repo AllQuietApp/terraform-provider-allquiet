@@ -40,6 +40,7 @@ output "slack_is_connected" {
 - `connected_account_id` (String) The provider's id of the connected account, for example the Slack workspace id. Not set for providers that report none.
 - `connected_account_name` (String) The provider's name of the connected account, for example the Slack workspace name. Not set for providers that report none.
 - `connected_account_url` (String) The address of the connected account where it is specific to the customer, for example the Salesforce instance URL.
+- `discord_settings` (Attributes) The channels of a Discord integration. Only applicable when type is 'Discord'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--discord_settings))
 - `has_valid_configuration` (Boolean) Whether the integration is configured completely enough to deliver. `false`, for example, while a type that needs a connection is not connected yet.
 - `installed_at` (String) When the connection to the provider was made (RFC3339 format). Not set while the integration is not connected.
 - `is_connected` (Boolean) Whether All Quiet is connected to the provider, for example to the Slack workspace. Terraform cannot make the connection: an administrator makes it in the All Quiet web app or with a one-time link from the Public API, and the next refresh shows it. Not set for types that need no connection.
@@ -48,8 +49,17 @@ output "slack_is_connected" {
 - `skip_updating_after_forwarding` (Boolean) If true, the integration will not trigger on updates, once it has been forwarded.
 - `slack_settings` (Attributes) Slack-specific settings for the integration. Only applicable when type is 'Slack'. (see [below for nested schema](#nestedatt--slack_settings))
 - `team_connection_settings` (Attributes) The team connection settings for the integration (see [below for nested schema](#nestedatt--team_connection_settings))
+- `teams_settings` (Attributes) Settings of a Microsoft Teams integration. Only applicable when type is 'Teams'. Such an integration is created by installing the All Quiet app in Microsoft Teams and cannot be created with Terraform: import it first. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--teams_settings))
 - `triggers_only_on_forwarded` (Boolean) If true, the integration will only trigger once explicitly forwarded.
 - `webhook_settings` (Attributes) The request a webhook integration sends. Only applicable when type is 'Webhook'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--webhook_settings))
+
+<a id="nestedatt--discord_settings"></a>
+### Nested Schema for `discord_settings`
+
+Read-Only:
+
+- `selected_channel_ids` (List of String) The Discord channel IDs incidents are posted to. All Quiet refuses channels while the integration is not connected to Discord, so create the integration without them, connect it in the web app and add them afterwards. Only channels the connected bot can see are stored (see the data source `allquiet_outbound_integration_discord_channels`); the apply fails when one was not. When not set, the value in All Quiet stays as it is.
+
 
 <a id="nestedatt--mattermost_settings"></a>
 ### Nested Schema for `mattermost_settings`
@@ -59,6 +69,7 @@ Read-Only:
 - `base_url` (String) The Mattermost server URL (e.g. https://your-mattermost-server.com).
 - `bot_token` (String, Sensitive) Always empty, because All Quiet does not return it.
 - `create_incidents_from_mattermost` (Boolean) If true, incidents can be created from Mattermost.
+- `dedicated_channel` (Attributes) Settings for creating a dedicated Mattermost channel per incident. Without this block Terraform leaves them as they are in All Quiet; removing the block does not switch them off, set `is_enabled` to false for that. (see [below for nested schema](#nestedatt--mattermost_settings--dedicated_channel))
 - `is_message_read_only` (Boolean) If true, the Mattermost message will be read-only.
 - `selected_channel_ids` (List of String) List of Mattermost channel IDs to send notifications to. Either this or severity_based_channel_settings must be provided, but not both.
 - `selected_team_id` (String) The Mattermost team ID.
@@ -66,6 +77,20 @@ Read-Only:
 - `severity_based_channel_settings` (Attributes) Severity-based channel routing. All three severity lists are required. An empty list disables notifications for that severity; a list of IDs sends only to those channels. Either this or selected_channel_ids must be provided, but not both. (see [below for nested schema](#nestedatt--mattermost_settings--severity_based_channel_settings))
 - `slash_command_token` (String, Sensitive) Always empty, because All Quiet does not return it.
 - `slash_command_url` (String) The address to enter in Mattermost as the request URL of the slash command.
+
+<a id="nestedatt--mattermost_settings--dedicated_channel"></a>
+### Nested Schema for `mattermost_settings.dedicated_channel`
+
+Read-Only:
+
+- `archive_delay_in_seconds` (Number) Delay in seconds before archiving dedicated channels after resolve. All Quiet refuses it unless archive_on_resolve is true.
+- `archive_on_resolve` (Boolean) If true, archive dedicated channels when incidents are resolved. Defaults to false.
+- `channel_name_prefix` (String) Prefix for dedicated channel names: lower-case letters, digits and single hyphens between them, at most 20 characters. Defaults to 'inc'.
+- `invite_on_call_members` (Boolean) If true, invite on-call members to dedicated channels. Defaults to true.
+- `is_enabled` (Boolean) If true, create a dedicated Mattermost channel for each matching incident.
+- `is_private` (Boolean) If true, create dedicated channels as private. Defaults to true.
+- `severities` (List of String) Incident severities that trigger dedicated channel creation. Allowed values: Critical, Warning, Minor. Defaults to Critical.
+
 
 <a id="nestedatt--mattermost_settings--severity_based_channel_settings"></a>
 ### Nested Schema for `mattermost_settings.severity_based_channel_settings`
@@ -160,6 +185,31 @@ Read-Only:
 
 - `team_connection_mode` (String) The team connection mode for the integration. Possible values are: OrganizationTeams, SelectedTeams
 - `team_ids` (List of String) The team ids for the integration. If not provided, team_connection_mode must be set to 'OrganizationTeams'.
+
+
+<a id="nestedatt--teams_settings"></a>
+### Nested Schema for `teams_settings`
+
+Read-Only:
+
+- `channel_ids` (List of String) The Microsoft Teams channel IDs incidents are posted to (see the data source `allquiet_outbound_integration_teams_installation`). When not set, the value in All Quiet stays as it is.
+- `dedicated_channel` (Attributes) Settings for creating a dedicated Microsoft Teams channel per incident. Without this block Terraform leaves them as they are in All Quiet; removing the block does not switch them off, set `is_enabled` to false for that. (see [below for nested schema](#nestedatt--teams_settings--dedicated_channel))
+- `is_teams_message_payload_read_only` (Boolean) If true, the messages in Microsoft Teams carry no buttons to act on the incident. When not set, the value in All Quiet stays as it is.
+- `tag_on_call_members` (Boolean) If true, on-call members are mentioned in the message. When not set, the value in All Quiet stays as it is.
+
+<a id="nestedatt--teams_settings--dedicated_channel"></a>
+### Nested Schema for `teams_settings.dedicated_channel`
+
+Read-Only:
+
+- `archive_delay_in_seconds` (Number) Delay in seconds before archiving dedicated channels after resolve. All Quiet refuses it unless archive_on_resolve is true.
+- `archive_on_resolve` (Boolean) If true, archive dedicated channels when incidents are resolved. Defaults to false.
+- `channel_name_prefix` (String) Prefix for dedicated channel names: lower-case letters, digits and single hyphens between them, at most 20 characters. Defaults to 'inc'.
+- `invite_on_call_members` (Boolean) If true, invite on-call members to dedicated channels. Defaults to true.
+- `is_enabled` (Boolean) If true, create a dedicated Microsoft Teams channel for each matching incident.
+- `is_private` (Boolean) If true, create dedicated channels as private. Defaults to true.
+- `severities` (List of String) Incident severities that trigger dedicated channel creation. Allowed values: Critical, Warning, Minor. Defaults to Critical.
+
 
 
 <a id="nestedatt--webhook_settings"></a>

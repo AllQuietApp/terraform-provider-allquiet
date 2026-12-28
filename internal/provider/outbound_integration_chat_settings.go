@@ -1,0 +1,270 @@
+// Copyright (c) HashiCorp, Inc.
+// SPDX-License-Identifier: MPL-2.0
+
+package provider
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+)
+
+const leftOutStaysAsItIs = " When not set, the value in All Quiet stays as it is."
+
+var dedicatedChannelSeverities = []string{"Critical", "Warning", "Minor"}
+
+// All Quiet rewrites any other prefix to this form, and the state would no longer match the configuration.
+var dedicatedChannelNamePrefix = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+type DiscordSettings struct {
+	SelectedChannelIds types.List `tfsdk:"selected_channel_ids"`
+}
+
+type discordSettings struct {
+	SelectedChannelIds *[]string `json:"selectedChannelIds,omitempty"`
+}
+
+type TeamsSettings struct {
+	ChannelIds                    types.List                `tfsdk:"channel_ids"`
+	IsTeamsMessagePayloadReadOnly types.Bool                `tfsdk:"is_teams_message_payload_read_only"`
+	TagOnCallMembers              types.Bool                `tfsdk:"tag_on_call_members"`
+	DedicatedChannel              *DedicatedChannelSettings `tfsdk:"dedicated_channel"`
+}
+
+type teamsSettings struct {
+	ChannelIds                    *[]string                 `json:"channelIds,omitempty"`
+	IsTeamsMessagePayloadReadOnly *bool                     `json:"isTeamsMessagePayloadReadOnly,omitempty"`
+	TagOnCallMembers              *bool                     `json:"tagOnCallMembers,omitempty"`
+	DedicatedChannel              *dedicatedChannelSettings `json:"dedicatedChannel,omitempty"`
+}
+
+func discordSettingsSchema() schema.SingleNestedAttribute {
+	return schema.SingleNestedAttribute{
+		MarkdownDescription: "The channels of a Discord integration. Only applicable when type is 'Discord'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration.",
+		Optional:            true,
+		Attributes: map[string]schema.Attribute{
+			"selected_channel_ids": schema.ListAttribute{
+				MarkdownDescription: "The Discord channel IDs incidents are posted to. All Quiet refuses channels while the integration is not connected to Discord, so create the integration without them, connect it in the web app and add them afterwards. Only channels the connected bot can see are stored (see the data source `allquiet_outbound_integration_discord_channels`); the apply fails when one was not." + leftOutStaysAsItIs,
+				Optional:            true,
+				Computed:            true,
+				ElementType:         types.StringType,
+			},
+		},
+	}
+}
+
+func teamsSettingsSchema() schema.SingleNestedAttribute {
+	return schema.SingleNestedAttribute{
+		MarkdownDescription: "Settings of a Microsoft Teams integration. Only applicable when type is 'Teams'. Such an integration is created by installing the All Quiet app in Microsoft Teams and cannot be created with Terraform: import it first. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration.",
+		Optional:            true,
+		Attributes: map[string]schema.Attribute{
+			"channel_ids": schema.ListAttribute{
+				MarkdownDescription: "The Microsoft Teams channel IDs incidents are posted to (see the data source `allquiet_outbound_integration_teams_installation`)." + leftOutStaysAsItIs,
+				Optional:            true,
+				Computed:            true,
+				ElementType:         types.StringType,
+			},
+			"is_teams_message_payload_read_only": schema.BoolAttribute{
+				MarkdownDescription: "If true, the messages in Microsoft Teams carry no buttons to act on the incident." + leftOutStaysAsItIs,
+				Optional:            true,
+				Computed:            true,
+			},
+			"tag_on_call_members": schema.BoolAttribute{
+				MarkdownDescription: "If true, on-call members are mentioned in the message." + leftOutStaysAsItIs,
+				Optional:            true,
+				Computed:            true,
+			},
+			"dedicated_channel": chatDedicatedChannelSchema("Microsoft Teams"),
+		},
+	}
+}
+
+func chatDedicatedChannelSchema(tool string) schema.SingleNestedAttribute {
+	return schema.SingleNestedAttribute{
+		MarkdownDescription: fmt.Sprintf("Settings for creating a dedicated %s channel per incident. Without this block Terraform leaves them as they are in All Quiet; removing the block does not switch them off, set `is_enabled` to false for that.", tool),
+		Optional:            true,
+		Attributes: map[string]schema.Attribute{
+			"is_enabled": schema.BoolAttribute{
+				MarkdownDescription: fmt.Sprintf("If true, create a dedicated %s channel for each matching incident.", tool),
+				Optional:            true,
+			},
+			"severities": schema.ListAttribute{
+				MarkdownDescription: "Incident severities that trigger dedicated channel creation. Allowed values: " + strings.Join(dedicatedChannelSeverities, ", ") + ". Defaults to Critical.",
+				Optional:            true,
+				Computed:            true,
+				ElementType:         types.StringType,
+				Validators: []validator.List{
+					listvalidator.SizeAtLeast(1),
+					listvalidator.UniqueValues(),
+					listvalidator.ValueStringsAre(stringvalidator.OneOf(dedicatedChannelSeverities...)),
+				},
+			},
+			"channel_name_prefix": schema.StringAttribute{
+				MarkdownDescription: "Prefix for dedicated channel names: lower-case letters, digits and single hyphens between them, at most 20 characters. Defaults to 'inc'.",
+				Optional:            true,
+				Computed:            true,
+				Validators: []validator.String{
+					stringvalidator.LengthAtMost(20),
+					stringvalidator.RegexMatches(dedicatedChannelNamePrefix, "must consist of lower-case letters, digits and single hyphens between them"),
+				},
+			},
+			"is_private": schema.BoolAttribute{
+				MarkdownDescription: "If true, create dedicated channels as private. Defaults to true.",
+				Optional:            true,
+				Computed:            true,
+			},
+			"invite_on_call_members": schema.BoolAttribute{
+				MarkdownDescription: "If true, invite on-call members to dedicated channels. Defaults to true.",
+				Optional:            true,
+				Computed:            true,
+			},
+			"archive_on_resolve": schema.BoolAttribute{
+				MarkdownDescription: "If true, archive dedicated channels when incidents are resolved. Defaults to false.",
+				Optional:            true,
+				Computed:            true,
+			},
+			"archive_delay_in_seconds": schema.Int64Attribute{
+				MarkdownDescription: "Delay in seconds before archiving dedicated channels after resolve. All Quiet refuses it unless archive_on_resolve is true.",
+				Optional:            true,
+				Computed:            true,
+				Validators: []validator.Int64{
+					int64validator.Between(0, 2592000),
+				},
+			},
+		},
+	}
+}
+
+// knownStringList returns nil for a null and for an unknown list. ListToStringArray returns an empty list for an
+// unknown one, which the API takes as a value.
+func knownStringList(list types.List) *[]string {
+	if list.IsUnknown() {
+		return nil
+	}
+	return ListToStringArray(list)
+}
+
+func knownInt64Pointer(value types.Int64) *int64 {
+	if value.IsUnknown() {
+		return nil
+	}
+	return value.ValueInt64Pointer()
+}
+
+// An attribute that the configuration leaves out is not sent, so that All Quiet fills in its default.
+func mapChatDedicatedChannelToRequest(settings *DedicatedChannelSettings) *dedicatedChannelSettings {
+	if settings == nil {
+		return nil
+	}
+	return &dedicatedChannelSettings{
+		IsEnabled:             knownBoolPointer(settings.IsEnabled),
+		Severities:            knownStringList(settings.Severities),
+		ChannelNamePrefix:     knownStringPointer(settings.ChannelNamePrefix),
+		IsPrivate:             knownBoolPointer(settings.IsPrivate),
+		InviteOnCallMembers:   knownBoolPointer(settings.InviteOnCallMembers),
+		ArchiveOnResolve:      knownBoolPointer(settings.ArchiveOnResolve),
+		ArchiveDelayInSeconds: knownInt64Pointer(settings.ArchiveDelayInSeconds),
+	}
+}
+
+func mapDiscordSettingsToRequest(settings *DiscordSettings) *discordSettings {
+	if settings == nil {
+		return nil
+	}
+	return &discordSettings{SelectedChannelIds: knownStringList(settings.SelectedChannelIds)}
+}
+
+func mapTeamsSettingsToRequest(settings *TeamsSettings) *teamsSettings {
+	if settings == nil {
+		return nil
+	}
+	return &teamsSettings{
+		ChannelIds:                    knownStringList(settings.ChannelIds),
+		IsTeamsMessagePayloadReadOnly: knownBoolPointer(settings.IsTeamsMessagePayloadReadOnly),
+		TagOnCallMembers:              knownBoolPointer(settings.TagOnCallMembers),
+		DedicatedChannel:              mapChatDedicatedChannelToRequest(settings.DedicatedChannel),
+	}
+}
+
+// The state holds a block only while the configuration does: All Quiet returns the settings of every Discord and
+// Microsoft Teams integration, and keeps dedicated channels that a request leaves out.
+func mapChatSettingsResponseToModel(ctx context.Context, response *outboundIntegrationResponse, data *OutboundIntegrationModel, priorMattermostSettings *MattermostSettings) {
+	data.DiscordSettings = mapDiscordSettingsResponseToModel(ctx, response.DiscordSettings, data.DiscordSettings)
+	data.TeamsSettings = mapTeamsSettingsResponseToModel(ctx, response.TeamsSettings, data.TeamsSettings)
+
+	if response.MattermostSettings == nil || data.MattermostSettings == nil {
+		return
+	}
+	// Without earlier settings this is an import or a data source, which show what All Quiet returns.
+	if priorMattermostSettings == nil || priorMattermostSettings.DedicatedChannel != nil {
+		data.MattermostSettings.DedicatedChannel = MapDedicatedChannelResponseToModel(ctx, response.MattermostSettings.DedicatedChannel)
+	}
+}
+
+func mapDiscordSettingsResponseToModel(ctx context.Context, settings *discordSettings, prior *DiscordSettings) *DiscordSettings {
+	if settings == nil || prior == nil {
+		return prior
+	}
+	return &DiscordSettings{SelectedChannelIds: MapListOrEmpty(ctx, settings.SelectedChannelIds)}
+}
+
+func mapTeamsSettingsResponseToModel(ctx context.Context, settings *teamsSettings, prior *TeamsSettings) *TeamsSettings {
+	if settings == nil || prior == nil {
+		return prior
+	}
+	result := &TeamsSettings{
+		ChannelIds:                    MapListOrEmpty(ctx, settings.ChannelIds),
+		IsTeamsMessagePayloadReadOnly: types.BoolPointerValue(settings.IsTeamsMessagePayloadReadOnly),
+		TagOnCallMembers:              types.BoolPointerValue(settings.TagOnCallMembers),
+	}
+	if prior.DedicatedChannel != nil {
+		result.DedicatedChannel = MapDedicatedChannelResponseToModel(ctx, settings.DedicatedChannel)
+	}
+	return result
+}
+
+// A data source has no configuration, so it shows the chat settings All Quiet returns.
+func showChatSettingsInDataSource(response *outboundIntegrationResponse, data *OutboundIntegrationModel) {
+	if response.DiscordSettings != nil {
+		data.DiscordSettings = &DiscordSettings{}
+	}
+	if response.TeamsSettings != nil {
+		data.TeamsSettings = &TeamsSettings{DedicatedChannel: &DedicatedChannelSettings{}}
+	}
+}
+
+// All Quiet stores of the requested Discord channels only those the connected bot can see and answers without an
+// error. Terraform would report the difference as a bug of the provider.
+func ensureDiscordChannelsWereStored(plan *OutboundIntegrationModel, response *outboundIntegrationResponse) error {
+	if plan.DiscordSettings == nil || response.DiscordSettings == nil {
+		return nil
+	}
+	requested := knownStringList(plan.DiscordSettings.SelectedChannelIds)
+	if requested == nil {
+		return nil
+	}
+	stored := []string{}
+	if response.DiscordSettings.SelectedChannelIds != nil {
+		stored = *response.DiscordSettings.SelectedChannelIds
+	}
+
+	notStored := []string{}
+	for _, channelId := range *requested {
+		if !slices.Contains(stored, channelId) {
+			notStored = append(notStored, channelId)
+		}
+	}
+	if len(notStored) == 0 {
+		return nil
+	}
+	return fmt.Errorf("All Quiet did not store these Discord channels, because the connected bot cannot see them: %s. The data source allquiet_outbound_integration_discord_channels lists the channels it can see", strings.Join(notStored, ", "))
+}

@@ -204,6 +204,11 @@ func (p *AllQuietProvider) DataSources(ctx context.Context) []func() datasource.
 		NewTimeZonesDataSource,
 		NewIpAddressesDataSource,
 		NewApiKeyDataSource,
+		NewOutboundIntegrationSlackChannelsDataSource,
+		NewOutboundIntegrationDiscordChannelsDataSource,
+		NewOutboundIntegrationMattermostTeamsDataSource,
+		NewOutboundIntegrationMattermostChannelsDataSource,
+		NewOutboundIntegrationTeamsInstallationDataSource,
 	}
 }
 
