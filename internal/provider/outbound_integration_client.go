@@ -21,6 +21,8 @@ type outboundIntegrationResponse struct {
 	MattermostSettings          *mattermostSettings            `json:"mattermostSettings"`
 	WebhookSettings             *webhookSettings               `json:"webhookSettings"`
 	ServiceNowSettings          *serviceNowSettings            `json:"serviceNowSettings"`
+	DiscordSettings             *discordSettings               `json:"discordSettings"`
+	TeamsSettings               *teamsSettings                 `json:"teamsSettings"`
 	HasValidConfiguration       *bool                          `json:"hasValidConfiguration"`
 	Connection                  *outboundIntegrationConnection `json:"connection"`
 }
@@ -50,6 +52,8 @@ type outboundIntegrationCreateRequest struct {
 	MattermostSettings          *mattermostSettings     `json:"mattermostSettings"`
 	WebhookSettings             *webhookSettings        `json:"webhookSettings,omitempty"`
 	ServiceNowSettings          *serviceNowSettings     `json:"serviceNowSettings,omitempty"`
+	DiscordSettings             *discordSettings        `json:"discordSettings,omitempty"`
+	TeamsSettings               *teamsSettings          `json:"teamsSettings,omitempty"`
 }
 
 func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outboundIntegrationCreateRequest {
@@ -65,6 +69,8 @@ func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outbou
 		MattermostSettings:          MapMattermostSettingsToRequest(plan.MattermostSettings),
 		WebhookSettings:             mapWebhookSettingsToRequest(plan.WebhookSettings),
 		ServiceNowSettings:          mapServiceNowSettingsToRequest(plan.ServiceNowSettings),
+		DiscordSettings:             mapDiscordSettingsToRequest(plan.DiscordSettings),
+		TeamsSettings:               mapTeamsSettingsToRequest(plan.TeamsSettings),
 	}
 }
 func (c *AllQuietAPIClient) CreateOutboundIntegrationResource(ctx context.Context, data *OutboundIntegrationModel) (*outboundIntegrationResponse, error) {
@@ -123,6 +129,9 @@ func (c *AllQuietAPIClient) UpdateOutboundIntegrationResource(ctx context.Contex
 	var result outboundIntegrationResponse
 	err = json.NewDecoder(httpResp.Body).Decode(&result)
 	if err != nil {
+		return nil, err
+	}
+	if err := ensureDiscordChannelsWereStored(data, &result); err != nil {
 		return nil, err
 	}
 

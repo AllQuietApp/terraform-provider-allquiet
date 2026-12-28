@@ -205,3 +205,41 @@ resource "allquiet_outbound_integration" "servicenow" {
     severity_for_minor          = "3"
   }
 }
+
+# A dedicated Mattermost channel per incident
+resource "allquiet_outbound_integration" "mattermost_with_dedicated_channel" {
+  display_name = "My Mattermost Integration (Dedicated Channels)"
+  team_id      = allquiet_team.root.id
+  type         = "Mattermost"
+
+  mattermost_settings = {
+    send_incidents_to_mattermost     = true
+    create_incidents_from_mattermost = false
+
+    dedicated_channel = {
+      is_enabled               = true
+      severities               = ["Critical", "Warning"]
+      channel_name_prefix      = "inc"
+      is_private               = true
+      invite_on_call_members   = true
+      archive_on_resolve       = true
+      archive_delay_in_seconds = 3600
+    }
+  }
+}
+
+# A Discord integration is created without channels. Connect it to Discord in the web app,
+# then choose channels the bot can see (data source allquiet_outbound_integration_discord_channels).
+resource "allquiet_outbound_integration" "discord" {
+  display_name = "My Discord Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Discord"
+
+  discord_settings = {
+    # selected_channel_ids = ["1234567890123456789"]
+  }
+}
+
+# A Microsoft Teams integration is created by installing the All Quiet app in Microsoft Teams.
+# Import it, then manage its settings (see the data source allquiet_outbound_integration_teams_installation
+# for an example).

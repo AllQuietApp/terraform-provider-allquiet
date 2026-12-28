@@ -236,6 +236,7 @@ func mapOutboundIntegrationResponseToDataSource(ctx context.Context, response *o
 	if response.ServiceNowSettings != nil {
 		data.ServiceNowSettings = &ServiceNowSettings{}
 	}
+	showChatSettingsInDataSource(response, data)
 	mapOutboundIntegrationResponseToModel(ctx, response, data)
 }
 
