@@ -14,6 +14,7 @@ FEATURES:
 * **New Resource:** `allquiet_service_maintenance`. Applying a maintenance notifies the subscribers of the status pages. (ALL-3036)
 * **New Resource:** `allquiet_organization` for sub-organizations. Set `organization_id` on the provider before you create the first one. (ALL-3033)
 * **New Data Sources:** `allquiet_integration`, `allquiet_outbound_integration`, `allquiet_routing`, `allquiet_service`, `allquiet_status_page`, `allquiet_team_escalations`, `allquiet_organization`, `allquiet_organization_membership`, `allquiet_organization_memberships`, `allquiet_integration_types`, `allquiet_outbound_integration_types`, `allquiet_time_zones`, `allquiet_ip_addresses` and `allquiet_api_key`. (ALL-3033)
+* **New Data Sources** for what the settings of a ticket integration refer to: `allquiet_outbound_integration_jira_resources`, `allquiet_outbound_integration_jira_projects`, `allquiet_outbound_integration_jira_labels`, `allquiet_outbound_integration_jira_create_meta`, `allquiet_outbound_integration_jira_options`, `allquiet_outbound_integration_linear_options`, `allquiet_outbound_integration_linear_teams`, `allquiet_outbound_integration_linear_projects`, `allquiet_outbound_integration_linear_labels`, `allquiet_outbound_integration_github_repositories`, `allquiet_outbound_integration_github_labels`, `allquiet_outbound_integration_gitlab_projects`, `allquiet_outbound_integration_gitlab_labels`, `allquiet_outbound_integration_salesforce_record_types`, `allquiet_outbound_integration_salesforce_queues` and `allquiet_outbound_integration_salesforce_options`. They read from the tool, so the integration must be connected in the web app first. (ALL-3240)
 
 ENHANCEMENTS:
 
@@ -26,6 +27,7 @@ ENHANCEMENTS:
 * resource/allquiet_outbound_integration: `anonymize_outbound_logs`, `slack_settings.disable_tag_on_call_members_in_on_call_message` and the read-only `mattermost_settings.slash_command_url`. (ALL-3033)
 * resource/allquiet_integration: `integration_settings.http_monitoring.log_response_body`. (ALL-3033)
 * resource/allquiet_outbound_integration: `webhook_settings` (template, model and signing of a webhook) and `servicenow_settings` (connection and field mapping). `webhook_settings.signing_secret` and `servicenow_settings.password` are write-only. Without the block Terraform leaves the settings as they are in All Quiet. The data source shows both without the credentials. (ALL-3238)
+* resource/allquiet_outbound_integration: `jira_settings`, `linear_settings`, `github_settings`, `gitlab_settings` and `salesforce_settings` (project or repository, field and state mapping, and which issues or cases create an incident). Without the block Terraform leaves the settings as they are in All Quiet. Custom fields of Jira need a connected integration. The data source shows the blocks as well. (ALL-3240)
 * resource/allquiet_on_call_override: `escalation_tier`. (ALL-3033)
 * resource/allquiet_team, resource/allquiet_user: `calendar_publishing_settings`. (ALL-3033)
 * resource/allquiet_user: `user_name`, which can only be set when the user is created. (ALL-3033)

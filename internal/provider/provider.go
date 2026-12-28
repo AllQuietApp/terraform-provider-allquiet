@@ -204,6 +204,22 @@ func (p *AllQuietProvider) DataSources(ctx context.Context) []func() datasource.
 		NewTimeZonesDataSource,
 		NewIpAddressesDataSource,
 		NewApiKeyDataSource,
+		NewOutboundIntegrationJiraResourcesDataSource,
+		NewOutboundIntegrationJiraProjectsDataSource,
+		NewOutboundIntegrationJiraLabelsDataSource,
+		NewOutboundIntegrationJiraCreateMetaDataSource,
+		NewOutboundIntegrationJiraOptionsDataSource,
+		NewOutboundIntegrationLinearOptionsDataSource,
+		NewOutboundIntegrationLinearTeamsDataSource,
+		NewOutboundIntegrationLinearProjectsDataSource,
+		NewOutboundIntegrationLinearLabelsDataSource,
+		NewOutboundIntegrationGitHubRepositoriesDataSource,
+		NewOutboundIntegrationGitHubLabelsDataSource,
+		NewOutboundIntegrationGitLabProjectsDataSource,
+		NewOutboundIntegrationGitLabLabelsDataSource,
+		NewOutboundIntegrationSalesforceRecordTypesDataSource,
+		NewOutboundIntegrationSalesforceQueuesDataSource,
+		NewOutboundIntegrationSalesforceOptionsDataSource,
 	}
 }
 

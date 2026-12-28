@@ -46,6 +46,11 @@ type OutboundIntegrationModel struct {
 	MattermostSettings          *MattermostSettings     `tfsdk:"mattermost_settings"`
 	WebhookSettings             *WebhookSettings        `tfsdk:"webhook_settings"`
 	ServiceNowSettings          *ServiceNowSettings     `tfsdk:"servicenow_settings"`
+	JiraSettings                *JiraSettings           `tfsdk:"jira_settings"`
+	LinearSettings              *LinearSettings         `tfsdk:"linear_settings"`
+	GitHubSettings              *GitHubSettings         `tfsdk:"github_settings"`
+	GitLabSettings              *GitLabSettings         `tfsdk:"gitlab_settings"`
+	SalesforceSettings          *SalesforceSettings     `tfsdk:"salesforce_settings"`
 	HasValidConfiguration       types.Bool              `tfsdk:"has_valid_configuration"`
 	IsConnected                 types.Bool              `tfsdk:"is_connected"`
 	InstalledAt                 types.String            `tfsdk:"installed_at"`
@@ -329,6 +334,11 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 			},
 			"webhook_settings":    webhookSettingsSchema(),
 			"servicenow_settings": serviceNowSettingsSchema(),
+			"jira_settings":       jiraSettingsSchema(),
+			"linear_settings":     linearSettingsSchema(),
+			"github_settings":     gitHubSettingsSchema(),
+			"gitlab_settings":     gitLabSettingsSchema(),
+			"salesforce_settings": salesforceSettingsSchema(),
 		},
 	}
 }
@@ -468,6 +478,7 @@ func mapOutboundIntegrationResponseToModel(ctx context.Context, response *outbou
 	data.MattermostSettings = MapMattermostSettingsResponseToModel(ctx, response.MattermostSettings, data.MattermostSettings)
 	data.WebhookSettings = mapWebhookSettingsResponseToModel(response.WebhookSettings, data.WebhookSettings)
 	data.ServiceNowSettings = mapServiceNowSettingsResponseToModel(response.ServiceNowSettings, data.ServiceNowSettings)
+	mapTicketSettingsResponseToModel(response, data)
 	data.HasValidConfiguration = types.BoolPointerValue(response.HasValidConfiguration)
 	mapOutboundIntegrationConnectionToModel(response.Connection, data)
 }

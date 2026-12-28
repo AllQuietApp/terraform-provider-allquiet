@@ -21,6 +21,11 @@ type outboundIntegrationResponse struct {
 	MattermostSettings          *mattermostSettings            `json:"mattermostSettings"`
 	WebhookSettings             *webhookSettings               `json:"webhookSettings"`
 	ServiceNowSettings          *serviceNowSettings            `json:"serviceNowSettings"`
+	JiraSettings                *jiraSettings                  `json:"jiraSettings"`
+	LinearSettings              *linearSettings                `json:"linearSettings"`
+	GitHubSettings              *gitHubSettings                `json:"gitHubSettings"`
+	GitLabSettings              *gitLabSettings                `json:"gitLabSettings"`
+	SalesforceSettings          *salesforceSettings            `json:"salesforceSettings"`
 	HasValidConfiguration       *bool                          `json:"hasValidConfiguration"`
 	Connection                  *outboundIntegrationConnection `json:"connection"`
 }
@@ -50,6 +55,11 @@ type outboundIntegrationCreateRequest struct {
 	MattermostSettings          *mattermostSettings     `json:"mattermostSettings"`
 	WebhookSettings             *webhookSettings        `json:"webhookSettings,omitempty"`
 	ServiceNowSettings          *serviceNowSettings     `json:"serviceNowSettings,omitempty"`
+	JiraSettings                *jiraSettings           `json:"jiraSettings,omitempty"`
+	LinearSettings              *linearSettings         `json:"linearSettings,omitempty"`
+	GitHubSettings              *gitHubSettings         `json:"gitHubSettings,omitempty"`
+	GitLabSettings              *gitLabSettings         `json:"gitLabSettings,omitempty"`
+	SalesforceSettings          *salesforceSettings     `json:"salesforceSettings,omitempty"`
 }
 
 func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outboundIntegrationCreateRequest {
@@ -65,6 +75,11 @@ func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outbou
 		MattermostSettings:          MapMattermostSettingsToRequest(plan.MattermostSettings),
 		WebhookSettings:             mapWebhookSettingsToRequest(plan.WebhookSettings),
 		ServiceNowSettings:          mapServiceNowSettingsToRequest(plan.ServiceNowSettings),
+		JiraSettings:                mapJiraSettingsToRequest(plan.JiraSettings),
+		LinearSettings:              mapLinearSettingsToRequest(plan.LinearSettings),
+		GitHubSettings:              mapGitHubSettingsToRequest(plan.GitHubSettings),
+		GitLabSettings:              mapGitLabSettingsToRequest(plan.GitLabSettings),
+		SalesforceSettings:          mapSalesforceSettingsToRequest(plan.SalesforceSettings),
 	}
 }
 func (c *AllQuietAPIClient) CreateOutboundIntegrationResource(ctx context.Context, data *OutboundIntegrationModel) (*outboundIntegrationResponse, error) {
