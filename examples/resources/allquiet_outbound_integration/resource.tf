@@ -215,6 +215,8 @@ resource "allquiet_outbound_integration" "mattermost_with_dedicated_channel" {
   mattermost_settings = {
     send_incidents_to_mattermost     = true
     create_incidents_from_mattermost = false
+    base_url                         = "https://mattermost.com"
+    selected_team_id                 = "h9c4x7m2kq8w3n5t6r1yb0zdfa"
 
     dedicated_channel = {
       is_enabled               = true

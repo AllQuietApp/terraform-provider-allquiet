@@ -12,6 +12,8 @@ func testAccMattermostSettingsConfig(dedicatedChannel string) string {
 	return testAccOutboundIntegrationSettingsConfig("mattermost", "Mattermost", "mattermost_settings", `
     send_incidents_to_mattermost     = true
     create_incidents_from_mattermost = false
+    base_url                         = "https://mattermost.com"
+    selected_team_id                 = "h9c4x7m2kq8w3n5t6r1yb0zdfa"
 `+dedicatedChannel) + `
 data "allquiet_outbound_integration" "mattermost" {
   id = allquiet_outbound_integration.mattermost.id
@@ -196,7 +198,7 @@ resource "allquiet_outbound_integration" "mattermost" {
   mattermost_settings = {
     send_incidents_to_mattermost     = true
     create_incidents_from_mattermost = false
-    base_url                         = "https://mattermost.example"
+    base_url                         = "https://mattermost.com"
     selected_team_id                 = "h9c4x7m2kq8w3n5t6r1yb0zdfa"
     selected_channel_ids             = ["m4n7b2v9c1x6z3l8k5j0h2g4fd"]
   }
