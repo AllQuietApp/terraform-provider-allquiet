@@ -204,6 +204,11 @@ func (p *AllQuietProvider) DataSources(ctx context.Context) []func() datasource.
 		NewTimeZonesDataSource,
 		NewIpAddressesDataSource,
 		NewApiKeyDataSource,
+		NewOutboundIntegrationConfluenceSitesDataSource,
+		NewOutboundIntegrationConfluenceSpacesDataSource,
+		NewOutboundIntegrationConfluencePagesDataSource,
+		NewOutboundIntegrationNotionPagesDataSource,
+		NewOutboundIntegrationGoogleDriveFoldersDataSource,
 	}
 }
 

@@ -21,6 +21,10 @@ type outboundIntegrationResponse struct {
 	MattermostSettings          *mattermostSettings            `json:"mattermostSettings"`
 	WebhookSettings             *webhookSettings               `json:"webhookSettings"`
 	ServiceNowSettings          *serviceNowSettings            `json:"serviceNowSettings"`
+	ConfluenceSettings          *confluenceSettings            `json:"confluenceSettings"`
+	NotionSettings              *notionSettings                `json:"notionSettings"`
+	GoogleDocsSettings          *driveFolderSettings           `json:"googleDocsSettings"`
+	GoogleSheetsSettings        *driveFolderSettings           `json:"googleSheetsSettings"`
 	HasValidConfiguration       *bool                          `json:"hasValidConfiguration"`
 	Connection                  *outboundIntegrationConnection `json:"connection"`
 }
@@ -50,6 +54,10 @@ type outboundIntegrationCreateRequest struct {
 	MattermostSettings          *mattermostSettings     `json:"mattermostSettings"`
 	WebhookSettings             *webhookSettings        `json:"webhookSettings,omitempty"`
 	ServiceNowSettings          *serviceNowSettings     `json:"serviceNowSettings,omitempty"`
+	ConfluenceSettings          *confluenceSettings     `json:"confluenceSettings,omitempty"`
+	NotionSettings              *notionSettings         `json:"notionSettings,omitempty"`
+	GoogleDocsSettings          *driveFolderSettings    `json:"googleDocsSettings,omitempty"`
+	GoogleSheetsSettings        *driveFolderSettings    `json:"googleSheetsSettings,omitempty"`
 }
 
 func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outboundIntegrationCreateRequest {
@@ -65,6 +73,10 @@ func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outbou
 		MattermostSettings:          MapMattermostSettingsToRequest(plan.MattermostSettings),
 		WebhookSettings:             mapWebhookSettingsToRequest(plan.WebhookSettings),
 		ServiceNowSettings:          mapServiceNowSettingsToRequest(plan.ServiceNowSettings),
+		ConfluenceSettings:          mapConfluenceSettingsToRequest(plan.ConfluenceSettings),
+		NotionSettings:              mapNotionSettingsToRequest(plan.NotionSettings),
+		GoogleDocsSettings:          mapGoogleDriveFolderSettingsToRequest(plan.GoogleDocsSettings),
+		GoogleSheetsSettings:        mapGoogleDriveFolderSettingsToRequest(plan.GoogleSheetsSettings),
 	}
 }
 func (c *AllQuietAPIClient) CreateOutboundIntegrationResource(ctx context.Context, data *OutboundIntegrationModel) (*outboundIntegrationResponse, error) {

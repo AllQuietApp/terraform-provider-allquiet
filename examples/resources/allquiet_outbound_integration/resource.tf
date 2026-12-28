@@ -205,3 +205,47 @@ resource "allquiet_outbound_integration" "servicenow" {
     severity_for_minor          = "3"
   }
 }
+
+# Where the document integrations write. Connect each of them in the web app; the ids come from there
+# or from the data sources allquiet_outbound_integration_confluence_*, _notion_pages and _google_drive_folders.
+resource "allquiet_outbound_integration" "confluence" {
+  display_name = "My Confluence Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Confluence"
+
+  confluence_settings = {
+    cloud_id = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+    space_id = "98306"
+    page_id  = "131174"
+  }
+}
+
+resource "allquiet_outbound_integration" "notion_with_page" {
+  display_name = "My Notion Integration (With Page)"
+  team_id      = allquiet_team.root.id
+  type         = "Notion"
+
+  notion_settings = {
+    page_id = "7d0f3c1e-5b7a-4c7e-9a43-1f2e3d4c5b6a"
+  }
+}
+
+resource "allquiet_outbound_integration" "google_docs" {
+  display_name = "My Google Docs Integration"
+  team_id      = allquiet_team.root.id
+  type         = "GoogleDocs"
+
+  google_docs_settings = {
+    drive_folder_id = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+  }
+}
+
+resource "allquiet_outbound_integration" "google_sheets" {
+  display_name = "My Google Sheets Integration"
+  team_id      = allquiet_team.root.id
+  type         = "GoogleSheets"
+
+  google_sheets_settings = {
+    drive_folder_id = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+  }
+}

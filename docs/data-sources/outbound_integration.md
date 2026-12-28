@@ -37,19 +37,49 @@ output "slack_is_connected" {
 ### Read-Only
 
 - `anonymize_outbound_logs` (Boolean) If true, the logs of the requests to the provider hold no content of the incident. When not set, the value in All Quiet stays as it is.
+- `confluence_settings` (Attributes) Where a Confluence integration creates its pages. Only applicable when type is 'Confluence'. The integration is connected to Confluence in the web app; the data sources `allquiet_outbound_integration_confluence_sites`, `allquiet_outbound_integration_confluence_spaces` and `allquiet_outbound_integration_confluence_pages` list what a connected integration can write to. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--confluence_settings))
 - `connected_account_id` (String) The provider's id of the connected account, for example the Slack workspace id. Not set for providers that report none.
 - `connected_account_name` (String) The provider's name of the connected account, for example the Slack workspace name. Not set for providers that report none.
 - `connected_account_url` (String) The address of the connected account where it is specific to the customer, for example the Salesforce instance URL.
+- `google_docs_settings` (Attributes) Where a Google Docs integration creates its files. Only applicable when type is 'GoogleDocs'. The integration is connected to a Google account in the web app; the data source `allquiet_outbound_integration_google_drive_folders` lists the folders a connected integration can write to. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--google_docs_settings))
+- `google_sheets_settings` (Attributes) Where a Google Sheets integration creates its files. Only applicable when type is 'GoogleSheets'. The integration is connected to a Google account in the web app; the data source `allquiet_outbound_integration_google_drive_folders` lists the folders a connected integration can write to. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--google_sheets_settings))
 - `has_valid_configuration` (Boolean) Whether the integration is configured completely enough to deliver. `false`, for example, while a type that needs a connection is not connected yet.
 - `installed_at` (String) When the connection to the provider was made (RFC3339 format). Not set while the integration is not connected.
 - `is_connected` (Boolean) Whether All Quiet is connected to the provider, for example to the Slack workspace. Terraform cannot make the connection: an administrator makes it in the All Quiet web app or with a one-time link from the Public API, and the next refresh shows it. Not set for types that need no connection.
 - `mattermost_settings` (Attributes) Mattermost-specific settings for the integration. Only applicable when type is 'Mattermost'. (see [below for nested schema](#nestedatt--mattermost_settings))
+- `notion_settings` (Attributes) Where a Notion integration creates its pages. Only applicable when type is 'Notion'. The integration is connected to Notion in the web app; the data source `allquiet_outbound_integration_notion_pages` lists the pages a connected integration can write to. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--notion_settings))
 - `servicenow_settings` (Attributes) Connection and field mapping of a ServiceNow integration. Only applicable when type is 'ServiceNow'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--servicenow_settings))
 - `skip_updating_after_forwarding` (Boolean) If true, the integration will not trigger on updates, once it has been forwarded.
 - `slack_settings` (Attributes) Slack-specific settings for the integration. Only applicable when type is 'Slack'. (see [below for nested schema](#nestedatt--slack_settings))
 - `team_connection_settings` (Attributes) The team connection settings for the integration (see [below for nested schema](#nestedatt--team_connection_settings))
 - `triggers_only_on_forwarded` (Boolean) If true, the integration will only trigger once explicitly forwarded.
 - `webhook_settings` (Attributes) The request a webhook integration sends. Only applicable when type is 'Webhook'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. After an import the block is empty until the next apply sets it from your configuration. (see [below for nested schema](#nestedatt--webhook_settings))
+
+<a id="nestedatt--confluence_settings"></a>
+### Nested Schema for `confluence_settings`
+
+Read-Only:
+
+- `cloud_id` (String) The id of the Confluence site.
+- `page_id` (String) The id of the page below which the pages are created.
+- `space_id` (String) The id of the space in that site.
+
+
+<a id="nestedatt--google_docs_settings"></a>
+### Nested Schema for `google_docs_settings`
+
+Read-Only:
+
+- `drive_folder_id` (String) The id of the Google Drive folder the files are created in.
+
+
+<a id="nestedatt--google_sheets_settings"></a>
+### Nested Schema for `google_sheets_settings`
+
+Read-Only:
+
+- `drive_folder_id` (String) The id of the Google Drive folder the files are created in.
+
 
 <a id="nestedatt--mattermost_settings"></a>
 ### Nested Schema for `mattermost_settings`
@@ -76,6 +106,14 @@ Read-Only:
 - `selected_channel_ids_minor` (List of String) Mattermost channel IDs for minor severity. Set to an empty list to disable notifications for this severity.
 - `selected_channel_ids_warning` (List of String) Mattermost channel IDs for warning severity. Set to an empty list to disable notifications for this severity.
 
+
+
+<a id="nestedatt--notion_settings"></a>
+### Nested Schema for `notion_settings`
+
+Read-Only:
+
+- `page_id` (String) The id of the Notion page below which the pages are created, as a UUID with hyphens, for example `7d0f3c1e-5b7a-4c7e-9a43-1f2e3d4c5b6a`.
 
 
 <a id="nestedatt--servicenow_settings"></a>
