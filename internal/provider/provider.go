@@ -209,6 +209,11 @@ func (p *AllQuietProvider) DataSources(ctx context.Context) []func() datasource.
 		NewOutboundIntegrationMattermostTeamsDataSource,
 		NewOutboundIntegrationMattermostChannelsDataSource,
 		NewOutboundIntegrationTeamsInstallationDataSource,
+		NewOutboundIntegrationConfluenceSitesDataSource,
+		NewOutboundIntegrationConfluenceSpacesDataSource,
+		NewOutboundIntegrationConfluencePagesDataSource,
+		NewOutboundIntegrationNotionPagesDataSource,
+		NewOutboundIntegrationGoogleDriveFoldersDataSource,
 	}
 }
 

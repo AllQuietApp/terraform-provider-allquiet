@@ -48,6 +48,10 @@ type OutboundIntegrationModel struct {
 	ServiceNowSettings          *ServiceNowSettings     `tfsdk:"servicenow_settings"`
 	DiscordSettings             *DiscordSettings        `tfsdk:"discord_settings"`
 	TeamsSettings               *TeamsSettings          `tfsdk:"teams_settings"`
+	ConfluenceSettings          *ConfluenceSettings     `tfsdk:"confluence_settings"`
+	NotionSettings              *NotionSettings         `tfsdk:"notion_settings"`
+	GoogleDocsSettings          *DriveFolderSettings    `tfsdk:"google_docs_settings"`
+	GoogleSheetsSettings        *DriveFolderSettings    `tfsdk:"google_sheets_settings"`
 	HasValidConfiguration       types.Bool              `tfsdk:"has_valid_configuration"`
 	IsConnected                 types.Bool              `tfsdk:"is_connected"`
 	InstalledAt                 types.String            `tfsdk:"installed_at"`
@@ -334,6 +338,11 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 			"servicenow_settings": serviceNowSettingsSchema(),
 			"discord_settings":    discordSettingsSchema(),
 			"teams_settings":      teamsSettingsSchema(),
+
+			"confluence_settings":    confluenceSettingsSchema(),
+			"notion_settings":        notionSettingsSchema(),
+			"google_docs_settings":   googleDriveFolderSettingsSchema("Google Docs", "GoogleDocs"),
+			"google_sheets_settings": googleDriveFolderSettingsSchema("Google Sheets", "GoogleSheets"),
 		},
 	}
 }
@@ -475,6 +484,7 @@ func mapOutboundIntegrationResponseToModel(ctx context.Context, response *outbou
 	data.WebhookSettings = mapWebhookSettingsResponseToModel(response.WebhookSettings, data.WebhookSettings)
 	data.ServiceNowSettings = mapServiceNowSettingsResponseToModel(response.ServiceNowSettings, data.ServiceNowSettings)
 	mapChatSettingsResponseToModel(ctx, response, data, priorMattermostSettings)
+	mapDocumentSettingsResponseToModel(response, data)
 	data.HasValidConfiguration = types.BoolPointerValue(response.HasValidConfiguration)
 	mapOutboundIntegrationConnectionToModel(response.Connection, data)
 }
