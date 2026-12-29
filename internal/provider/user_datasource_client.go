@@ -22,6 +22,8 @@ type userDataSourceResponse struct {
 	IsProvisioned      *bool   `json:"isProvisioned"`
 	ProvisioningSource *string `json:"provisioningSource"`
 	// ALL-3246 end
+
+	NotificationSettings *userOnCallRemindersResponse `json:"notificationSettings"`
 }
 
 func (c *AllQuietAPIClient) GetUserDataSource(ctx context.Context, userDataSource *UserDataSourceModel, diagnostics *diag.Diagnostics) (*userDataSourceResponse, error) {

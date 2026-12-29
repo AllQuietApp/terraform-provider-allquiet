@@ -12,14 +12,17 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
@@ -64,6 +67,72 @@ type UserModel struct {
 	IsProvisioned      types.Bool   `tfsdk:"is_provisioned"`
 	ProvisioningSource types.String `tfsdk:"provisioning_source"`
 	// ALL-3246 end
+	OnCallReminder     types.Bool `tfsdk:"on_call_reminder"`
+	OnCallReminderPush types.Bool `tfsdk:"on_call_reminder_push"`
+}
+
+const userOnCallReminderLeftOutDescription = " If you leave this out, a new user gets the reminder and an existing user keeps what is stored, including a choice the user made in the web app or the mobile app. Removing the attribute from the configuration therefore keeps the stored value as well."
+
+// UseStateForUnknown does nothing while the state holds no value, which is the case when All Quiet does not show
+// the reminders to the API key. Terraform would then plan a left-out reminder as unknown with every other change.
+type onCallReminderStaysEmptyWhileNoneIsShown struct{}
+
+func (onCallReminderStaysEmptyWhileNoneIsShown) Description(_ context.Context) string {
+	return "Left out, a reminder that All Quiet does not show stays empty."
+}
+
+func (m onCallReminderStaysEmptyWhileNoneIsShown) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (onCallReminderStaysEmptyWhileNoneIsShown) PlanModifyBool(_ context.Context, req planmodifier.BoolRequest, resp *planmodifier.BoolResponse) {
+	userIsBeingCreated := req.State.Raw.IsNull()
+	if userIsBeingCreated || !req.ConfigValue.IsNull() || !resp.PlanValue.IsUnknown() || !req.StateValue.IsNull() {
+		return
+	}
+
+	resp.PlanValue = types.BoolNull()
+}
+
+func userOnCallReminderSchemaAttribute(description string) schema.BoolAttribute {
+	return schema.BoolAttribute{
+		MarkdownDescription: description + userOnCallReminderLeftOutDescription,
+		Optional:            true,
+		Computed:            true,
+		PlanModifiers: []planmodifier.Bool{
+			boolplanmodifier.UseStateForUnknown(),
+			onCallReminderStaysEmptyWhileNoneIsShown{},
+		},
+	}
+}
+
+// A left-out reminder is planned with the value of the state. Sending that value would overwrite a choice the user
+// made after the last refresh, so the request holds only what the configuration names.
+func keepOnlyTheConfiguredOnCallReminders(ctx context.Context, config tfsdk.Config, plan *UserModel) diag.Diagnostics {
+	var diagnostics diag.Diagnostics
+	var onCallReminder, onCallReminderPush types.Bool
+	diagnostics.Append(config.GetAttribute(ctx, path.Root("on_call_reminder"), &onCallReminder)...)
+	diagnostics.Append(config.GetAttribute(ctx, path.Root("on_call_reminder_push"), &onCallReminderPush)...)
+	if diagnostics.HasError() {
+		return diagnostics
+	}
+	if onCallReminder.IsNull() {
+		plan.OnCallReminder = types.BoolNull()
+	}
+	if onCallReminderPush.IsNull() {
+		plan.OnCallReminderPush = types.BoolNull()
+	}
+	return diagnostics
+}
+
+func mapUserOnCallRemindersResponseToModel(response *userOnCallRemindersResponse, data *UserModel) {
+	if response == nil {
+		data.OnCallReminder = types.BoolNull()
+		data.OnCallReminderPush = types.BoolNull()
+		return
+	}
+	data.OnCallReminder = types.BoolValue(response.OnCallReminder)
+	data.OnCallReminderPush = types.BoolValue(response.OnCallReminderPush)
 }
 
 type IncidentNotificationSettingsModel struct {
@@ -277,6 +346,8 @@ func (r *User) Schema(ctx context.Context, req resource.SchemaRequest, resp *res
 					},
 				},
 			},
+			"on_call_reminder":      userOnCallReminderSchemaAttribute("If true, All Quiet reminds the user by email before an on-call shift starts."),
+			"on_call_reminder_push": userOnCallReminderSchemaAttribute("If true, All Quiet reminds the user with a push notification of the mobile app before an on-call shift starts."),
 		},
 	}
 }
@@ -362,6 +433,11 @@ func (r *User) Create(ctx context.Context, req resource.CreateRequest, resp *res
 		return
 	}
 
+	resp.Diagnostics.Append(keepOnlyTheConfiguredOnCallReminders(ctx, req.Config, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	userResponse, err := r.client.CreateUserResource(ctx, &data, &resp.Diagnostics)
 	if err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create user resource, got error: %s", err))
@@ -406,6 +482,11 @@ func (r *User) Update(ctx context.Context, req resource.UpdateRequest, resp *res
 	// Read Terraform plan data into the model
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
 
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(keepOnlyTheConfiguredOnCallReminders(ctx, req.Config, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -458,6 +539,7 @@ func mapUserResponseToModel(response *userResponse, data *UserModel) {
 	}
 	data.TimeZoneId = types.StringValue(response.TimeZoneId)
 	data.DisableWeeklyIncidentEngagementReport = types.BoolValue(response.DisableWeeklyIncidentEngagementReport)
+	mapUserOnCallRemindersResponseToModel(response.NotificationSettings, data)
 
 	// ALL-3246 begin
 	data.EmailConfirmed = types.BoolPointerValue(response.EmailConfirmed)

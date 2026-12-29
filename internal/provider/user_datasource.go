@@ -38,6 +38,9 @@ type UserDataSourceModel struct {
 	IsProvisioned      types.Bool   `tfsdk:"is_provisioned"`
 	ProvisioningSource types.String `tfsdk:"provisioning_source"`
 	// ALL-3246 end
+
+	OnCallReminder     types.Bool `tfsdk:"on_call_reminder"`
+	OnCallReminderPush types.Bool `tfsdk:"on_call_reminder_push"`
 }
 
 func (d *UserDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -89,6 +92,14 @@ func (d *UserDataSource) Schema(ctx context.Context, req datasource.SchemaReques
 				Computed:            true,
 			},
 			// ALL-3246 end
+			"on_call_reminder": schema.BoolAttribute{
+				MarkdownDescription: "If true, All Quiet reminds the user by email before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key: an organization API key reads them, a personal access token only those of its own user.",
+				Computed:            true,
+			},
+			"on_call_reminder_push": schema.BoolAttribute{
+				MarkdownDescription: "If true, All Quiet reminds the user with a push notification of the mobile app before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key: an organization API key reads them, a personal access token only those of its own user.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -153,4 +164,11 @@ func mapUserResponseToDataSourceModel(userResponse *userDataSourceResponse, data
 	data.IsProvisioned = types.BoolPointerValue(userResponse.IsProvisioned)
 	data.ProvisioningSource = types.StringPointerValue(userResponse.ProvisioningSource)
 	// ALL-3246 end
+	if userResponse.NotificationSettings != nil {
+		data.OnCallReminder = types.BoolValue(userResponse.NotificationSettings.OnCallReminder)
+		data.OnCallReminderPush = types.BoolValue(userResponse.NotificationSettings.OnCallReminderPush)
+	} else {
+		data.OnCallReminder = types.BoolNull()
+		data.OnCallReminderPush = types.BoolNull()
+	}
 }
