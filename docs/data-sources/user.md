@@ -29,14 +29,17 @@ output "on_call_reminder_by_email" {
 
 ### Optional
 
-- `display_name` (String) Display name of the user to look up
+- `display_name` (String) Display name of the user to look up, used when `email` is not set. It must be the whole name, in the same upper and lower case. Only users that your organization provisioned (with Terraform, the Public API or SCIM) are found by name, and the lookup fails when several of them have this name.
 - `email` (String) Email address of the user to look up
 - `scim_external_id` (String) If the user was provisioned by SCIM, this is the SCIM external ID of the user to look up
 
 ### Read-Only
 
+- `email_confirmed` (Boolean) Whether the user has confirmed the email address. A user that Terraform creates starts unconfirmed, and the next refresh shows the confirmation. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
 - `id` (String) User ID
+- `is_provisioned` (Boolean) Whether an organization provisioned the user (with Terraform, the Public API or SCIM), as opposed to a user who signed up. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
 - `on_call_reminder` (Boolean) If true, All Quiet reminds the user by email before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key: an organization API key reads them, a personal access token only those of its own user.
 - `on_call_reminder_push` (Boolean) If true, All Quiet reminds the user with a push notification of the mobile app before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key: an organization API key reads them, a personal access token only those of its own user.
 - `phone_number` (String, Sensitive) Phone number of the user
+- `provisioning_source` (String) What provisioned the user, for example `Terraform`. Not set for a user who signed up. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
 - `time_zone_id` (String) The timezone id of the user

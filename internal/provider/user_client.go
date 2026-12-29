@@ -20,7 +20,12 @@ type userResponse struct {
 	TimeZoneId                            string                                `json:"timeZoneId"`
 	DisableWeeklyIncidentEngagementReport bool                                  `json:"disableWeeklyIncidentEngagementReport"`
 	IncidentNotificationSettings          *incidentNotificationSettingsResponse `json:"incidentNotificationSettings"`
-	NotificationSettings                  *userOnCallRemindersResponse          `json:"notificationSettings"`
+	// ALL-3246 begin
+	EmailConfirmed     *bool   `json:"emailConfirmed"`
+	IsProvisioned      *bool   `json:"isProvisioned"`
+	ProvisioningSource *string `json:"provisioningSource"`
+	// ALL-3246 end
+	NotificationSettings *userOnCallRemindersResponse `json:"notificationSettings"`
 }
 
 // All Quiet returns the agreements to mail from All Quiet beside the two reminders. The provider reads and sends

@@ -25,3 +25,8 @@ resource "allquiet_team" "berlin" {
   provider     = allquiet.europe
   display_name = "Berlin"
 }
+
+# What All Quiet reports about the organization
+output "europe_belongs_to" {
+  value = allquiet_organization.europe.root_organization_display_name
+}

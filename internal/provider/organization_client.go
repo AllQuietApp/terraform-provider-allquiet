@@ -12,6 +12,13 @@ type organizationResponse struct {
 	Id                 string  `json:"id"`
 	DisplayName        string  `json:"displayName"`
 	RootOrganizationId *string `json:"rootOrganizationId"`
+	IsRootOrganization bool    `json:"isRootOrganization"`
+	RootOrganization   *struct {
+		DisplayName *string `json:"displayName"`
+	} `json:"rootOrganization"`
+	BillableUserId *string `json:"billableUserId"`
+	CreatedAt      *string `json:"createdAt"`
+	UpdatedAt      *string `json:"updatedAt"`
 }
 
 type organizationRequest struct {
