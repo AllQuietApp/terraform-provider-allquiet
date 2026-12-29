@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -41,6 +42,7 @@ type RoutingModel struct {
 	Id                     types.String            `tfsdk:"id"`
 	DisplayName            types.String            `tfsdk:"display_name"`
 	TeamId                 types.String            `tfsdk:"team_id"`
+	SortOrder              types.Int64             `tfsdk:"sort_order"`
 	Rules                  []RoutingRuleModel      `tfsdk:"rules"`
 	TeamConnectionSettings *TeamConnectionSettings `tfsdk:"team_connection_settings"`
 }
@@ -118,6 +120,32 @@ type ScheduleModel struct {
 	DaysOfWeek types.List   `tfsdk:"days_of_week"`
 }
 
+const (
+	routingSortOrderMin int64 = -1_000_000
+	routingSortOrderMax int64 = 1_000_000
+)
+
+// UseStateForUnknown does nothing while the state holds no value. Terraform would then plan a left-out sort_order
+// of a routing without a number as unknown with every other change of the routing.
+type sortOrderStaysEmptyWhileNoneIsStored struct{}
+
+func (sortOrderStaysEmptyWhileNoneIsStored) Description(_ context.Context) string {
+	return "Left out, a routing that has no number stays without one."
+}
+
+func (m sortOrderStaysEmptyWhileNoneIsStored) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (sortOrderStaysEmptyWhileNoneIsStored) PlanModifyInt64(_ context.Context, req planmodifier.Int64Request, resp *planmodifier.Int64Response) {
+	routingIsBeingCreated := req.State.Raw.IsNull()
+	if routingIsBeingCreated || !req.ConfigValue.IsNull() || !resp.PlanValue.IsUnknown() || !req.StateValue.IsNull() {
+		return
+	}
+
+	resp.PlanValue = types.Int64Null()
+}
+
 func (r *Routing) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_routing"
 }
@@ -142,6 +170,16 @@ func (r *Routing) Schema(ctx context.Context, req resource.SchemaRequest, resp *
 			"team_id": schema.StringAttribute{
 				MarkdownDescription: "The team id of the routing",
 				Required:            true,
+			},
+			"sort_order": schema.Int64Attribute{
+				MarkdownDescription: "Position of the routing in the order in which All Quiet evaluates the routings of an incident: lowest number first, between " + fmt.Sprint(routingSortOrderMin) + " and " + fmt.Sprint(routingSortOrderMax) + ". Two routings may have the same number; they are evaluated by display name, then by id. A routing without a number comes last, after every routing that has one. If you leave this out, a new routing gets no number and an existing routing keeps the number it has, including one that was set in the web app. Removing the attribute from the configuration therefore keeps the number as well.",
+				Optional:            true,
+				Computed:            true,
+				Validators:          []validator.Int64{int64validator.Between(routingSortOrderMin, routingSortOrderMax)},
+				PlanModifiers: []planmodifier.Int64{
+					int64planmodifier.UseStateForUnknown(),
+					sortOrderStaysEmptyWhileNoneIsStored{},
+				},
 			},
 			"rules": schema.ListNestedAttribute{
 				Optional: true,
@@ -579,6 +617,7 @@ func mapRoutingResponseToModel(ctx context.Context, response *routingResponse, d
 	data.Id = types.StringValue(response.Id)
 	data.DisplayName = types.StringValue(response.DisplayName)
 	data.TeamId = types.StringValue(response.TeamId)
+	data.SortOrder = types.Int64PointerValue(response.SortOrder)
 	data.Rules = mapRoutingRuleResponseToModel(ctx, response.Rules)
 	data.TeamConnectionSettings = MapTeamConnectionSettingsResponseToModel(ctx, response.TeamConnectionSettings)
 }

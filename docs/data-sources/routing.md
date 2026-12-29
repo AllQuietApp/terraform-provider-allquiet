@@ -31,6 +31,7 @@ data "allquiet_routing" "root" {
 ### Read-Only
 
 - `rules` (Attributes List) (see [below for nested schema](#nestedatt--rules))
+- `sort_order` (Number) Position of the routing in the order in which All Quiet evaluates the routings of an incident: lowest number first, between -1000000 and 1000000. Two routings may have the same number; they are evaluated by display name, then by id. A routing without a number comes last, after every routing that has one. If you leave this out, a new routing gets no number and an existing routing keeps the number it has, including one that was set in the web app. Removing the attribute from the configuration therefore keeps the number as well.
 - `team_connection_settings` (Attributes) The team connection settings for the routing (see [below for nested schema](#nestedatt--team_connection_settings))
 
 <a id="nestedatt--rules"></a>

@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 type routingResponse struct {
 	Id                     string                  `json:"id"`
 	DisplayName            string                  `json:"displayName"`
 	TeamId                 string                  `json:"teamId"`
+	SortOrder              *int64                  `json:"sortOrder"`
 	Rules                  []routingRule           `json:"rules"`
 	TeamConnectionSettings *teamConnectionSettings `json:"teamConnectionSettings"`
 }
@@ -80,6 +83,7 @@ type routingRuleChannels struct {
 type routingCreateRequest struct {
 	DisplayName            string                  `json:"displayName"`
 	TeamId                 string                  `json:"teamId"`
+	SortOrder              *int64                  `json:"sortOrder,omitempty"`
 	Rules                  []routingRule           `json:"rules"`
 	TeamConnectionSettings *teamConnectionSettings `json:"teamConnectionSettings"`
 }
@@ -99,9 +103,19 @@ func mapRoutingCreateRequest(plan *RoutingModel) *routingCreateRequest {
 	return &routingCreateRequest{
 		DisplayName:            plan.DisplayName.ValueString(),
 		TeamId:                 plan.TeamId.ValueString(),
+		SortOrder:              configuredSortOrder(plan.SortOrder),
 		Rules:                  mapRoutingRules(plan.Rules),
 		TeamConnectionSettings: MapTeamConnectionSettingsToRequest(plan.TeamConnectionSettings),
 	}
+}
+
+// All Quiet keeps the stored number when a request has none. Unknown is what Terraform plans for a new routing
+// whose configuration leaves the number out.
+func configuredSortOrder(sortOrder types.Int64) *int64 {
+	if sortOrder.IsUnknown() {
+		return nil
+	}
+	return sortOrder.ValueInt64Pointer()
 }
 
 func mapRoutingRules(rules []RoutingRuleModel) []routingRule {

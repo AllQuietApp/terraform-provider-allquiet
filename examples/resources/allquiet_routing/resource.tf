@@ -362,3 +362,38 @@ resource "allquiet_routing" "example_14" {
     },
   ]
 }
+
+# The position of a routing in the order in which All Quiet evaluates the routings of an incident: lowest
+# number first. Two routings may have the same number; they are evaluated by display name. A routing
+# without sort_order keeps the number it has in All Quiet, and one that has none comes last.
+resource "allquiet_routing" "example_15" {
+  team_id      = allquiet_team.root.id
+  display_name = "Discard minor incidents before any other routing"
+  sort_order   = -10
+  rules = [
+    {
+      conditions = {
+        severities = ["Minor"]
+      },
+      actions = {
+        discard = true
+      }
+    },
+  ]
+}
+
+resource "allquiet_routing" "example_16" {
+  team_id      = allquiet_team.root.id
+  display_name = "Assign what is left to the infrastructure team"
+  sort_order   = 100
+  rules = [
+    {
+      conditions = {
+        statuses = ["Open"]
+      },
+      actions = {
+        assign_to_teams = [allquiet_team.infrastructure.id]
+      }
+    },
+  ]
+}

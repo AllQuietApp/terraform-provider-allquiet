@@ -86,7 +86,7 @@ func TestAccUpgrade_AnUnchangedConfigurationPlansNoChange(t *testing.T) {
 		{"allquiet_outbound_integration", func(t *testing.T) string {
 			return withoutTheSettingsOfWebhookAndServiceNow(t, testAccOutboundIntegrationResourceExample())
 		}},
-		{"allquiet_routing", func(*testing.T) string { return testAccRoutingResourceExample() }},
+		{"allquiet_routing", func(t *testing.T) string { return withoutTheSortOrder(t, testAccRoutingResourceExample()) }},
 		{"allquiet_service", func(*testing.T) string { return testAccServiceResourceExample() }},
 		{"allquiet_status_page", func(*testing.T) string { return testAccStatusPageResourceExample() }},
 	}
