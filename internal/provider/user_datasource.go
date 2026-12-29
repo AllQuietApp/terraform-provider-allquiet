@@ -62,7 +62,7 @@ func (d *UserDataSource) Schema(ctx context.Context, req datasource.SchemaReques
 				Optional:            true,
 			},
 			"display_name": schema.StringAttribute{
-				MarkdownDescription: "Display name of the user to look up, used when `email` is not set. It must be the whole name, in the same upper and lower case. Only users that your organization provisioned (with Terraform, the Public API or SCIM) are found by name, and the lookup fails when several of them have this name.",
+				MarkdownDescription: "Display name of the user to look up, used when `email` is not set. It must be the whole name, in the same upper and lower case. Only users that your organization provisioned (with Terraform, the Public API or SCIM) are found by name, and the lookup fails when several of them have this name. A display name is not unique and its holder can change it, so the same name can later lead to another user: where the result decides who gets access, a membership or a role for example, look the user up by `email` or use the id.",
 				Optional:            true,
 			},
 			"scim_external_id": schema.StringAttribute{

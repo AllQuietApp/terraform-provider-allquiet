@@ -9,6 +9,7 @@ UPGRADE NOTES:
 * After an import these attributes are empty until the next apply sets them from your configuration.
 * Attributes that are new in this version are managed by Terraform from now on. If one of them was set in the web app on a resource that Terraform manages, the first plan after the upgrade shows it as a change, and applying resets it. The upgrade guide lists them.
 * data-source/allquiet_on_call_overrides: exactly one of `user_id` and `team_id` must be set. A data source that sets neither, which never listed an override, now fails the plan with that message. (ALL-3244)
+* data-source/allquiet_users: the users are ordered by display name, then id. Before, All Quiet returned them in no fixed order. A configuration that takes a user by its position, such as `users[0]`, may get another user after the upgrade: select the user by email or id instead. (ALL-3246)
 
 NOTES:
 
