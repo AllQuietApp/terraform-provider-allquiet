@@ -73,7 +73,7 @@ func (c *AllQuietAPIClient) DeleteTeamMembershipResource(ctx context.Context, id
 
 func (c *AllQuietAPIClient) UpdateTeamMembershipResource(ctx context.Context, id string, data *TeamMembershipModel) (*teamMembershipResponse, error) {
 	reqBody := mapTeamMembershipCreateRequest(data)
-	reqBody.UserId, reqBody.Email = data.UserId.ValueStringPointer(), nil
+	reqBody.UserId, reqBody.Email = updateMember(data.UserId, data.Email)
 
 	url := fmt.Sprintf("/team-membership/%s", url.PathEscape(id))
 	httpResp, err := c.put(ctx, url, reqBody)

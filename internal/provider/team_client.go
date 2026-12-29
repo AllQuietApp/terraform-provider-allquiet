@@ -12,6 +12,7 @@ import (
 
 type teamResponse struct {
 	Id                               string
+	OrganizationId                   *string
 	DisplayName                      string
 	TimeZoneId                       string
 	IncidentEngagementReportSettings *incidentEngagementReportSettings

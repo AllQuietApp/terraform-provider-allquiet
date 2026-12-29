@@ -43,7 +43,7 @@ func (d *TeamMembershipsDataSource) Metadata(ctx context.Context, req datasource
 func (d *TeamMembershipsDataSource) Schema(ctx context.Context, req datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		MarkdownDescription: "Team membership data source",
+		MarkdownDescription: "The memberships of teams. An invitation that was sent to an email address and is not accepted yet is listed with `email` and without `user_id`.",
 		Attributes: map[string]schema.Attribute{
 			"user_id": schema.StringAttribute{
 				MarkdownDescription: "ID of the user to filter by",
@@ -68,7 +68,11 @@ func (d *TeamMembershipsDataSource) Schema(ctx context.Context, req datasource.S
 							Computed:            true,
 						},
 						"user_id": schema.StringAttribute{
-							MarkdownDescription: "User ID",
+							MarkdownDescription: "User ID. Empty for an invitation that was sent to an email address and is not accepted yet.",
+							Computed:            true,
+						},
+						"email": schema.StringAttribute{
+							MarkdownDescription: "The address the membership was invited by. Empty for a membership that was created with a user.",
 							Computed:            true,
 						},
 						"team_id": schema.StringAttribute{
@@ -80,7 +84,7 @@ func (d *TeamMembershipsDataSource) Schema(ctx context.Context, req datasource.S
 							Computed:            true,
 						},
 						"activated_at": schema.StringAttribute{
-							MarkdownDescription: "Date and time if the membership was activated / accepted by the user",
+							MarkdownDescription: "Date and time if the membership was activated / accepted by the user. An empty text while the invitation is not accepted.",
 							Computed:            true,
 						},
 					},
@@ -141,12 +145,8 @@ func (d *TeamMembershipsDataSource) Read(ctx context.Context, req datasource.Rea
 func mapTeamMembershipsResponseToDataSourceModel(teamMembershipsResponse *teamMembershipsDataSourceResponse, data *TeamMembershipsDataSourceModel) {
 	data.TeamMemberships = []TeamMembershipDataSourceModel{}
 	for _, teamMembership := range teamMembershipsResponse.TeamMemberships {
-		data.TeamMemberships = append(data.TeamMemberships, TeamMembershipDataSourceModel{
-			Id:          types.StringValue(teamMembership.Id),
-			UserId:      types.StringValue(teamMembership.UserId),
-			TeamId:      types.StringValue(teamMembership.TeamId),
-			Role:        types.StringValue(teamMembership.Role),
-			ActivatedAt: types.StringValue(teamMembership.ActivatedAt),
-		})
+		var item TeamMembershipDataSourceModel
+		mapTeamMembershipResponseToDataSourceModel(&teamMembership, &item)
+		data.TeamMemberships = append(data.TeamMemberships, item)
 	}
 }

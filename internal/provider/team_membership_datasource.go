@@ -32,6 +32,7 @@ type TeamMembershipDataSource struct {
 type TeamMembershipDataSourceModel struct {
 	Id          types.String `tfsdk:"id"`
 	UserId      types.String `tfsdk:"user_id"`
+	Email       types.String `tfsdk:"email"`
 	TeamId      types.String `tfsdk:"team_id"`
 	Role        types.String `tfsdk:"role"`
 	ActivatedAt types.String `tfsdk:"activated_at"`
@@ -54,6 +55,10 @@ func (d *TeamMembershipDataSource) Schema(ctx context.Context, req datasource.Sc
 			"user_id": schema.StringAttribute{
 				MarkdownDescription: "ID of the user to look up",
 				Required:            true,
+			},
+			"email": schema.StringAttribute{
+				MarkdownDescription: "The address the membership was invited by. Empty for a membership that was created with a user.",
+				Computed:            true,
 			},
 			"team_id": schema.StringAttribute{
 				MarkdownDescription: "ID of the team to look up",
@@ -122,7 +127,8 @@ func (d *TeamMembershipDataSource) Read(ctx context.Context, req datasource.Read
 
 func mapTeamMembershipResponseToDataSourceModel(teamMembershipResponse *teamMembershipDataSourceResponse, data *TeamMembershipDataSourceModel) {
 	data.Id = types.StringValue(teamMembershipResponse.Id)
-	data.UserId = types.StringValue(teamMembershipResponse.UserId)
+	data.UserId = types.StringPointerValue(teamMembershipResponse.UserId)
+	data.Email = types.StringPointerValue(teamMembershipResponse.Email)
 	data.TeamId = types.StringValue(teamMembershipResponse.TeamId)
 	data.Role = types.StringValue(teamMembershipResponse.Role)
 	data.ActivatedAt = types.StringValue(teamMembershipResponse.ActivatedAt)
