@@ -38,27 +38,34 @@ type Integration struct {
 
 // IntegrationModel describes the resource data model.
 type IntegrationModel struct {
-	Id                    types.String                `tfsdk:"id"`
-	DisplayName           types.String                `tfsdk:"display_name"`
-	TeamId                types.String                `tfsdk:"team_id"`
-	Labels                types.List                  `tfsdk:"labels"`
-	IsMuted               types.Bool                  `tfsdk:"is_muted"`
-	IsInMaintenance       types.Bool                  `tfsdk:"is_in_maintenance"`
-	Type                  types.String                `tfsdk:"type"`
-	WebhookUrl            types.String                `tfsdk:"webhook_url"`
-	SnoozeSettings        *SnoozeSettingsModel        `tfsdk:"snooze_settings"`
-	NoiseLimitInSeconds   types.Int64                 `tfsdk:"noise_limit_in_seconds"`
-	WebhookAuthentication *WebhookAuthenticationModel `tfsdk:"webhook_authentication"`
-	IntegrationSettings   *IntegrationSettingsModel   `tfsdk:"integration_settings"`
+	Id                     types.String                `tfsdk:"id"`
+	DisplayName            types.String                `tfsdk:"display_name"`
+	TeamId                 types.String                `tfsdk:"team_id"`
+	Labels                 types.List                  `tfsdk:"labels"`
+	IsMuted                types.Bool                  `tfsdk:"is_muted"`
+	IsInMaintenance        types.Bool                  `tfsdk:"is_in_maintenance"`
+	Type                   types.String                `tfsdk:"type"`
+	WebhookUrl             types.String                `tfsdk:"webhook_url"`
+	SnoozeSettings         *SnoozeSettingsModel        `tfsdk:"snooze_settings"`
+	NoiseLimitInSeconds    types.Int64                 `tfsdk:"noise_limit_in_seconds"`
+	WebhookAuthentication  *WebhookAuthenticationModel `tfsdk:"webhook_authentication"`
+	IntegrationSettings    *IntegrationSettingsModel   `tfsdk:"integration_settings"`
+	Category               types.String                `tfsdk:"category"`
+	ReadOnly               types.Bool                  `tfsdk:"read_only"`
+	SupportsPayloadMapping types.Bool                  `tfsdk:"supports_payload_mapping"`
 }
 
 type IntegrationSettingsModel struct {
-	HttpMonitoring   *HttpMonitoringModel   `tfsdk:"http_monitoring"`
-	HeartbeatMonitor *HeartbeatMonitorModel `tfsdk:"heartbeat_monitor"`
-	CronjobMonitor   *CronjobMonitorModel   `tfsdk:"cronjob_monitor"`
-	PingMonitor      *PingMonitorModel      `tfsdk:"ping_monitor"`
-	Email            *EmailSettingsModel    `tfsdk:"email"`
-	Twilio           *TwilioSettingsModel   `tfsdk:"twilio"`
+	HttpMonitoring   *HttpMonitoringModel           `tfsdk:"http_monitoring"`
+	HeartbeatMonitor *HeartbeatMonitorModel         `tfsdk:"heartbeat_monitor"`
+	CronjobMonitor   *CronjobMonitorModel           `tfsdk:"cronjob_monitor"`
+	PingMonitor      *PingMonitorModel              `tfsdk:"ping_monitor"`
+	Email            *EmailSettingsModel            `tfsdk:"email"`
+	Twilio           *TwilioSettingsModel           `tfsdk:"twilio"`
+	Checkly          *ChecklySettingsModel          `tfsdk:"checkly"`
+	Honeycomb        *HoneycombSettingsModel        `tfsdk:"honeycomb"`
+	Netdata          *NetdataSettingsModel          `tfsdk:"netdata"`
+	AmazonCloudWatch *AmazonCloudWatchSettingsModel `tfsdk:"amazon_cloudwatch"`
 }
 
 type HttpMonitoringModel struct {
@@ -143,7 +150,21 @@ func (r *Integration) Metadata(_ context.Context, req resource.MetadataRequest, 
 }
 
 func (r *Integration) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema = schema.Schema{
+	resp.Schema = integrationSchema()
+	for name, attribute := range integrationStateSchemaAttributes() {
+		resp.Schema.Attributes[name] = attribute
+	}
+	settings, ok := resp.Schema.Attributes["integration_settings"].(schema.SingleNestedAttribute)
+	if !ok {
+		return
+	}
+	for name, attribute := range integrationTypeSettingsSchemaAttributes() {
+		settings.Attributes[name] = attribute
+	}
+}
+
+func integrationSchema() schema.Schema {
+	return schema.Schema{
 		// This description is used by the documentation generator and the language server.
 		MarkdownDescription: "The `integration` resource represents an integration in All Quiet. Integrations are used to receive alerts from external systems like Datadog or Prometheus.",
 
@@ -622,11 +643,7 @@ func (r *Integration) Read(ctx context.Context, req resource.ReadRequest, resp *
 		return
 	}
 
-	priorWebhookAuth := data.WebhookAuthentication
-	priorSettings := data.IntegrationSettings
-	mapIntegrationResponseToModel(ctx, integrationResponse, &data, priorSettings)
-	dropInboundCredentialsRemovedElsewhere(integrationResponse, &data)
-	data.WebhookAuthentication = normalizeWebhookAuthenticationInState(data.WebhookAuthentication, priorWebhookAuth, false)
+	mapIntegrationResponseToState(ctx, integrationResponse, &data)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -704,6 +721,10 @@ func mapIntegrationResponseToModel(ctx context.Context, response *integrationRes
 	data.NoiseLimitInSeconds = types.Int64PointerValue(response.NoiseLimitInSeconds)
 	data.WebhookAuthentication = mapWebhookAuthenticationResponseToModel(response.WebhookAuthentication, data.WebhookAuthentication)
 	data.IntegrationSettings = mapIntegrationSettingsResponseToModel(ctx, response.IntegrationSettings, priorSettings)
+	data.IntegrationSettings = withConfiguredTypeSettings(data.IntegrationSettings, response.IntegrationSettings, priorSettings)
+	data.Category = types.StringPointerValue(response.Category)
+	data.ReadOnly = types.BoolPointerValue(response.ReadOnly)
+	data.SupportsPayloadMapping = types.BoolPointerValue(response.SupportsPayloadMapping)
 }
 
 func mapIntegrationSettingsResponseToModel(ctx context.Context, response *integrationSettingsResponse, priorSettings *IntegrationSettingsModel) *IntegrationSettingsModel {

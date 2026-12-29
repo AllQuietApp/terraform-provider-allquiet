@@ -185,7 +185,7 @@ func TestAccUpgrade_SuppliedCredentialsStayInTheState(t *testing.T) {
 
 func TestAccUpgrade_TheIntegrationExampleWithItsCredentialsPlansNoChange(t *testing.T) {
 	released := releasedProvider(t)
-	config := testAccIntegrationResourceExample()
+	config := withoutTheTypeSettings(t, testAccIntegrationResourceExample())
 	writeOnlyEndpoint := startWriteOnlyApi(t)
 	t.Setenv("ALLQUIET_ENDPOINT", startApiThatReturnsCredentials(t, writeOnlyEndpoint))
 

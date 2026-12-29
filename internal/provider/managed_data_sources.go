@@ -9,22 +9,21 @@ import (
 )
 
 func NewIntegrationDataSource() datasource.DataSource {
-	return managedDataSource[IntegrationModel, integrationResponse]{
+	return managedDataSource[IntegrationDataSourceModel, integrationResponse]{
 		resource:  NewIntegration(),
 		name:      "integration",
 		noun:      "inbound integration",
 		itemsName: "inboundIntegrations",
 		listPath:  "/inbound-integration/search/list",
 		filters:   map[string]string{"team_id": "teamId", "type": "type"},
-		filtered: func(data *IntegrationModel) map[string]types.String {
+		filtered: func(data *IntegrationDataSourceModel) map[string]types.String {
 			return map[string]types.String{"team_id": data.TeamId, "type": data.Type}
 		},
-		lookup: func(data *IntegrationModel) (types.String, types.String) { return data.Id, data.DisplayName },
+		lookup: func(data *IntegrationDataSourceModel) (types.String, types.String) { return data.Id, data.DisplayName },
 		get:    (*AllQuietAPIClient).GetIntegrationResource,
 		named:  func(response integrationResponse) (string, string) { return response.Id, response.DisplayName },
-		write: func(ctx context.Context, response *integrationResponse, data *IntegrationModel) {
-			mapIntegrationResponseToModel(ctx, response, data, nil)
-		},
+		write:  mapIntegrationResponseToDataSourceModel,
+		more:   integrationDataSourceSchemaAttributes(),
 	}.create()
 }
 

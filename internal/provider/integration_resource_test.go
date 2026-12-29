@@ -156,6 +156,11 @@ func TestAccIntegrationResourceExample(t *testing.T) {
 					resource.TestCheckResourceAttr("allquiet_integration.datadog", "display_name", "My Datadog Integration"),
 					resource.TestCheckResourceAttr("allquiet_integration.amazon_cloudwatch", "display_name", "My Amazon CloudWatch Integration"),
 					resource.TestCheckResourceAttrSet("allquiet_integration.amazon_cloudwatch", "webhook_url"),
+					resource.TestCheckNoResourceAttr("allquiet_integration.amazon_cloudwatch", "integration_settings.%"),
+					resource.TestCheckResourceAttr("allquiet_integration.checkly", "integration_settings.checkly.has_webhook_secret", "true"),
+					resource.TestCheckResourceAttr("allquiet_integration.honeycomb", "integration_settings.honeycomb.has_shared_secret", "true"),
+					resource.TestCheckResourceAttr("allquiet_integration.netdata", "integration_settings.netdata.has_challenge_secret", "true"),
+					resource.TestCheckResourceAttr("allquiet_integration.amazon_cloudwatch_with_state", "integration_settings.amazon_cloudwatch.is_subscription_confirmed", "false"),
 				),
 			},
 			// ImportState testing
