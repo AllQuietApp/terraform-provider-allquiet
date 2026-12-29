@@ -20,6 +20,11 @@ type userResponse struct {
 	TimeZoneId                            string                                `json:"timeZoneId"`
 	DisableWeeklyIncidentEngagementReport bool                                  `json:"disableWeeklyIncidentEngagementReport"`
 	IncidentNotificationSettings          *incidentNotificationSettingsResponse `json:"incidentNotificationSettings"`
+	// ALL-3246 begin
+	EmailConfirmed     *bool   `json:"emailConfirmed"`
+	IsProvisioned      *bool   `json:"isProvisioned"`
+	ProvisioningSource *string `json:"provisioningSource"`
+	// ALL-3246 end
 }
 
 type incidentNotificationSettingsResponse struct {

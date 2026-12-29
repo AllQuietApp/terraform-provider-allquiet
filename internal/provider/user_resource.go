@@ -59,6 +59,11 @@ type UserModel struct {
 	TimeZoneId                            types.String                       `tfsdk:"time_zone_id"`
 	DisableWeeklyIncidentEngagementReport types.Bool                         `tfsdk:"disable_weekly_incident_engagement_report"`
 	IncidentNotificationSettings          *IncidentNotificationSettingsModel `tfsdk:"incident_notification_settings"`
+	// ALL-3246 begin
+	EmailConfirmed     types.Bool   `tfsdk:"email_confirmed"`
+	IsProvisioned      types.Bool   `tfsdk:"is_provisioned"`
+	ProvisioningSource types.String `tfsdk:"provisioning_source"`
+	// ALL-3246 end
 }
 
 type IncidentNotificationSettingsModel struct {
@@ -150,6 +155,20 @@ func (r *User) Schema(ctx context.Context, req resource.SchemaRequest, resp *res
 				Computed:            true,
 				Default:             booldefault.StaticBool(false),
 			},
+			// ALL-3246 begin
+			"email_confirmed": schema.BoolAttribute{
+				Computed:            true,
+				MarkdownDescription: userEmailConfirmedDescription,
+			},
+			"is_provisioned": schema.BoolAttribute{
+				Computed:            true,
+				MarkdownDescription: userIsProvisionedDescription,
+			},
+			"provisioning_source": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: userProvisioningSourceDescription,
+			},
+			// ALL-3246 end
 			"incident_notification_settings": schema.SingleNestedAttribute{
 				MarkdownDescription: "Deprecated: this attribute has been split out into the dedicated `allquiet_user_incident_notification_settings` resource. " +
 					"Setting it on `allquiet_user` is no longer supported and will result in a plan-time error. " +
@@ -439,6 +458,12 @@ func mapUserResponseToModel(response *userResponse, data *UserModel) {
 	}
 	data.TimeZoneId = types.StringValue(response.TimeZoneId)
 	data.DisableWeeklyIncidentEngagementReport = types.BoolValue(response.DisableWeeklyIncidentEngagementReport)
+
+	// ALL-3246 begin
+	data.EmailConfirmed = types.BoolPointerValue(response.EmailConfirmed)
+	data.IsProvisioned = types.BoolPointerValue(response.IsProvisioned)
+	data.ProvisioningSource = types.StringPointerValue(response.ProvisioningSource)
+	// ALL-3246 end
 
 	// Phone number and notification settings are owned by the dedicated
 	// allquiet_user_incident_notification_settings resource. Drop them from the

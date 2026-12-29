@@ -83,6 +83,20 @@ func (d *UsersDataSource) Schema(ctx context.Context, req datasource.SchemaReque
 							MarkdownDescription: "The timezone id of the user",
 							Computed:            true,
 						},
+						// ALL-3246 begin
+						"email_confirmed": schema.BoolAttribute{
+							MarkdownDescription: userEmailConfirmedDescription,
+							Computed:            true,
+						},
+						"is_provisioned": schema.BoolAttribute{
+							MarkdownDescription: userIsProvisionedDescription,
+							Computed:            true,
+						},
+						"provisioning_source": schema.StringAttribute{
+							MarkdownDescription: userProvisioningSourceDescription,
+							Computed:            true,
+						},
+						// ALL-3246 end
 					},
 				},
 			},

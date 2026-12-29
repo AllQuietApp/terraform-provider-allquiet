@@ -47,7 +47,10 @@ resource "allquiet_user" "taylor" {
 
 ### Read-Only
 
+- `email_confirmed` (Boolean) Whether the user has confirmed the email address. A user that Terraform creates starts unconfirmed, and the next refresh shows the confirmation. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
 - `id` (String) Id
+- `is_provisioned` (Boolean) Whether an organization provisioned the user (with Terraform, the Public API or SCIM), as opposed to a user who signed up. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
+- `provisioning_source` (String) What provisioned the user, for example `Terraform`. Not set for a user who signed up. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
 
 <a id="nestedatt--calendar_publishing_settings"></a>
 ### Nested Schema for `calendar_publishing_settings`

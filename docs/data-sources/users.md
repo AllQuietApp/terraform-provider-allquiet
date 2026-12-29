@@ -54,7 +54,10 @@ Read-Only:
 
 - `display_name` (String, Sensitive) Display name of the user
 - `email` (String, Sensitive) Email address of the user
+- `email_confirmed` (Boolean) Whether the user has confirmed the email address. A user that Terraform creates starts unconfirmed, and the next refresh shows the confirmation. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
 - `id` (String) User ID
+- `is_provisioned` (Boolean) Whether an organization provisioned the user (with Terraform, the Public API or SCIM), as opposed to a user who signed up. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
 - `phone_number` (String, Sensitive) Phone number of the user
+- `provisioning_source` (String) What provisioned the user, for example `Terraform`. Not set for a user who signed up. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
 - `scim_external_id` (String) If the user was provisioned by SCIM, this is the SCIM external ID of the user
 - `time_zone_id` (String) The timezone id of the user
