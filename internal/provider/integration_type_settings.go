@@ -12,7 +12,7 @@ import (
 
 // The settings of the types Checkly, Honeycomb, Netdata and Amazon CloudWatch. Only the webhook secret of Checkly
 // is configured; All Quiet fills everything else. The secrets that All Quiet generates for Honeycomb and Netdata are
-// never read: All Quiet records every read of one, so the state holds only whether they are set.
+// never read: All Quiet records reads of one in its audit log, so the state holds only whether they are set.
 
 type ChecklySettingsModel struct {
 	WebhookSecret    types.String `tfsdk:"webhook_secret"`
@@ -72,7 +72,7 @@ func integrationTypeSettingsSchemaAttributes() map[string]schema.Attribute {
 			Optional:            true,
 			Attributes: map[string]schema.Attribute{
 				"has_shared_secret": schema.BoolAttribute{
-					MarkdownDescription: "Whether the shared secret that All Quiet generated for this integration is set. Terraform does not read the secret itself, because All Quiet records every read of it. Not set for another type.",
+					MarkdownDescription: "Whether the shared secret that All Quiet generated for this integration is set. Terraform does not read the secret itself, because All Quiet records reads of it in its audit log. Not set for another type.",
 					Computed:            true,
 				},
 			},
@@ -82,7 +82,7 @@ func integrationTypeSettingsSchemaAttributes() map[string]schema.Attribute {
 			Optional:            true,
 			Attributes: map[string]schema.Attribute{
 				"has_challenge_secret": schema.BoolAttribute{
-					MarkdownDescription: "Whether the challenge secret that All Quiet generated for this integration is set. Terraform does not read the secret itself, because All Quiet records every read of it. Not set for another type.",
+					MarkdownDescription: "Whether the challenge secret that All Quiet generated for this integration is set. Terraform does not read the secret itself, because All Quiet records reads of it in its audit log. Not set for another type.",
 					Computed:            true,
 				},
 			},

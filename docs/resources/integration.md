@@ -379,7 +379,7 @@ Required:
 
 Read-Only:
 
-- `has_shared_secret` (Boolean) Whether the shared secret that All Quiet generated for this integration is set. Terraform does not read the secret itself, because All Quiet records every read of it. Not set for another type.
+- `has_shared_secret` (Boolean) Whether the shared secret that All Quiet generated for this integration is set. Terraform does not read the secret itself, because All Quiet records reads of it in its audit log. Not set for another type.
 
 
 <a id="nestedatt--integration_settings--http_monitoring"></a>
@@ -419,7 +419,7 @@ Optional:
 
 Read-Only:
 
-- `has_challenge_secret` (Boolean) Whether the challenge secret that All Quiet generated for this integration is set. Terraform does not read the secret itself, because All Quiet records every read of it. Not set for another type.
+- `has_challenge_secret` (Boolean) Whether the challenge secret that All Quiet generated for this integration is set. Terraform does not read the secret itself, because All Quiet records reads of it in its audit log. Not set for another type.
 
 
 <a id="nestedatt--integration_settings--ping_monitor"></a>
