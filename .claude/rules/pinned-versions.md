@@ -19,7 +19,7 @@ Everything this repository downloads and then runs, installs or builds into a re
 
 ## Changing a version
 
-- Take a release at the earliest 14 days after its publication. Dependabot uses the same `cooldown`.
+- Take a release at the earliest 14 days after its publication. Dependabot opens no pull requests for new versions (`open-pull-requests-limit: 0`); updates are made by hand.
 - A build tool: change its exact version in the workflow.
 - An action: take the commit of the release tag, and keep the version comment.
 - A Go module: change `go.mod`, run `go mod tidy` locally, and commit `go.mod` and `go.sum` together. Record a new direct dependency in `OSS_DEPENDENCIES.md`.

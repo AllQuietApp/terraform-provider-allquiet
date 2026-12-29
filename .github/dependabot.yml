@@ -1,14 +1,17 @@
 # See GitHub's documentation for more information on this file:
 # https://docs.github.com/en/code-security/supply-chain-security/keeping-your-dependencies-updated-automatically/configuration-options-for-dependency-updates
+# open-pull-requests-limit: 0 means no pull requests for new versions. Security updates still use these entries.
 version: 2
 updates:
   - package-ecosystem: "gomod"
+    open-pull-requests-limit: 0
     directory: "/"
     schedule:
       interval: "weekly"
     cooldown:
       default-days: 14
   - package-ecosystem: "github-actions"
+    open-pull-requests-limit: 0
     directory: "/"
     schedule:
       interval: "weekly"
