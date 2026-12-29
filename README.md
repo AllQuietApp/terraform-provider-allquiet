@@ -77,14 +77,12 @@ make testacc TESTARGS='-run=TestAccIntegration -count=1'
 
 ## Dependencies and build tools
 
-Go modules are fixed by `go.sum`. The build tools used in CI (Go, golangci-lint, GoReleaser, Terraform) are installed by `.github/scripts/install-tool.sh`, which checks each release archive against `.github/tool-checksums.sha256`. GitHub Actions are referenced by commit.
+Go modules are fixed by `go.sum`. GitHub Actions are referenced by commit, and the build tools used in CI (golangci-lint, GoReleaser, Terraform) by exact version.
 
 `supply-chain/download-points.toml` lists every download point. Check it with:
 
 ```shell
 python3 checks/supply_chain_check.py
 ```
-
-To change a tool version, replace its line in `.github/tool-checksums.sha256` with the archive name and the SHA-256 the publisher lists for that release.
 
 Acceptance tests in CI run after a merge, on `main` and `release/*` branches. Run them locally with `make testacc` before opening a pull request.

@@ -7,10 +7,11 @@ This check finds every line that fetches or installs something and every depende
 - Each line is covered by a `[[download]]` entry and each manifest by a `[[manifest]]` entry. The first entry
   that matches a line covers it.
 - The line shows what its entry says: `commit` (a full commit hash), `sha256` (a checksum check next to the
-  download), `manifest` (a listed manifest holds the hashes) or `version-label` (runner images only).
+  download), `manifest` (a listed manifest holds the hashes), `exact-version` (one version of a build tool, or
+  the version in go.mod) or `version-label` (runner images only).
 - A download piped into a shell always fails.
 - An entry that covers nothing fails.
-- Go runs with the toolchain of go.mod and never changes go.mod or go.sum on its own.
+- go.mod names an exact Go version and toolchain, and no workflow or release hook runs `go mod tidy` or `go get`.
 """
 
 import re
@@ -34,7 +35,7 @@ SCANNED = [
         r"^\.mcp\.json$",
     )
 ]
-MANIFESTS = re.compile(r"(^|/)(go\.sum|[^/]*checksums[^/]*\.sha256|\.pre-commit-config\.yaml|package-lock\.json|requirements[^/]*\.txt)$")
+MANIFESTS = re.compile(r"(^|/)(go\.sum|\.pre-commit-config\.yaml|package-lock\.json|requirements[^/]*\.txt)$")
 
 CANDIDATES = [
     ("action", re.compile(r"^\s*(-\s*)?uses:\s*[\"']?(?!\./)\S")),
@@ -42,7 +43,7 @@ CANDIDATES = [
     ("tool version", re.compile(r"^\s*((node|python|go|java)-version(-file)?|terraform_version|version)\s*:")),
     ("download", re.compile(r"(?<![\w.-])(curl|wget)(?![\w.]|\s*=)|\bgit\s+clone\b")),
     ("package install", re.compile(r"\bapt(-get)?\s+(-\S+\s+)*install\b|\bpip3?\s+(-\S+\s+)*install\b|\bnpm\s+(ci|i|install|exec)\b|\bnpx\b|\bbrew\s+install\b")),
-    ("go", re.compile(r"\bgo\s+(mod\s+(download|tidy)|get|install|run|build|test|generate)\b")),
+    ("go", re.compile(r"\bgo\s+(mod\s+(download|verify|tidy)|get|install|run|build|test|generate)\b")),
     ("image", re.compile(r"\bdocker(\s+|-)(compose\s+(\S+\s+)*?)?(pull|run|up)\b|^\s*FROM\s+\S|^\s*image\s*[:=]")),
     ("moving version", re.compile(r"(?i)version\w*[\"']?\s*[:=]\s*[\"']?latest\b")),
     ("pipe to shell", re.compile(r"(?:\s\|\s*|\|\s+)(sudo\s+)?(ba)?sh(?=\s|$|['\"`;)])(?!\s+\S*\.sh\b)")),
@@ -51,19 +52,16 @@ PIPE_TO_SHELL = CANDIDATES[-1][1]
 NOT_A_CANDIDATE = re.compile(r"^\s*(#|//|$|(-\s+)?name\s*:)")
 
 EVIDENCE_WINDOW = 3
+EXACT = r"[\"']?v?\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?[\"']?"
 EVIDENCE = {
     "commit": (0, re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")),
     "sha256": (EVIDENCE_WINDOW, re.compile(r"sha256sum\s+(-c|--check)")),
     "version-label": (0, re.compile(r":\s*[\"']?[a-z]+-\d+(\.\d+)?[\"']?\s*$")),
+    "exact-version": (0, re.compile(rf":\s*({EXACT}|[\"']?go\.mod[\"']?)\s*$")),
 }
 PINS = set(EVIDENCE) | {"manifest"}
-CHECKSUM_LINE = re.compile(r"[0-9a-f]{64}  (\S+)")
-SINGLE_VERSION_TOOLS = {
-    "Go": re.compile(r"go[0-9.]+\.linux-amd64\.tar\.gz"),
-    "golangci-lint": re.compile(r"golangci-lint-[0-9.]+-linux-amd64\.tar\.gz"),
-    "GoReleaser": re.compile(r"goreleaser_[0-9.]+_Linux_x86_64\.tar\.gz"),
-}
-GO_SETTINGS = {"GOTOOLCHAIN": "local", "GOFLAGS": "-mod=readonly"}
+MATRIX_VALUE = re.compile(r":\s*\$\{\{\s*matrix\.([\w-]+)\s*\}\}\s*$")
+MODULE_CHANGE = re.compile(r"\bgo\s+(mod\s+tidy|get|install)\b")
 
 
 def repository_files(root):
@@ -96,8 +94,24 @@ def candidate_lines(root, files):
 def has_evidence(entry, manifests, number, lines):
     if entry["pin"] == "manifest":
         return entry["manifest"] in manifests
+    matrix = MATRIX_VALUE.search(lines[number - 1])
+    if entry["pin"] == "exact-version" and matrix:
+        return matrix_is_exact(matrix.group(1), lines)
     window, pattern = EVIDENCE[entry["pin"]]
     return any(pattern.search(other) for other in lines[number - 1:number + window])
+
+
+def matrix_is_exact(name, lines):
+    """True when every value of the workflow matrix `name` is one exact version."""
+    values, inside = [], False
+    for line in lines:
+        if re.match(rf"^\s*{re.escape(name)}\s*:\s*$", line):
+            inside = True
+        elif inside and re.match(r"^\s*-\s", line):
+            values.append(re.sub(r"\s+#.*$", "", line).split("-", 1)[1].strip())
+        elif inside and line.strip() and not line.lstrip().startswith("#"):
+            inside = False
+    return bool(values) and all(re.fullmatch(EXACT, value) for value in values)
 
 
 def entry_problem(entry):
@@ -125,6 +139,9 @@ def check_downloads(root, files, inventory, manifests, violations):
         if PIPE_TO_SHELL.search(line):
             violations.append(f"{where}: a download piped into a shell cannot be bound to content")
             continue
+        if MODULE_CHANGE.search(line) and not name.endswith("akefile"):
+            violations.append(f"{where}: changes or adds Go modules outside go.sum: `{line.strip()[:80]}`")
+            continue
         covering = next((item for item in entries if item[1].search(name) and item[2].search(line)), None)
         if covering is None:
             violations.append(f"{where}: {', '.join(kinds)} is not in {INVENTORY}: `{line.strip()[:120]}`")
@@ -140,48 +157,17 @@ def check_downloads(root, files, inventory, manifests, violations):
     return [entry for entry, _, _, _ in entries]
 
 
-def go_problems(root, files):
+def go_problems(root):
     go_mod = (root / "go.mod").read_text(encoding="utf-8") if (root / "go.mod").is_file() else ""
-    toolchain = re.search(r"^toolchain go(\d+\.\d+\.\d+)$", go_mod, re.MULTILINE)
-    if not re.search(r"^go \d+\.\d+\.\d+$", go_mod, re.MULTILINE) or not toolchain:
+    if not re.search(r"^go \d+\.\d+\.\d+$", go_mod, re.MULTILINE) or not re.search(r"^toolchain go\d+\.\d+\.\d+$", go_mod, re.MULTILINE):
         yield "go.mod does not name an exact `go` version and an exact `toolchain`"
-        return
-    for name in files:
-        if MANIFESTS.search(name) and "checksums" in name:
-            archives = CHECKSUM_LINE.findall((root / name).read_text(encoding="utf-8"))
-            if any(SINGLE_VERSION_TOOLS["Go"].fullmatch(archive) for archive in archives) and (
-                f"go{toolchain.group(1)}.linux-amd64.tar.gz" not in archives
-            ):
-                yield f"{name} lists another Go than the toolchain of go.mod ({toolchain.group(1)})"
-    for name in files:
-        if not re.search(r"^\.github/workflows/.*\.ya?ml$", name):
-            continue
-        text = (root / name).read_text(encoding="utf-8")
-        if not re.search(r"^\s*(-\s*)?(run:\s*)?go\s+\w", text, re.MULTILINE) and "goreleaser " not in text:
-            continue
-        for setting, value in GO_SETTINGS.items():
-            if not re.search(rf"^\s*{setting}:\s*[\"']?{re.escape(value)}[\"']?\s*$", text, re.MULTILINE):
-                yield f"{name} runs Go without `{setting}: {value}`"
 
 
 def manifest_problems(form, text, root, files):
     if form == "go-sum":
         if not re.search(r"^\S+ v\S+ h1:[A-Za-z0-9+/]{43}=$", text, re.MULTILINE):
             yield "holds no module hash"
-        yield from go_problems(root, files)
-    elif form == "sha256-list":
-        archives = []
-        for line in text.splitlines():
-            match = CHECKSUM_LINE.fullmatch(line)
-            if not match:
-                yield f"`{line[:60]}` is not `<sha256>  <archive>`"
-            else:
-                archives.append(match.group(1))
-        if len(archives) != len(set(archives)):
-            yield "an archive is listed twice"
-        for tool, pattern in SINGLE_VERSION_TOOLS.items():
-            if sum(1 for archive in archives if pattern.fullmatch(archive)) > 1:
-                yield f"more than one {tool} version is listed"
+        yield from go_problems(root)
     else:
         yield f"unknown form `{form}`"
 

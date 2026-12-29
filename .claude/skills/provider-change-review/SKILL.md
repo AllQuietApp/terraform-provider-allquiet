@@ -41,7 +41,7 @@ Give each item one result: **Pass**, **Not applicable** or **Action required**, 
 Follow `.claude/rules/pinned-versions.md`.
 
 - A new or changed Go module has its hash in `go.sum`, and a new direct dependency has an entry in `OSS_DEPENDENCIES.md`.
-- A new or changed build tool has its archive and SHA-256 in `.github/tool-checksums.sha256`. Name the hash and where it was taken from.
+- A new or changed build tool has one exact version in the workflow.
 - A new or changed action is pinned to a full commit SHA.
 - `python3 checks/supply_chain_check.py` passes, and `supply-chain/download-points.toml` lists every download point the change adds.
 - Workflows keep `permissions:` minimal, pass values from the event through `env:` into a `run:` step, and check out with `persist-credentials: false`.

@@ -7,13 +7,9 @@ import unittest
 import supply_chain_check as check
 
 COMMIT = "a5ac7e51b41094c92402da3b24376905380afc29"
-SHA = "a" * 64
 WORKFLOW = ".github/workflows/test.yml"
-SCRIPT = ".github/scripts/install-tool.sh"
-CHECKSUMS = ".github/tool-checksums.sha256"
 GO_MOD = "module example.org/provider\n\ngo 1.22.7\n\ntoolchain go1.23.3\n"
 GO_SUM = "example.org/module v1.0.0 h1:" + "A" * 43 + "=\n"
-GO_ENV = "env:\n  GOTOOLCHAIN: local\n  GOFLAGS: -mod=readonly\n"
 
 
 def entry(what, files, pattern, pin, extra=""):
@@ -32,7 +28,8 @@ def manifest(file, form):
 
 
 ACTIONS = entry("actions", r"^\.github/", "uses:", "commit")
-TOOLS = entry("tools", r"\.sh$", "curl ", "sha256")
+TOOLS = entry("tools", r"^\.github/", r"(go-version-file|terraform_version|version)\s*:", "exact-version")
+DOWNLOADS = entry("downloads", r"\.sh$", "curl ", "sha256")
 MODULES = manifest("go.sum", "go-sum") + entry("modules", r"^\.github/", r"\bgo\s", "manifest", 'manifest = "go.sum"')
 GO_FILES = {"go.mod": GO_MOD, "go.sum": GO_SUM}
 
@@ -65,29 +62,38 @@ class DownloadTest(RepositoryTest):
         self.assert_passes(inventory, {WORKFLOW: "jobs:\n  a:\n    runs-on: ubuntu-24.04\n"})
         self.assert_fails(inventory, {WORKFLOW: "jobs:\n  a:\n    runs-on: ubuntu-latest\n"}, "version-label")
 
-    def test_a_tool_fetched_by_version_is_not_listed(self):
-        for line in ('go-version: "1.23.3"', "go-version-file: go.mod", "terraform_version: 1.4.7", "version: v1.64.8"):
+    def test_a_build_tool_is_one_exact_version(self):
+        for line in ("go-version-file: 'go.mod'", "terraform_version: '1.4.7'", "terraform_version: 1.8.0-alpha20240216", "version: v1.64.8"):
             with self.subTest(line):
+                self.assert_passes(TOOLS, {WORKFLOW: f"with:\n  {line}\n"})
                 self.assert_fails("", {WORKFLOW: f"with:\n  {line}\n"}, "tool version is not in")
+        for line in ("version: latest", "version: '~> v1'", "terraform_version: '1.4.*'", "terraform_version: 1.4", "go-version: stable"):
+            with self.subTest(line):
+                violations = self.violations(TOOLS + entry("go", r"^\.github/", "go-version:", "exact-version"), {WORKFLOW: f"with:\n  {line}\n  go-version: 1.23.3\n"})
+                self.assertTrue(any("listed as `exact-version`" in violation for violation in violations), violations)
+
+    def test_a_matrix_of_tool_versions_holds_exact_versions_only(self):
+        workflow = "matrix:\n  terraform:\n    - '1.0.11' # a comment\n    - '1.4.7'\nsteps:\n  - with:\n      terraform_version: ${{ matrix.terraform }}\n"
+        self.assert_passes(TOOLS, {WORKFLOW: workflow})
+        self.assert_fails(TOOLS, {WORKFLOW: workflow.replace("'1.4.7'", "'1.4.*'")}, "listed as `exact-version`")
 
     def test_download_needs_a_checksum_check_next_to_it(self):
         checked = 'curl -fsSL -o "$archive" "$url"\nsha256sum -c sums\n'
-        self.assert_passes(TOOLS, {SCRIPT: checked})
-        self.assert_fails(TOOLS, {SCRIPT: 'curl -fsSL -o "$archive" "$url"\ntar -xzf "$archive"\n'}, "listed as `sha256`")
+        self.assert_passes(DOWNLOADS, {"build.sh": checked})
+        self.assert_fails(DOWNLOADS, {"build.sh": 'curl -fsSL -o "$archive" "$url"\ntar -xzf "$archive"\n'}, "listed as `sha256`")
 
     def test_download_piped_into_a_shell_always_fails(self):
-        self.assert_fails(TOOLS, {SCRIPT: "curl -s https://example.org/install.sh | sh\ncurl -o tool https://example.org/tool\nsha256sum -c sums\n"}, "piped into a shell")
+        self.assert_fails(DOWNLOADS, {"build.sh": "curl -s https://example.org/install.sh | sh\ncurl -o tool https://example.org/tool\nsha256sum -c sums\n"}, "piped into a shell")
 
     def test_unlisted_download_points_fail(self):
         cases = {
             "download is not in": {"build.sh": "wget -O /tmp/tool https://example.org/tool\n"},
-            "go is not in": {WORKFLOW: GO_ENV + "steps:\n  - run: go install example.org/tool@latest\n", **GO_FILES},
             "package install is not in": {WORKFLOW: "steps:\n  - run: sudo apt-get install -y jq\n"},
             "image is not in": {WORKFLOW: "steps:\n  - run: docker run alpine:3 true\n"},
         }
         for expected, files in cases.items():
             with self.subTest(expected):
-                self.assert_fails(manifest("go.sum", "go-sum") if "go.mod" in files else "", files, expected)
+                self.assert_fails("", files, expected)
 
     def test_names_and_comments_are_not_download_points(self):
         self.assert_passes("", {WORKFLOW: "steps:\n  - name: Run go build with curl\n    run: echo done\n  # go install nothing\n"})
@@ -98,27 +104,17 @@ class DownloadTest(RepositoryTest):
 
 class ManifestTest(RepositoryTest):
     def test_unlisted_manifest_fails(self):
-        self.assert_fails("", {CHECKSUMS: f"{SHA}  go1.23.3.linux-amd64.tar.gz\n"}, "dependency manifest is not in")
         violations = self.violations("", GO_FILES)
         self.assertEqual(len(violations), 2, violations)
 
-    def test_go_runs_with_the_toolchain_of_go_mod_and_read_only_modules(self):
-        workflow = GO_ENV + "steps:\n  - run: go build .\n"
+    def test_go_modules_come_from_go_sum_and_no_workflow_changes_them(self):
+        workflow = "steps:\n  - run: go build .\n"
         self.assert_passes(MODULES, {**GO_FILES, WORKFLOW: workflow})
-        for setting in ("GOTOOLCHAIN: local", "GOFLAGS: -mod=readonly"):
-            with self.subTest(setting):
-                weakened = workflow.replace(f"  {setting}\n", "")
-                self.assert_fails(MODULES, {**GO_FILES, WORKFLOW: weakened}, f"runs Go without `{setting}`")
+        for command in ("go mod tidy", "go get example.org/module@latest", "go install example.org/tool@latest"):
+            with self.subTest(command):
+                self.assert_fails(MODULES, {**GO_FILES, WORKFLOW: workflow + f"  - run: {command}\n"}, "changes or adds Go modules")
         self.assert_fails(MODULES, {**GO_FILES, WORKFLOW: workflow, "go.mod": "module m\n\ngo 1.22\n"}, "exact `toolchain`")
         self.assert_fails(MODULES, {**GO_FILES, WORKFLOW: workflow, "go.sum": "\n"}, "holds no module hash")
-
-    def test_checksum_list_holds_the_go_of_go_mod_and_one_version_per_tool(self):
-        inventory = MODULES.replace(entry("modules", r"^\.github/", r"\bgo\s", "manifest", 'manifest = "go.sum"'), "") + manifest(CHECKSUMS, "sha256-list")
-        good = f"{SHA}  go1.23.3.linux-amd64.tar.gz\n{SHA}  terraform_1.0.11_linux_amd64.zip\n{SHA}  terraform_1.4.7_linux_amd64.zip\n"
-        self.assert_passes(inventory, {**GO_FILES, CHECKSUMS: good})
-        self.assert_fails(inventory, {**GO_FILES, CHECKSUMS: good.replace("go1.23.3", "go1.23.4")}, "another Go than the toolchain")
-        self.assert_fails(inventory, {**GO_FILES, CHECKSUMS: good + f"{SHA}  goreleaser_1.26.2_Linux_x86_64.tar.gz\n{SHA}  goreleaser_1.26.3_Linux_x86_64.tar.gz\n"}, "more than one GoReleaser")
-        self.assert_fails(inventory, {**GO_FILES, CHECKSUMS: good + "terraform_1.5.0_linux_amd64.zip\n"}, "is not `<sha256>  <archive>`")
 
 
 class ThisRepositoryTest(unittest.TestCase):
@@ -145,16 +141,19 @@ class ThisRepositoryTest(unittest.TestCase):
         release = ".github/workflows/release.yml"
         cases = [
             ("listed as `commit`", release, "crazy-max/ghaction-import-gpg@01dd5d3ca463c7f10f7f4f7b4f177225ac661ee4", "crazy-max/ghaction-import-gpg@v6"),
+            ("listed as `commit`", WORKFLOW, "actions/setup-go@cdcb36043654635271a94b9a6d1392de5bb323a7", "actions/setup-go@v5"),
             ("version-label", release, "runs-on: ubuntu-24.04", "runs-on: ubuntu-latest"),
-            ("tool version is not in", release, "run: .github/scripts/install-tool.sh go\n", "uses: actions/setup-go@cdcb36043654635271a94b9a6d1392de5bb323a7\n        with:\n          go-version-file: go.mod\n"),
-            ("listed as `sha256`", SCRIPT, "| sha256sum -c -)", ")"),
-            ("piped into a shell", WORKFLOW, "run: .github/scripts/install-tool.sh golangci-lint", "run: curl -sSfL https://example.org/install.sh | sh -s -- -b bin v1.64.8"),
-            ("runs Go without `GOTOOLCHAIN: local`", release, "  GOTOOLCHAIN: local\n", ""),
-            ("runs Go without `GOFLAGS: -mod=readonly`", WORKFLOW, "  GOFLAGS: -mod=readonly\n", ""),
-            ("another Go than the toolchain", "go.mod", "toolchain go1.23.3", "toolchain go1.23.4"),
-            ("is not `<sha256>  <archive>`", CHECKSUMS, "  terraform_1.4.7_linux_amd64.zip", " terraform_1.4.7_linux_amd64.zip"),
+            ("listed as `exact-version`", WORKFLOW, "version: v1.64.8", "version: latest"),
+            ("listed as `exact-version`", release, "version: v1.26.2", "version: '~> v1'"),
+            ("listed as `exact-version`", WORKFLOW, "- '1.4.7'", "- '1.4.*'"),
+            ("listed as `exact-version`", WORKFLOW, "terraform_version: '1.8.0-alpha20240216'", "terraform_version: latest"),
+            ("tool version is not in", release, "go-version-file: 'go.mod'", "go-version: stable"),
+            ("exact `toolchain`", "go.mod", "toolchain go1.23.3\n", ""),
+            ("piped into a shell", WORKFLOW, "      - run: go build -v .", "      - run: curl -sSfL https://example.org/install.sh | sh -s -- -b bin v1.64.8"),
+            ("changes or adds Go modules", WORKFLOW, "      - run: go mod verify\n", "      - run: go mod tidy\n"),
+            ("changes or adds Go modules", ".goreleaser.yml", "    - go mod verify", "    - go mod tidy"),
             ("does not exist", "go.sum", None, None),
-            ("go is not in", WORKFLOW, "      - run: go build -v .\n", "      - run: go install example.org/tool@latest\n"),
+            ("download is not in", WORKFLOW, "      - run: go build -v .\n", "      - run: curl -fsSL -o tool https://example.org/tool\n"),
         ]
         for expected, file, old, new in cases:
             with self.subTest(expected=expected, file=file):

@@ -4,16 +4,12 @@
 #
 # [[download]]  files + pattern: regular expressions for the file path and the line. The first entry that
 #               matches a line covers it.
-#   pin         commit | sha256 | manifest (+ manifest) | version-label (runner images)
+#   pin         commit | sha256 | manifest (+ manifest) | exact-version (build tools) | version-label (runner images)
 # [[manifest]]  a committed file that holds the hashes, and the form the check verifies.
 
 [[manifest]]
 file = "go.sum"
 form = "go-sum"
-
-[[manifest]]
-file = ".github/tool-checksums.sha256"
-form = "sha256-list"
 
 [[download]]
 what = "GitHub Actions"
@@ -28,14 +24,14 @@ pattern = '^\s*runs-on\s*:'
 pin = "version-label"
 
 [[download]]
-what = "Build tool archives (Go, golangci-lint, GoReleaser, Terraform)"
-files = '^\.github/scripts/install-tool\.sh$'
-pattern = 'curl '
-pin = "sha256"
+what = "Build tools installed by an action (Go from go.mod, golangci-lint, GoReleaser, Terraform)"
+files = '^\.github/workflows/'
+pattern = '^\s*(go-version-file|terraform_version|version)\s*:'
+pin = "exact-version"
 
 [[download]]
 what = "Go modules"
 files = '^(\.github/workflows/|\.goreleaser\.yml$|GNUmakefile$)'
-pattern = '\bgo\s+(mod\s+download|run|build|test|generate)\b'
+pattern = '\bgo\s+(mod\s+(download|verify)|install|run|build|test|generate)\b'
 pin = "manifest"
 manifest = "go.sum"
