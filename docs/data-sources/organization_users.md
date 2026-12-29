@@ -4,14 +4,14 @@ page_title: "allquiet_organization_users Data Source - allquiet"
 subcategory: ""
 description: |-
   The users of an organization: the users that the organization provisioned (with Terraform, the Public API or SCIM) and the users who are connected to it by an organization membership or by a membership in one of its teams, sorted by display name and email. Unlike allquiet_users, it also lists users who are connected by a membership only. An invitation that was sent to an address and not accepted yet is not listed.
-  The API key must cover the whole organization and may list users; a key that is limited to teams is refused.
+  The API key must cover the whole organization and may list users; a key that is limited to teams is refused. email_confirmed, is_provisioned and provisioning_source are empty for a user who is only a member of the organization.
 ---
 
 # allquiet_organization_users (Data Source)
 
 The users of an organization: the users that the organization provisioned (with Terraform, the Public API or SCIM) and the users who are connected to it by an organization membership or by a membership in one of its teams, sorted by display name and email. Unlike `allquiet_users`, it also lists users who are connected by a membership only. An invitation that was sent to an address and not accepted yet is not listed.
 
-The API key must cover the whole organization and may list users; a key that is limited to teams is refused.
+The API key must cover the whole organization and may list users; a key that is limited to teams is refused. `email_confirmed`, `is_provisioned` and `provisioning_source` are empty for a user who is only a member of the organization.
 
 ## Example Usage
 
@@ -31,9 +31,10 @@ data "allquiet_organization_users" "all" {
   organization_id = data.allquiet_organization.europe.id
 }
 
-# The users who have not confirmed their email address yet
+# The users the organization provisioned who have not confirmed their email address yet.
+# For a user who is only a member, email_confirmed is empty.
 output "unconfirmed_user_ids" {
-  value = [for user in data.allquiet_organization_users.all.users : user.id if !user.email_confirmed]
+  value = [for user in data.allquiet_organization_users.all.users : user.id if user.email_confirmed == false]
 }
 ```
 
@@ -60,8 +61,8 @@ Read-Only:
 - `association` (String) How the user belongs to the organization: `provisioned` when this organization provisioned the user, `member` when the user is connected by a membership only
 - `display_name` (String, Sensitive) Display name of the user
 - `email` (String, Sensitive) Email address of the user
-- `email_confirmed` (Boolean) Whether the user has confirmed the email address
+- `email_confirmed` (Boolean) Whether the user has confirmed the email address. A user that Terraform creates starts unconfirmed, and the next refresh shows the confirmation. Empty when All Quiet does not show the account state of this user to the API key: it shows it to an organization-wide API key of the organization that provisioned the user and to a personal access token of the user, not for a user who is only a member of the organization.
 - `id` (String) User ID
-- `is_provisioned` (Boolean) Whether an organization provisioned the user (with Terraform, the Public API or SCIM), as opposed to a user who signed up
-- `provisioning_source` (String) What provisioned the user, for example `Terraform`. Not set for a user who signed up.
+- `is_provisioned` (Boolean) Whether an organization provisioned the user (with Terraform, the Public API or SCIM), as opposed to a user who signed up. Empty when All Quiet does not show the account state of this user to the API key: it shows it to an organization-wide API key of the organization that provisioned the user and to a personal access token of the user, not for a user who is only a member of the organization.
+- `provisioning_source` (String) What provisioned the user, for example `Terraform`. Not set for a user who signed up. Empty when All Quiet does not show the account state of this user to the API key: it shows it to an organization-wide API key of the organization that provisioned the user and to a personal access token of the user, not for a user who is only a member of the organization.
 - `time_zone_id` (String) The timezone id of the user
