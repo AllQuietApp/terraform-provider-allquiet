@@ -17,9 +17,20 @@ type userDataSourceResponse struct {
 	ScimExternalId string  `json:"scimExternalId"`
 	PhoneNumber    *string `json:"phoneNumber"`
 	TimeZoneId     *string `json:"timeZoneId"`
+	// ALL-3246 begin
+	EmailConfirmed     *bool   `json:"emailConfirmed"`
+	IsProvisioned      *bool   `json:"isProvisioned"`
+	ProvisioningSource *string `json:"provisioningSource"`
+	// ALL-3246 end
+
+	NotificationSettings *userOnCallRemindersResponse `json:"notificationSettings"`
 }
 
 func (c *AllQuietAPIClient) GetUserDataSource(ctx context.Context, userDataSource *UserDataSourceModel, diagnostics *diag.Diagnostics) (*userDataSourceResponse, error) {
+
+	if userIsLookedUpByDisplayName(userDataSource) {
+		return c.findUserByDisplayName(ctx, userDataSource.DisplayName.ValueString())
+	}
 
 	url := getUserUrl(userDataSource, diagnostics)
 	if url == nil {
@@ -49,6 +60,19 @@ func (c *AllQuietAPIClient) GetUserDataSource(ctx context.Context, userDataSourc
 	return &result, nil
 }
 
+func userIsLookedUpByDisplayName(userDataSource *UserDataSourceModel) bool {
+	return userDataSource.Id.IsNull() && userDataSource.Email.IsNull() && !userDataSource.DisplayName.IsNull()
+}
+
+// The search for one user takes an email or a SCIM external id, no display name. The list takes a display name and
+// returns every user whose name contains it, so the user with exactly this name is picked here.
+func (c *AllQuietAPIClient) findUserByDisplayName(ctx context.Context, displayName string) (*userDataSourceResponse, error) {
+	return findOne(ctx, c,
+		AddQueryParam("/user/search/list", "displayName", displayName), "users",
+		fmt.Sprintf("user with the display name %q", displayName),
+		func(user userDataSourceResponse) bool { return user.DisplayName == displayName })
+}
+
 func getUserUrl(userDataSource *UserDataSourceModel, diagnostics *diag.Diagnostics) *string {
 
 	if userDataSource.Id.ValueStringPointer() != nil {
@@ -58,11 +82,6 @@ func getUserUrl(userDataSource *UserDataSourceModel, diagnostics *diag.Diagnosti
 
 	if userDataSource.Email.ValueStringPointer() != nil {
 		url := fmt.Sprintf("/user/search?email=%s", url.QueryEscape(userDataSource.Email.ValueString()))
-		return &url
-	}
-
-	if userDataSource.DisplayName.ValueStringPointer() != nil {
-		url := fmt.Sprintf("/user/search?displayName=%s", url.QueryEscape(userDataSource.DisplayName.ValueString()))
 		return &url
 	}
 

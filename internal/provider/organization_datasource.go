@@ -28,6 +28,14 @@ func NewOrganizationDataSource() datasource.DataSource {
 					MarkdownDescription: "The organization that this one belongs to. Empty for a root organization.",
 					Computed:            true,
 				},
+				"is_root_organization": schema.BoolAttribute{
+					MarkdownDescription: organizationIsRootDescription,
+					Computed:            true,
+				},
+				"root_organization_display_name": readOnlyString(organizationRootDisplayNameDescription),
+				"billable_user_id":               readOnlyString(organizationBillableUserDescription),
+				"created_at":                     readOnlyString(organizationCreatedAtDescription),
+				"updated_at":                     readOnlyString(organizationUpdatedAtDescription),
 			},
 		},
 		read: func(ctx context.Context, client *AllQuietAPIClient, data *OrganizationModel) error {

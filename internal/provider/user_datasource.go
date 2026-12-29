@@ -33,6 +33,14 @@ type UserDataSourceModel struct {
 	ScimExternalId types.String `tfsdk:"scim_external_id"`
 	PhoneNumber    types.String `tfsdk:"phone_number"`
 	TimeZoneId     types.String `tfsdk:"time_zone_id"`
+	// ALL-3246 begin
+	EmailConfirmed     types.Bool   `tfsdk:"email_confirmed"`
+	IsProvisioned      types.Bool   `tfsdk:"is_provisioned"`
+	ProvisioningSource types.String `tfsdk:"provisioning_source"`
+	// ALL-3246 end
+
+	OnCallReminder     types.Bool `tfsdk:"on_call_reminder"`
+	OnCallReminderPush types.Bool `tfsdk:"on_call_reminder_push"`
 }
 
 func (d *UserDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -54,7 +62,7 @@ func (d *UserDataSource) Schema(ctx context.Context, req datasource.SchemaReques
 				Optional:            true,
 			},
 			"display_name": schema.StringAttribute{
-				MarkdownDescription: "Display name of the user to look up",
+				MarkdownDescription: "Display name of the user to look up, used when `email` is not set. It must be the whole name, in the same upper and lower case. Only users that your organization provisioned (with Terraform, the Public API or SCIM) are found by name, and the lookup fails when several of them have this name.",
 				Optional:            true,
 			},
 			"scim_external_id": schema.StringAttribute{
@@ -68,6 +76,28 @@ func (d *UserDataSource) Schema(ctx context.Context, req datasource.SchemaReques
 			},
 			"time_zone_id": schema.StringAttribute{
 				MarkdownDescription: "The timezone id of the user",
+				Computed:            true,
+			},
+			// ALL-3246 begin
+			"email_confirmed": schema.BoolAttribute{
+				MarkdownDescription: userEmailConfirmedDescription,
+				Computed:            true,
+			},
+			"is_provisioned": schema.BoolAttribute{
+				MarkdownDescription: userIsProvisionedDescription,
+				Computed:            true,
+			},
+			"provisioning_source": schema.StringAttribute{
+				MarkdownDescription: userProvisioningSourceDescription,
+				Computed:            true,
+			},
+			// ALL-3246 end
+			"on_call_reminder": schema.BoolAttribute{
+				MarkdownDescription: "If true, All Quiet reminds the user by email before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key: an organization API key reads them, a personal access token only those of its own user.",
+				Computed:            true,
+			},
+			"on_call_reminder_push": schema.BoolAttribute{
+				MarkdownDescription: "If true, All Quiet reminds the user with a push notification of the mobile app before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key: an organization API key reads them, a personal access token only those of its own user.",
 				Computed:            true,
 			},
 		},
@@ -129,4 +159,16 @@ func mapUserResponseToDataSourceModel(userResponse *userDataSourceResponse, data
 	data.ScimExternalId = types.StringValue(userResponse.ScimExternalId)
 	data.PhoneNumber = types.StringPointerValue(userResponse.PhoneNumber)
 	data.TimeZoneId = types.StringPointerValue(userResponse.TimeZoneId)
+	// ALL-3246 begin
+	data.EmailConfirmed = types.BoolPointerValue(userResponse.EmailConfirmed)
+	data.IsProvisioned = types.BoolPointerValue(userResponse.IsProvisioned)
+	data.ProvisioningSource = types.StringPointerValue(userResponse.ProvisioningSource)
+	// ALL-3246 end
+	if userResponse.NotificationSettings != nil {
+		data.OnCallReminder = types.BoolValue(userResponse.NotificationSettings.OnCallReminder)
+		data.OnCallReminderPush = types.BoolValue(userResponse.NotificationSettings.OnCallReminderPush)
+	} else {
+		data.OnCallReminder = types.BoolNull()
+		data.OnCallReminderPush = types.BoolNull()
+	}
 }

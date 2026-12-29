@@ -20,6 +20,35 @@ type userResponse struct {
 	TimeZoneId                            string                                `json:"timeZoneId"`
 	DisableWeeklyIncidentEngagementReport bool                                  `json:"disableWeeklyIncidentEngagementReport"`
 	IncidentNotificationSettings          *incidentNotificationSettingsResponse `json:"incidentNotificationSettings"`
+	// ALL-3246 begin
+	EmailConfirmed     *bool   `json:"emailConfirmed"`
+	IsProvisioned      *bool   `json:"isProvisioned"`
+	ProvisioningSource *string `json:"provisioningSource"`
+	// ALL-3246 end
+	NotificationSettings *userOnCallRemindersResponse `json:"notificationSettings"`
+}
+
+// All Quiet returns the agreements to mail from All Quiet beside the two reminders. The provider reads and sends
+// only the reminders: the agreements are the user's own, and All Quiet refuses an organization that changes one.
+type userOnCallRemindersResponse struct {
+	OnCallReminder     bool `json:"onCallReminder"`
+	OnCallReminderPush bool `json:"onCallReminderPush"`
+}
+
+type userOnCallRemindersRequest struct {
+	OnCallReminder     *bool `json:"onCallReminder,omitempty"`
+	OnCallReminderPush *bool `json:"onCallReminderPush,omitempty"`
+}
+
+func mapUserOnCallRemindersRequest(plan *UserModel) *userOnCallRemindersRequest {
+	request := userOnCallRemindersRequest{
+		OnCallReminder:     knownBoolPointer(plan.OnCallReminder),
+		OnCallReminderPush: knownBoolPointer(plan.OnCallReminderPush),
+	}
+	if request.OnCallReminder == nil && request.OnCallReminderPush == nil {
+		return nil
+	}
+	return &request
 }
 
 type incidentNotificationSettingsResponse struct {
@@ -52,6 +81,7 @@ type userCreateRequest struct {
 	CalendarPublishingSettings            *calendarPublishingSettingsRequest `json:"calendarPublishingSettings,omitempty"`
 	TimeZoneId                            string                             `json:"timeZoneId"`
 	DisableWeeklyIncidentEngagementReport *bool                              `json:"disableWeeklyIncidentEngagementReport,omitempty"`
+	NotificationSettings                  *userOnCallRemindersRequest        `json:"notificationSettings,omitempty"`
 }
 
 func mapUserCreateRequest(ctx context.Context, plan *UserModel, diagnostics *diag.Diagnostics) *userCreateRequest {
@@ -61,6 +91,7 @@ func mapUserCreateRequest(ctx context.Context, plan *UserModel, diagnostics *dia
 		UserName:                   knownStringPointer(plan.UserName),
 		CalendarPublishingSettings: mapCalendarPublishingSettingsRequest(ctx, plan.CalendarPublishingSettings, diagnostics),
 		TimeZoneId:                 plan.TimeZoneId.ValueString(),
+		NotificationSettings:       mapUserOnCallRemindersRequest(plan),
 	}
 
 	if !plan.DisableWeeklyIncidentEngagementReport.IsNull() && !plan.DisableWeeklyIncidentEngagementReport.IsUnknown() {

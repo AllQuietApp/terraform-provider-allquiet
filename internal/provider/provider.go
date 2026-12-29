@@ -194,6 +194,7 @@ func (p *AllQuietProvider) DataSources(ctx context.Context) []func() datasource.
 		NewOrganizationDataSource,
 		NewOrganizationMembershipDataSource,
 		NewOrganizationMembershipsDataSource,
+		NewOrganizationUsersDataSource,
 		NewIntegrationDataSource,
 		NewOutboundIntegrationDataSource,
 		NewRoutingDataSource,
