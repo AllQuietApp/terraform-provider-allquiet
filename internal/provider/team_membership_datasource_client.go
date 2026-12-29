@@ -11,11 +11,12 @@ import (
 )
 
 type teamMembershipDataSourceResponse struct {
-	Id          string `json:"id"`
-	UserId      string `json:"userId"`
-	TeamId      string `json:"teamId"`
-	Role        string `json:"role"`
-	ActivatedAt string `json:"activatedAt"`
+	Id          string  `json:"id"`
+	UserId      *string `json:"userId"`
+	Email       *string `json:"email"`
+	TeamId      string  `json:"teamId"`
+	Role        string  `json:"role"`
+	ActivatedAt string  `json:"activatedAt"`
 }
 
 func (c *AllQuietAPIClient) GetTeamMembershipDataSource(ctx context.Context, teamMembershipDataSource *TeamMembershipDataSourceModel, diagnostics *diag.Diagnostics) (*teamMembershipDataSourceResponse, error) {

@@ -16,7 +16,9 @@ type OrganizationMembershipDataSourceModel struct {
 	Id             types.String `tfsdk:"id"`
 	OrganizationId types.String `tfsdk:"organization_id"`
 	UserId         types.String `tfsdk:"user_id"`
+	Email          types.String `tfsdk:"email"`
 	Role           types.String `tfsdk:"role"`
+	ActivatedAt    types.String `tfsdk:"activated_at"`
 }
 
 type OrganizationMembershipsDataSourceModel struct {
@@ -25,6 +27,11 @@ type OrganizationMembershipsDataSourceModel struct {
 	Role                    types.String                            `tfsdk:"role"`
 	OrganizationMemberships []OrganizationMembershipDataSourceModel `tfsdk:"organization_memberships"`
 }
+
+const (
+	organizationMembershipEmailDescription       = "The address the membership was invited by. Empty for a membership that was created with a user."
+	organizationMembershipActivatedAtDescription = "Date and time in UTC at which the user accepted the membership. Empty while the invitation is not accepted."
+)
 
 func NewOrganizationMembershipDataSource() datasource.DataSource {
 	return &lookupDataSource[OrganizationMembershipDataSourceModel]{
@@ -49,6 +56,8 @@ func NewOrganizationMembershipDataSource() datasource.DataSource {
 					MarkdownDescription: "Role of the user in the organization",
 					Computed:            true,
 				},
+				"email":        schema.StringAttribute{MarkdownDescription: organizationMembershipEmailDescription, Computed: true, Sensitive: true},
+				"activated_at": schema.StringAttribute{MarkdownDescription: organizationMembershipActivatedAtDescription, Computed: true},
 			},
 		},
 		read: func(ctx context.Context, client *AllQuietAPIClient, data *OrganizationMembershipDataSourceModel) error {
@@ -69,7 +78,7 @@ func NewOrganizationMembershipsDataSource() datasource.DataSource {
 	return &lookupDataSource[OrganizationMembershipsDataSourceModel]{
 		name: "organization_memberships",
 		schema: schema.Schema{
-			MarkdownDescription: "The memberships of an organization. Invitations that were sent to an email address and not accepted yet are not listed.",
+			MarkdownDescription: "The memberships of an organization. An invitation that was sent to an email address and is not accepted yet is listed with `email` and without `user_id`.",
 			Attributes: map[string]schema.Attribute{
 				"organization_id": schema.StringAttribute{
 					MarkdownDescription: "ID of the organization to filter by. Defaults to `organization_id` of the provider, or to every organization of the API key.",
@@ -91,8 +100,10 @@ func NewOrganizationMembershipsDataSource() datasource.DataSource {
 						Attributes: map[string]schema.Attribute{
 							"id":              schema.StringAttribute{MarkdownDescription: "Organization membership ID", Computed: true},
 							"organization_id": schema.StringAttribute{MarkdownDescription: "Organization ID", Computed: true},
-							"user_id":         schema.StringAttribute{MarkdownDescription: "User ID", Computed: true},
+							"user_id":         schema.StringAttribute{MarkdownDescription: "User ID. Empty for an invitation that was sent to an email address and is not accepted yet.", Computed: true},
+							"email":           schema.StringAttribute{MarkdownDescription: organizationMembershipEmailDescription, Computed: true, Sensitive: true},
 							"role":            schema.StringAttribute{MarkdownDescription: "Role of the user in the organization", Computed: true},
+							"activated_at":    schema.StringAttribute{MarkdownDescription: organizationMembershipActivatedAtDescription, Computed: true},
 						},
 					},
 				},
@@ -130,11 +141,27 @@ func addOptionalQueryParams(path string, parameters map[string]types.String) str
 	return path
 }
 
+type queryParameter struct {
+	name  string
+	value types.String
+}
+
+func addOptionalQueryParamsInOrder(path string, parameters ...queryParameter) string {
+	for _, parameter := range parameters {
+		if !parameter.value.IsNull() {
+			path = AddQueryParam(path, parameter.name, parameter.value.ValueString())
+		}
+	}
+	return path
+}
+
 func mapOrganizationMembershipToDataSourceModel(membership *organizationMembershipResponse) OrganizationMembershipDataSourceModel {
 	return OrganizationMembershipDataSourceModel{
 		Id:             types.StringValue(membership.Id),
 		OrganizationId: types.StringValue(membership.OrganizationId),
 		UserId:         types.StringPointerValue(membership.UserId),
+		Email:          types.StringPointerValue(membership.Email),
 		Role:           types.StringValue(membership.Role),
+		ActivatedAt:    types.StringPointerValue(membership.ActivatedAt),
 	}
 }

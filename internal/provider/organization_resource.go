@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -30,7 +31,22 @@ type OrganizationModel struct {
 	Id                 types.String `tfsdk:"id"`
 	DisplayName        types.String `tfsdk:"display_name"`
 	RootOrganizationId types.String `tfsdk:"root_organization_id"`
+
+	IsRootOrganization          types.Bool   `tfsdk:"is_root_organization"`
+	RootOrganizationDisplayName types.String `tfsdk:"root_organization_display_name"`
+	BillableUserId              types.String `tfsdk:"billable_user_id"`
+	CreatedAt                   types.String `tfsdk:"created_at"`
+	UpdatedAt                   types.String `tfsdk:"updated_at"`
 }
+
+const (
+	organizationRootIdDescription          = "The organization that this one belongs to. Empty for a root organization. Read-only: an organization that Terraform creates belongs to the root organization of the API key, and All Quiet does not move an organization under another one."
+	organizationIsRootDescription          = "`true` for a root organization, `false` for a sub-organization"
+	organizationRootDisplayNameDescription = "Display name of the organization in `root_organization_id`. Empty for a root organization."
+	organizationBillableUserDescription    = "Id of the user who pays for the organization. Empty when the organization has none."
+	organizationCreatedAtDescription       = "When the organization was created (RFC3339 format)"
+	organizationUpdatedAtDescription       = "When the organization was last changed (RFC3339 format). Not set for an organization that was never changed."
+)
 
 func (r *Organization) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_organization"
@@ -58,8 +74,30 @@ Creating an organization takes a few seconds longer than other resources, until 
 			},
 			"root_organization_id": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "The organization that this one belongs to. Empty for a root organization.",
+				MarkdownDescription: organizationRootIdDescription,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"is_root_organization": schema.BoolAttribute{
+				Computed:            true,
+				MarkdownDescription: organizationIsRootDescription,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
+			"root_organization_display_name": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: organizationRootDisplayNameDescription,
+			},
+			"billable_user_id": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: organizationBillableUserDescription,
+			},
+			"created_at": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: organizationCreatedAtDescription,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"updated_at": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: organizationUpdatedAtDescription,
 			},
 		},
 	}
@@ -166,4 +204,12 @@ func mapOrganizationResponseToModel(response *organizationResponse, data *Organi
 	data.Id = types.StringValue(response.Id)
 	data.DisplayName = types.StringValue(response.DisplayName)
 	data.RootOrganizationId = types.StringPointerValue(response.RootOrganizationId)
+	data.IsRootOrganization = types.BoolValue(response.IsRootOrganization)
+	data.RootOrganizationDisplayName = types.StringNull()
+	if response.RootOrganization != nil {
+		data.RootOrganizationDisplayName = types.StringPointerValue(response.RootOrganization.DisplayName)
+	}
+	data.BillableUserId = types.StringPointerValue(response.BillableUserId)
+	data.CreatedAt = types.StringPointerValue(response.CreatedAt)
+	data.UpdatedAt = types.StringPointerValue(response.UpdatedAt)
 }

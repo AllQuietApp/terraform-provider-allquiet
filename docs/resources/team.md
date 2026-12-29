@@ -42,6 +42,7 @@ resource "allquiet_team" "my_team" {
 ### Read-Only
 
 - `id` (String) Id
+- `organization_id` (String) Id of the organization the team belongs to. All Quiet sets it when the team is created: the organization of the API key, or `organization_id` of the provider. It cannot be configured, and Terraform does not move a team to another organization.
 
 <a id="nestedatt--calendar_publishing_settings"></a>
 ### Nested Schema for `calendar_publishing_settings`

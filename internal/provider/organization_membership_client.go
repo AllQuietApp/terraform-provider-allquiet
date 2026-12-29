@@ -14,6 +14,7 @@ type organizationMembershipResponse struct {
 	UserId         *string `json:"userId"`
 	Email          *string `json:"email"`
 	Role           string  `json:"role"`
+	ActivatedAt    *string `json:"activatedAt"`
 }
 
 type organizationMembershipCreateRequest struct {
@@ -71,7 +72,7 @@ func (c *AllQuietAPIClient) DeleteOrganizationMembershipResource(ctx context.Con
 
 func (c *AllQuietAPIClient) UpdateOrganizationMembershipResource(ctx context.Context, id string, data *OrganizationMembershipModel) (*organizationMembershipResponse, error) {
 	reqBody := mapOrganizationMembershipCreateRequest(data)
-	reqBody.UserId, reqBody.Email = data.UserId.ValueStringPointer(), nil
+	reqBody.UserId, reqBody.Email = updateMember(data.UserId, data.Email)
 
 	url := fmt.Sprintf("/organization-membership/%s", url.PathEscape(id))
 	httpResp, err := c.put(ctx, url, reqBody)

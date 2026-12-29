@@ -36,5 +36,7 @@ data "allquiet_organization_membership" "millie" {
 
 ### Read-Only
 
+- `activated_at` (String) Date and time in UTC at which the user accepted the membership. Empty while the invitation is not accepted.
+- `email` (String, Sensitive) The address the membership was invited by. Empty for a membership that was created with a user.
 - `id` (String) Organization membership ID
 - `role` (String) Role of the user in the organization

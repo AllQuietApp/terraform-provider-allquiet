@@ -62,8 +62,13 @@ type UserModel struct {
 	TimeZoneId                            types.String                       `tfsdk:"time_zone_id"`
 	DisableWeeklyIncidentEngagementReport types.Bool                         `tfsdk:"disable_weekly_incident_engagement_report"`
 	IncidentNotificationSettings          *IncidentNotificationSettingsModel `tfsdk:"incident_notification_settings"`
-	OnCallReminder                        types.Bool                         `tfsdk:"on_call_reminder"`
-	OnCallReminderPush                    types.Bool                         `tfsdk:"on_call_reminder_push"`
+	// ALL-3246 begin
+	EmailConfirmed     types.Bool   `tfsdk:"email_confirmed"`
+	IsProvisioned      types.Bool   `tfsdk:"is_provisioned"`
+	ProvisioningSource types.String `tfsdk:"provisioning_source"`
+	// ALL-3246 end
+	OnCallReminder     types.Bool `tfsdk:"on_call_reminder"`
+	OnCallReminderPush types.Bool `tfsdk:"on_call_reminder_push"`
 }
 
 const userOnCallReminderLeftOutDescription = " If you leave this out, a new user gets the reminder and an existing user keeps what is stored, including a choice the user made in the web app or the mobile app. Removing the attribute from the configuration therefore keeps the stored value as well."
@@ -219,6 +224,20 @@ func (r *User) Schema(ctx context.Context, req resource.SchemaRequest, resp *res
 				Computed:            true,
 				Default:             booldefault.StaticBool(false),
 			},
+			// ALL-3246 begin
+			"email_confirmed": schema.BoolAttribute{
+				Computed:            true,
+				MarkdownDescription: userEmailConfirmedDescription,
+			},
+			"is_provisioned": schema.BoolAttribute{
+				Computed:            true,
+				MarkdownDescription: userIsProvisionedDescription,
+			},
+			"provisioning_source": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: userProvisioningSourceDescription,
+			},
+			// ALL-3246 end
 			"incident_notification_settings": schema.SingleNestedAttribute{
 				MarkdownDescription: "Deprecated: this attribute has been split out into the dedicated `allquiet_user_incident_notification_settings` resource. " +
 					"Setting it on `allquiet_user` is no longer supported and will result in a plan-time error. " +
@@ -521,6 +540,12 @@ func mapUserResponseToModel(response *userResponse, data *UserModel) {
 	data.TimeZoneId = types.StringValue(response.TimeZoneId)
 	data.DisableWeeklyIncidentEngagementReport = types.BoolValue(response.DisableWeeklyIncidentEngagementReport)
 	mapUserOnCallRemindersResponseToModel(response.NotificationSettings, data)
+
+	// ALL-3246 begin
+	data.EmailConfirmed = types.BoolPointerValue(response.EmailConfirmed)
+	data.IsProvisioned = types.BoolPointerValue(response.IsProvisioned)
+	data.ProvisioningSource = types.StringPointerValue(response.ProvisioningSource)
+	// ALL-3246 end
 
 	// Phone number and notification settings are owned by the dedicated
 	// allquiet_user_incident_notification_settings resource. Drop them from the

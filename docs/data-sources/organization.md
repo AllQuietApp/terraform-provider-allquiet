@@ -29,4 +29,9 @@ data "allquiet_organization" "europe" {
 
 ### Read-Only
 
+- `billable_user_id` (String) Id of the user who pays for the organization. Empty when the organization has none.
+- `created_at` (String) When the organization was created (RFC3339 format)
+- `is_root_organization` (Boolean) `true` for a root organization, `false` for a sub-organization
+- `root_organization_display_name` (String) Display name of the organization in `root_organization_id`. Empty for a root organization.
 - `root_organization_id` (String) The organization that this one belongs to. Empty for a root organization.
+- `updated_at` (String) When the organization was last changed (RFC3339 format). Not set for an organization that was never changed.

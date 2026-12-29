@@ -177,6 +177,7 @@ func (p *AllQuietProvider) Resources(ctx context.Context) []func() resource.Reso
 		NewIntegrationMaintenanceWindow,
 		NewServiceMaintenance,
 		NewOnCallOverride,
+		NewTeamMaintenanceWindow,
 		NewUserIncidentNotificationSettings,
 	}
 }
@@ -193,6 +194,7 @@ func (p *AllQuietProvider) DataSources(ctx context.Context) []func() datasource.
 		NewOrganizationDataSource,
 		NewOrganizationMembershipDataSource,
 		NewOrganizationMembershipsDataSource,
+		NewOrganizationUsersDataSource,
 		NewIntegrationDataSource,
 		NewOutboundIntegrationDataSource,
 		NewRoutingDataSource,
