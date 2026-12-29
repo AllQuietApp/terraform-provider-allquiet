@@ -1,8 +1,6 @@
 module github.com/AllQuietApp/terraform-provider-internal
 
-go 1.22.7
-
-toolchain go1.23.3
+go 1.26.0
 
 require (
 	github.com/hashicorp/terraform-plugin-docs v0.20.1
@@ -10,7 +8,7 @@ require (
 	github.com/hashicorp/terraform-plugin-go v0.25.0
 	github.com/hashicorp/terraform-plugin-log v0.9.0
 	github.com/hashicorp/terraform-plugin-testing v1.11.0
-	golang.org/x/time v0.10.0
+	golang.org/x/time v0.16.0
 )
 
 require (
