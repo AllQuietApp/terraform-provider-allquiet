@@ -165,7 +165,7 @@ func (r *User) Metadata(_ context.Context, req resource.MetadataRequest, resp *r
 func (r *User) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		MarkdownDescription: "The user resource represents a user in All Quiet. Users can be members of users and receive notifications for incidents.",
+		MarkdownDescription: "The user resource represents a user in All Quiet. Users can be members of users and receive notifications for incidents." + userManagedWithDescription,
 
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
