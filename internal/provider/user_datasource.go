@@ -33,6 +33,9 @@ type UserDataSourceModel struct {
 	ScimExternalId types.String `tfsdk:"scim_external_id"`
 	PhoneNumber    types.String `tfsdk:"phone_number"`
 	TimeZoneId     types.String `tfsdk:"time_zone_id"`
+
+	OnCallReminder     types.Bool `tfsdk:"on_call_reminder"`
+	OnCallReminderPush types.Bool `tfsdk:"on_call_reminder_push"`
 }
 
 func (d *UserDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -68,6 +71,14 @@ func (d *UserDataSource) Schema(ctx context.Context, req datasource.SchemaReques
 			},
 			"time_zone_id": schema.StringAttribute{
 				MarkdownDescription: "The timezone id of the user",
+				Computed:            true,
+			},
+			"on_call_reminder": schema.BoolAttribute{
+				MarkdownDescription: "If true, All Quiet reminds the user by email before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key: an organization API key reads them, a personal access token only those of its own user.",
+				Computed:            true,
+			},
+			"on_call_reminder_push": schema.BoolAttribute{
+				MarkdownDescription: "If true, All Quiet reminds the user with a push notification of the mobile app before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key: an organization API key reads them, a personal access token only those of its own user.",
 				Computed:            true,
 			},
 		},
@@ -129,4 +140,11 @@ func mapUserResponseToDataSourceModel(userResponse *userDataSourceResponse, data
 	data.ScimExternalId = types.StringValue(userResponse.ScimExternalId)
 	data.PhoneNumber = types.StringPointerValue(userResponse.PhoneNumber)
 	data.TimeZoneId = types.StringPointerValue(userResponse.TimeZoneId)
+	if userResponse.NotificationSettings != nil {
+		data.OnCallReminder = types.BoolValue(userResponse.NotificationSettings.OnCallReminder)
+		data.OnCallReminderPush = types.BoolValue(userResponse.NotificationSettings.OnCallReminderPush)
+	} else {
+		data.OnCallReminder = types.BoolNull()
+		data.OnCallReminderPush = types.BoolNull()
+	}
 }

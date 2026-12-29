@@ -47,3 +47,5 @@ Until now the provider left these settings alone, so a value from the web app st
 | `allquiet_on_call_override` | `escalation_tier` |
 
 `sort_order` of `allquiet_routing` is new as well, and it is the exception: while your configuration leaves it out, a routing keeps the number it has in All Quiet, also one that was set in the web app. The plan after the upgrade shows no change for it.
+
+The same holds for `on_call_reminder` and `on_call_reminder_push` of `allquiet_user`: while your configuration leaves them out, a user keeps the reminders that are stored in All Quiet, also a choice the user made in the app, and the provider sends nothing for them.

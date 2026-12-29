@@ -17,6 +17,8 @@ type userDataSourceResponse struct {
 	ScimExternalId string  `json:"scimExternalId"`
 	PhoneNumber    *string `json:"phoneNumber"`
 	TimeZoneId     *string `json:"timeZoneId"`
+
+	NotificationSettings *userOnCallRemindersResponse `json:"notificationSettings"`
 }
 
 func (c *AllQuietAPIClient) GetUserDataSource(ctx context.Context, userDataSource *UserDataSourceModel, diagnostics *diag.Diagnostics) (*userDataSourceResponse, error) {
