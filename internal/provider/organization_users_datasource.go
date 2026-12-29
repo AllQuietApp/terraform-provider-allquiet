@@ -30,8 +30,8 @@ type organizationUserResponse struct {
 	Email              *string `json:"email"`
 	DisplayName        *string `json:"displayName"`
 	TimeZoneId         *string `json:"timeZoneId"`
-	EmailConfirmed     bool    `json:"emailConfirmed"`
-	IsProvisioned      bool    `json:"isProvisioned"`
+	EmailConfirmed     *bool   `json:"emailConfirmed"`
+	IsProvisioned      *bool   `json:"isProvisioned"`
 	ProvisioningSource *string `json:"provisioningSource"`
 	Association        string  `json:"association"`
 }
@@ -42,7 +42,7 @@ func NewOrganizationUsersDataSource() datasource.DataSource {
 		schema: schema.Schema{
 			MarkdownDescription: "The users of an organization: the users that the organization provisioned (with Terraform, the Public API or SCIM) and the users who are connected to it by an organization membership or by a membership in one of its teams, sorted by display name and email. " +
 				"Unlike `allquiet_users`, it also lists users who are connected by a membership only. An invitation that was sent to an address and not accepted yet is not listed.\n\n" +
-				"The API key must cover the whole organization and may list users; a key that is limited to teams is refused.",
+				"The API key must cover the whole organization and may list users; a key that is limited to teams is refused. `email_confirmed`, `is_provisioned` and `provisioning_source` are empty for a user who is only a member of the organization.",
 			Attributes: map[string]schema.Attribute{
 				"organization_id": schema.StringAttribute{
 					MarkdownDescription: "ID of the organization whose users are listed",
@@ -58,14 +58,14 @@ func NewOrganizationUsersDataSource() datasource.DataSource {
 					"display_name": schema.StringAttribute{MarkdownDescription: "Display name of the user", Computed: true, Sensitive: true},
 					"time_zone_id": readOnlyString("The timezone id of the user"),
 					"email_confirmed": schema.BoolAttribute{
-						MarkdownDescription: "Whether the user has confirmed the email address",
+						MarkdownDescription: userEmailConfirmedDescription,
 						Computed:            true,
 					},
 					"is_provisioned": schema.BoolAttribute{
-						MarkdownDescription: "Whether an organization provisioned the user (with Terraform, the Public API or SCIM), as opposed to a user who signed up",
+						MarkdownDescription: userIsProvisionedDescription,
 						Computed:            true,
 					},
-					"provisioning_source": readOnlyString("What provisioned the user, for example `Terraform`. Not set for a user who signed up."),
+					"provisioning_source": readOnlyString(userProvisioningSourceDescription),
 					"association":         readOnlyString("How the user belongs to the organization: `provisioned` when this organization provisioned the user, `member` when the user is connected by a membership only"),
 				}),
 			},
@@ -83,8 +83,8 @@ func NewOrganizationUsersDataSource() datasource.DataSource {
 					Email:              types.StringPointerValue(user.Email),
 					DisplayName:        types.StringPointerValue(user.DisplayName),
 					TimeZoneId:         types.StringPointerValue(user.TimeZoneId),
-					EmailConfirmed:     types.BoolValue(user.EmailConfirmed),
-					IsProvisioned:      types.BoolValue(user.IsProvisioned),
+					EmailConfirmed:     types.BoolPointerValue(user.EmailConfirmed),
+					IsProvisioned:      types.BoolPointerValue(user.IsProvisioned),
 					ProvisioningSource: types.StringPointerValue(user.ProvisioningSource),
 					Association:        types.StringValue(user.Association),
 				}

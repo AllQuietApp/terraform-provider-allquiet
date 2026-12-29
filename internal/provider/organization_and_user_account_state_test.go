@@ -157,6 +157,11 @@ data "allquiet_organization_users" "all" {
   depends_on      = [allquiet_user.millie, allquiet_user.taylor]
 }
 
+# All Quiet shows the account state only of the users the organization provisioned.
+output "members_with_an_account_state" {
+  value = length([for user in data.allquiet_organization_users.all.users : user.id if user.association == "member" && (user.email_confirmed != null || user.is_provisioned != null || user.provisioning_source != null)])
+}
+
 output "listed_without_search" {
   value = length([for user in data.allquiet_organization_users.all.users : user.id if contains([allquiet_user.millie.id, allquiet_user.taylor.id], user.id)])
 }
@@ -178,6 +183,7 @@ output "listed_without_search" {
 			resource.TestCheckResourceAttrPair("data.allquiet_organization_users.by_email", "users.0.id", "allquiet_user.millie", "id"),
 			resource.TestCheckResourceAttrPair("data.allquiet_organization_users.by_email", "users.1.id", "allquiet_user.taylor", "id"),
 			resource.TestCheckOutput("listed_without_search", "2"),
+			resource.TestCheckOutput("members_with_an_account_state", "0"),
 		)},
 	)
 }

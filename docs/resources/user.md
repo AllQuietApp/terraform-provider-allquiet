@@ -58,10 +58,10 @@ resource "allquiet_user" "ada" {
 
 ### Read-Only
 
-- `email_confirmed` (Boolean) Whether the user has confirmed the email address. A user that Terraform creates starts unconfirmed, and the next refresh shows the confirmation. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
+- `email_confirmed` (Boolean) Whether the user has confirmed the email address. A user that Terraform creates starts unconfirmed, and the next refresh shows the confirmation. Empty when All Quiet does not show the account state of this user to the API key: it shows it to an organization-wide API key of the organization that provisioned the user and to a personal access token of the user, not for a user who is only a member of the organization.
 - `id` (String) Id
-- `is_provisioned` (Boolean) Whether an organization provisioned the user (with Terraform, the Public API or SCIM), as opposed to a user who signed up. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
-- `provisioning_source` (String) What provisioned the user, for example `Terraform`. Not set for a user who signed up. All Quiet returns it to an API key of the organization that provisioned the user and to the user's own access token; for every other caller it is not set.
+- `is_provisioned` (Boolean) Whether an organization provisioned the user (with Terraform, the Public API or SCIM), as opposed to a user who signed up. Empty when All Quiet does not show the account state of this user to the API key: it shows it to an organization-wide API key of the organization that provisioned the user and to a personal access token of the user, not for a user who is only a member of the organization.
+- `provisioning_source` (String) What provisioned the user, for example `Terraform`. Not set for a user who signed up. Empty when All Quiet does not show the account state of this user to the API key: it shows it to an organization-wide API key of the organization that provisioned the user and to a personal access token of the user, not for a user who is only a member of the organization.
 
 <a id="nestedatt--calendar_publishing_settings"></a>
 ### Nested Schema for `calendar_publishing_settings`
