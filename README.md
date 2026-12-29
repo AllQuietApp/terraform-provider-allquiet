@@ -75,3 +75,14 @@ Run specific tests
 make testacc TESTARGS='-run=TestAccIntegration -count=1'
 ```
 
+## Dependencies and build tools
+
+Go modules are fixed by `go.sum`. GitHub Actions are referenced by commit, and the build tools used in CI (golangci-lint, GoReleaser, Terraform) by exact version.
+
+`supply-chain/download-points.toml` lists every download point. Check it with:
+
+```shell
+python3 checks/supply_chain_check.py
+```
+
+Acceptance tests in CI run after a merge, on `main` and `release/*` branches. Run them locally with `make testacc` before opening a pull request.
