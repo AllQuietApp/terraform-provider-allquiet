@@ -35,6 +35,21 @@ terraform {
 - After `terraform import` the credential is empty in the state. The next plan shows it as a change, and applying sets it from your configuration.
 - With `ignore_changes` on one of these credentials, Terraform keeps sending the value from the state with every update of the resource. The state no longer follows All Quiet, so a value that somebody replaced in the web app is overwritten with the older one. Put the current value into your configuration and remove `ignore_changes`.
 
+## Membership lists hold invitations by email
+
+The data sources `allquiet_team_memberships` and `allquiet_organization_memberships` now also list invitations that were sent to an email address and are not accepted yet. Such an entry has `email`, which is sensitive, and its `user_id` is null.
+
+A `for_each` or a list that is built from the `user_id` of every entry must leave these entries out, otherwise it holds a null and the plan fails or changes:
+
+```terraform
+locals {
+  member_user_ids = [
+    for membership in data.allquiet_team_memberships.of_team.team_memberships : membership.user_id
+    if membership.user_id != null
+  ]
+}
+```
+
 ## Attributes that are new in version 3.3
 
 Until now the provider left these settings alone, so a value from the web app stayed. From this version on Terraform manages them. If one of them was set in the web app on a resource that Terraform manages, the first plan after the upgrade shows it as a change, and applying resets it. Read that plan before you apply, and add the attribute to your configuration to keep the value.

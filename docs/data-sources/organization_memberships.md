@@ -23,7 +23,8 @@ data "allquiet_organization_memberships" "all" {
 }
 
 output "organization_invited_addresses" {
-  value = [for membership in data.allquiet_organization_memberships.all.organization_memberships : membership.email if membership.activated_at == null && membership.user_id == null]
+  value     = [for membership in data.allquiet_organization_memberships.all.organization_memberships : membership.email if membership.activated_at == null && membership.user_id == null]
+  sensitive = true
 }
 ```
 
@@ -46,7 +47,7 @@ output "organization_invited_addresses" {
 Read-Only:
 
 - `activated_at` (String) Date and time in UTC at which the user accepted the membership. Empty while the invitation is not accepted.
-- `email` (String) The address the membership was invited by. Empty for a membership that was created with a user.
+- `email` (String, Sensitive) The address the membership was invited by. Empty for a membership that was created with a user.
 - `id` (String) Organization membership ID
 - `organization_id` (String) Organization ID
 - `role` (String) Role of the user in the organization
