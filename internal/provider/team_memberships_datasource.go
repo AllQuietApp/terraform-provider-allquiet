@@ -74,6 +74,7 @@ func (d *TeamMembershipsDataSource) Schema(ctx context.Context, req datasource.S
 						"email": schema.StringAttribute{
 							MarkdownDescription: "The address the membership was invited by. Empty for a membership that was created with a user.",
 							Computed:            true,
+							Sensitive:           true,
 						},
 						"team_id": schema.StringAttribute{
 							MarkdownDescription: "Team ID",

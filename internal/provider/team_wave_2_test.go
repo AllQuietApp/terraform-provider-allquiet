@@ -334,7 +334,12 @@ data "allquiet_organization_memberships" "all" {
 }
 
 output "invited_to_the_team" {
-  value = join(",", [for membership in data.allquiet_team_memberships.of_team.team_memberships : membership.email if membership.user_id == null])
+  value     = join(",", [for membership in data.allquiet_team_memberships.of_team.team_memberships : membership.email if membership.user_id == null])
+  sensitive = true
+}
+
+output "members_of_the_team" {
+  value = join(",", [for membership in data.allquiet_team_memberships.of_team.team_memberships : membership.user_id if membership.user_id != null])
 }
 `,
 		Check: resource.ComposeAggregateTestCheckFunc(
