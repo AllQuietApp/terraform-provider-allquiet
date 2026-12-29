@@ -154,6 +154,32 @@ func TestUserReminders_OnlyTheConfiguredOnesAreSent(t *testing.T) {
 	}
 }
 
+func TestUserReminders_HiddenAndLeftOutNothingIsSentAndTheStateStaysEmpty(t *testing.T) {
+	plan := &UserModel{
+		DisplayName:        types.StringValue("Millie"),
+		Email:              types.StringValue("millie@mail.example"),
+		TimeZoneId:         types.StringValue("UTC"),
+		OnCallReminder:     types.BoolNull(),
+		OnCallReminderPush: types.BoolNull(),
+	}
+
+	diagnostics := keepOnlyTheConfiguredOnCallReminders(context.Background(), userConfiguration(t, nil), plan)
+
+	if diagnostics.HasError() {
+		t.Fatal(diagnostics)
+	}
+	assertRequest(t, userRequestJSON(t, plan), []string{`"displayName"`}, append([]string{"notificationSettings", "onCallReminder"}, userMailAgreements...))
+
+	var hidden userResponse
+	if err := json.Unmarshal([]byte(`{"id":"1","displayName":"Millie","timeZoneId":"UTC"}`), &hidden); err != nil {
+		t.Fatal(err)
+	}
+	mapUserResponseToModel(&hidden, plan)
+	if !plan.OnCallReminder.IsNull() || !plan.OnCallReminderPush.IsNull() {
+		t.Errorf("expected no reminders in the state, got %s and %s", plan.OnCallReminder, plan.OnCallReminderPush)
+	}
+}
+
 func TestUserResponse_ReadsTheOnCallReminders(t *testing.T) {
 	cases := map[string]struct {
 		response string
