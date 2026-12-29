@@ -98,11 +98,11 @@ func (d *UsersDataSource) Schema(ctx context.Context, req datasource.SchemaReque
 						},
 						// ALL-3246 end
 						"on_call_reminder": schema.BoolAttribute{
-							MarkdownDescription: "If true, All Quiet reminds the user by email before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key.",
+							MarkdownDescription: "If true, All Quiet reminds the user by email before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key: it shows them to an organization-wide API key of the organization that provisioned the user and to a personal access token of the user, not for a user who is only a member of the organization.",
 							Computed:            true,
 						},
 						"on_call_reminder_push": schema.BoolAttribute{
-							MarkdownDescription: "If true, All Quiet reminds the user with a push notification of the mobile app before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key.",
+							MarkdownDescription: "If true, All Quiet reminds the user with a push notification of the mobile app before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key: it shows them to an organization-wide API key of the organization that provisioned the user and to a personal access token of the user, not for a user who is only a member of the organization.",
 							Computed:            true,
 						},
 					},

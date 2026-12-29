@@ -71,7 +71,7 @@ type UserModel struct {
 	OnCallReminderPush types.Bool `tfsdk:"on_call_reminder_push"`
 }
 
-const userOnCallReminderLeftOutDescription = " If you leave this out, a new user gets the reminder and an existing user keeps what is stored, including a choice the user made in the web app or the mobile app. Removing the attribute from the configuration therefore keeps the stored value as well."
+const userOnCallReminderLeftOutDescription = " If you leave this out, a new user gets the reminder and an existing user keeps what is stored, including a choice the user made in the web app or the mobile app. Removing the attribute from the configuration therefore keeps the stored value as well. All Quiet shows and accepts the reminders only for a user that the organization of the API key provisioned, and for the own user of a personal access token. For any other user, for example one who is only a member of the organization, the attribute stays empty while it is left out, and a configured value fails the apply with the reason of All Quiet."
 
 // UseStateForUnknown does nothing while the state holds no value, which is the case when All Quiet does not show
 // the reminders to the API key. Terraform would then plan a left-out reminder as unknown with every other change.

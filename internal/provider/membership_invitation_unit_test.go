@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	datasourceschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
@@ -234,5 +236,36 @@ func TestOrganizationMembership_ActivatedAtIsReadOnly(t *testing.T) {
 	attribute := response.Schema.Attributes["activated_at"]
 	if attribute == nil || !attribute.IsComputed() || attribute.IsOptional() || attribute.IsRequired() {
 		t.Errorf("expected activated_at to be computed only, got %+v", attribute)
+	}
+}
+
+func TestMembershipDataSources_TheAddressIsSensitiveAsInTheResources(t *testing.T) {
+	sources := map[string]struct {
+		source datasource.DataSource
+		list   string
+	}{
+		"allquiet_team_membership":          {NewTeamMembershipDataSource(), ""},
+		"allquiet_team_memberships":         {NewTeamMembershipsDataSource(), "team_memberships"},
+		"allquiet_organization_membership":  {NewOrganizationMembershipDataSource(), ""},
+		"allquiet_organization_memberships": {NewOrganizationMembershipsDataSource(), "organization_memberships"},
+	}
+
+	for name, tc := range sources {
+		t.Run(name, func(t *testing.T) {
+			var response datasource.SchemaResponse
+			tc.source.Schema(context.Background(), datasource.SchemaRequest{}, &response)
+			attributes := response.Schema.Attributes
+			if tc.list != "" {
+				list, ok := attributes[tc.list].(datasourceschema.ListNestedAttribute)
+				if !ok {
+					t.Fatalf("%s is a %T", tc.list, attributes[tc.list])
+				}
+				attributes = list.NestedObject.Attributes
+			}
+			email := attributes["email"]
+			if email == nil || !email.IsSensitive() || !email.IsComputed() {
+				t.Errorf("expected email to be computed and sensitive, got %+v", email)
+			}
+		})
 	}
 }

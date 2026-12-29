@@ -31,9 +31,10 @@ output "team_memberships_ids" {
   value = data.allquiet_team_memberships.memberships_by_team.team_memberships[*].id
 }
 
-# An invitation that was sent to an address and is not accepted yet has an email and no user
+# An invitation that was sent to an address and is not accepted yet has an email, which is sensitive, and no user
 output "team_invited_addresses" {
-  value = [for membership in data.allquiet_team_memberships.memberships_by_team.team_memberships : membership.email if membership.user_id == null]
+  value     = [for membership in data.allquiet_team_memberships.memberships_by_team.team_memberships : membership.email if membership.user_id == null]
+  sensitive = true
 }
 ```
 
@@ -56,7 +57,7 @@ output "team_invited_addresses" {
 Read-Only:
 
 - `activated_at` (String) Date and time if the membership was activated / accepted by the user. An empty text while the invitation is not accepted.
-- `email` (String) The address the membership was invited by. Empty for a membership that was created with a user.
+- `email` (String, Sensitive) The address the membership was invited by. Empty for a membership that was created with a user.
 - `id` (String) Team membership ID
 - `role` (String) Role of the user in the team
 - `team_id` (String) Team ID
