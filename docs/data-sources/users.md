@@ -55,6 +55,8 @@ Read-Only:
 - `display_name` (String, Sensitive) Display name of the user
 - `email` (String, Sensitive) Email address of the user
 - `id` (String) User ID
+- `on_call_reminder` (Boolean) If true, All Quiet reminds the user by email before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key.
+- `on_call_reminder_push` (Boolean) If true, All Quiet reminds the user with a push notification of the mobile app before an on-call shift starts. Empty when All Quiet does not show the reminders of this user to the API key.
 - `phone_number` (String, Sensitive) Phone number of the user
 - `scim_external_id` (String) If the user was provisioned by SCIM, this is the SCIM external ID of the user
 - `time_zone_id` (String) The timezone id of the user

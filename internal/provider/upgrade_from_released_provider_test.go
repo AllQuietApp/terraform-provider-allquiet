@@ -68,7 +68,7 @@ func TestAccUpgrade_AnUnchangedConfigurationPlansNoChange(t *testing.T) {
 		config       func(t *testing.T) string
 	}{
 		{"allquiet_team", func(*testing.T) string { return testAccTeamResourceExample() }},
-		{"allquiet_user", func(*testing.T) string { return testAccUserResourceExample() }},
+		{"allquiet_user", func(t *testing.T) string { return withoutTheOnCallReminders(t, testAccUserResourceExample()) }},
 		{"allquiet_user_incident_notification_settings", func(*testing.T) string { return testAccUserIncidentNotificationSettingsResourceExample() }},
 		{"allquiet_team_membership", func(t *testing.T) string {
 			return withoutTheMembershipByAddress(t, testAccTeamMembershipResourceExample())
