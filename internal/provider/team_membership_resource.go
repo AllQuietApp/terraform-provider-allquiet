@@ -59,7 +59,7 @@ func (r *TeamMembership) Schema(ctx context.Context, req resource.SchemaRequest,
 				},
 			},
 			"team_id": schema.StringAttribute{
-				MarkdownDescription: "The team id that the user is a member of",
+				MarkdownDescription: "The team id that the user is a member of. Another team moves the membership of a user in place. An invitation by `email` that is not accepted yet is replaced, and All Quiet sends a new one, because it does not move such an invitation to another team.",
 				Required:            true,
 			},
 			"user_id": memberUserIdAttribute(),
@@ -79,6 +79,7 @@ func (r *TeamMembership) ConfigValidators(_ context.Context) []resource.ConfigVa
 
 func (r *TeamMembership) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	planMember(ctx, r.client, req, resp)
+	planInvitationOfAnotherTeam(ctx, req, resp)
 }
 
 func (r *TeamMembership) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

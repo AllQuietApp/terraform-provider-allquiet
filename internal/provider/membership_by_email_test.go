@@ -72,8 +72,18 @@ resource "` + kind.name + `" "test" {
 					importStep(address),
 					resource.TestStep{
 						Config:           config(invited, "Administrator"),
+						ConfigPlanChecks: action(plancheck.ResourceActionUpdate),
+						Check: resource.ComposeAggregateTestCheckFunc(
+							resource.TestCheckResourceAttr(address, "role", "Administrator"),
+							resource.TestCheckNoResourceAttr(address, "user_id"),
+							resource.TestCheckResourceAttr(address, "email", "acceptance-tests+invited+"+suffix+"@allquiet.app"),
+						),
+					},
+					importStep(address),
+					resource.TestStep{
+						Config:           config(`email = "acceptance-tests+invited+other+`+suffix+`@allquiet.app"`, "Administrator"),
 						ConfigPlanChecks: action(plancheck.ResourceActionReplace),
-						Check:            resource.TestCheckResourceAttr(address, "role", "Administrator"),
+						Check:            resource.TestCheckNoResourceAttr(address, "user_id"),
 					},
 				)
 			})

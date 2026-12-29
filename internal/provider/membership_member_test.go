@@ -67,9 +67,20 @@ func TestIsSameMember(t *testing.T) {
 			wantError:    lookupFailed,
 			wantLookups:  1,
 		},
-		"no stored user": {
-			plannedEmail: types.StringValue("member@example.com"),
+		"an invitation that is not accepted yet and the same address": {
+			plannedEmail: types.StringValue("Member@example.com"),
 			storedEmail:  types.StringValue("member@example.com"),
+			storedUserId: types.StringNull(),
+			wantSame:     true,
+		},
+		"an invitation that is not accepted yet and another address": {
+			plannedEmail: types.StringValue("other@example.com"),
+			storedEmail:  types.StringValue("member@example.com"),
+			storedUserId: types.StringNull(),
+		},
+		"no stored user and no stored address": {
+			plannedEmail: types.StringValue("member@example.com"),
+			storedEmail:  types.StringNull(),
 			storedUserId: types.StringNull(),
 		},
 		"unknown planned address": {

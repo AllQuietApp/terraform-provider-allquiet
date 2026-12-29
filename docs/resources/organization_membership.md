@@ -61,9 +61,10 @@ resource "allquiet_organization_membership" "my_organization_invitation" {
 
 ### Optional
 
-- `email` (String, Sensitive) The email address of the user. Provide either `user_id` or `email`. When the API key can read an account with this address, that account becomes the member. Otherwise All Quiet sends an invitation to the address, and `user_id` stays empty until it is accepted. A change to an invitation that is not accepted yet replaces it and sends a new one. For a user that the same configuration manages, set `user_id`: an address that Terraform changes in the same run is not yet the address of the account when the membership is planned, and the membership would be replaced.
+- `email` (String, Sensitive) The email address of the user. Provide either `user_id` or `email`. When the API key can read an account with this address, that account becomes the member. Otherwise All Quiet sends an invitation to the address, and `user_id` stays empty until it is accepted. Changing only `role` of an invitation that is not accepted yet changes the invitation in place, and All Quiet sends no new mail. Another address replaces the invitation and sends a new one. For a user that the same configuration manages, set `user_id`: an address that Terraform changes in the same run is not yet the address of the account when the membership is planned, and the membership would be replaced.
 - `user_id` (String) The user id of the user. Provide either `user_id` or `email`.
 
 ### Read-Only
 
+- `activated_at` (String) Date and time in UTC at which the user accepted the membership. Empty while the invitation is not accepted.
 - `id` (String) Id

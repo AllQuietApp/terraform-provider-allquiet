@@ -75,6 +75,12 @@ func TestTimeAttributes_AcceptWhatAppliesAndRefuseWhatFailsTheApply(t *testing.T
 			accepted:   []string{wholeSeconds, oneDigit, threeDigits, fourDigits, sevenDigits},
 			refused:    []string{zerosOnly, zeroAtTheEnd, eightDigits},
 		},
+		"allquiet_team_maintenance_window": {
+			resource:   NewTeamMaintenanceWindow(),
+			attributes: startAndEnd,
+			accepted:   []string{wholeSeconds, oneDigit, threeDigits, fourDigits, sevenDigits},
+			refused:    []string{zerosOnly, zeroAtTheEnd, eightDigits},
+		},
 		"allquiet_on_call_override": {
 			resource:   NewOnCallOverride(),
 			attributes: startAndEnd,

@@ -44,4 +44,5 @@ data "allquiet_team_membership" "test" {
 ### Read-Only
 
 - `activated_at` (String) Date and time if the membership was activated / accepted by the user
+- `email` (String) The address the membership was invited by. Empty for a membership that was created with a user.
 - `id` (String) Team membership ID

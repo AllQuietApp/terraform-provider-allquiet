@@ -43,6 +43,7 @@ type IncidentEngagementReportSettingsModel struct {
 // TeamModel describes the resource data model.
 type TeamModel struct {
 	Id                               types.String                           `tfsdk:"id"`
+	OrganizationId                   types.String                           `tfsdk:"organization_id"`
 	DisplayName                      types.String                           `tfsdk:"display_name"`
 	TimeZoneId                       types.String                           `tfsdk:"time_zone_id"`
 	IncidentEngagementReportSettings *IncidentEngagementReportSettingsModel `tfsdk:"incident_engagement_report_settings"`
@@ -63,6 +64,13 @@ func (r *Team) Schema(ctx context.Context, req resource.SchemaRequest, resp *res
 			"id": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "Id",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"organization_id": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: "Id of the organization the team belongs to. All Quiet sets it when the team is created: the organization of the API key, or `organization_id` of the provider. It cannot be configured, and Terraform does not move a team to another organization.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
@@ -230,6 +238,7 @@ func (r *Team) ImportState(ctx context.Context, req resource.ImportStateRequest,
 
 func mapTeamResponseToModel(ctx context.Context, response *teamResponse, data *TeamModel) {
 	data.Id = types.StringValue(response.Id)
+	data.OrganizationId = types.StringPointerValue(response.OrganizationId)
 	data.DisplayName = types.StringValue(response.DisplayName)
 	data.TimeZoneId = types.StringValue(response.TimeZoneId)
 	data.Labels = MapNullableList(ctx, response.Labels)

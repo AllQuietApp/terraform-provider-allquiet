@@ -28,6 +28,7 @@ type TeamDataSource struct {
 // TeamDataSourceModel describes the data source data model.
 type TeamDataSourceModel struct {
 	Id                               types.String                           `tfsdk:"id"`
+	OrganizationId                   types.String                           `tfsdk:"organization_id"`
 	DisplayName                      types.String                           `tfsdk:"display_name"`
 	TimeZoneId                       types.String                           `tfsdk:"time_zone_id"`
 	Labels                           types.List                             `tfsdk:"labels"`
@@ -46,6 +47,10 @@ func (d *TeamDataSource) Schema(ctx context.Context, req datasource.SchemaReques
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "Team ID",
+				Computed:            true,
+			},
+			"organization_id": schema.StringAttribute{
+				MarkdownDescription: teamOrganizationIdDataSourceDescription,
 				Computed:            true,
 			},
 			"display_name": schema.StringAttribute{
@@ -121,6 +126,7 @@ func mapTeamResponseToDataSourceModel(ctx context.Context, teamResponse *teamRes
 	mapTeamResponseToModel(ctx, teamResponse, &team)
 	*data = TeamDataSourceModel{
 		Id:                               team.Id,
+		OrganizationId:                   team.OrganizationId,
 		DisplayName:                      team.DisplayName,
 		TimeZoneId:                       team.TimeZoneId,
 		Labels:                           team.Labels,
@@ -128,6 +134,8 @@ func mapTeamResponseToDataSourceModel(ctx context.Context, teamResponse *teamRes
 		CalendarPublishingSettings:       team.CalendarPublishingSettings,
 	}
 }
+
+const teamOrganizationIdDataSourceDescription = "Id of the organization the team belongs to"
 
 func incidentEngagementReportSettingsDataSourceAttribute() schema.Attribute {
 	return attributesOfResource(NewTeam())["incident_engagement_report_settings"]
