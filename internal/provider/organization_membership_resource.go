@@ -34,10 +34,11 @@ type OrganizationMembership struct {
 }
 
 type OrganizationMembershipModel struct {
-	Id     types.String `tfsdk:"id"`
-	UserId types.String `tfsdk:"user_id"`
-	Email  types.String `tfsdk:"email"`
-	Role   types.String `tfsdk:"role"`
+	Id          types.String `tfsdk:"id"`
+	UserId      types.String `tfsdk:"user_id"`
+	Email       types.String `tfsdk:"email"`
+	Role        types.String `tfsdk:"role"`
+	ActivatedAt types.String `tfsdk:"activated_at"`
 }
 
 func (r *OrganizationMembership) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -63,6 +64,13 @@ func (r *OrganizationMembership) Schema(ctx context.Context, req resource.Schema
 				Required:            true,
 				MarkdownDescription: "Role of the member. Possible values are: " + strings.Join(ValidOrganizationMembershipRoles, ", "),
 				Validators:          []validator.String{stringvalidator.OneOf(ValidOrganizationMembershipRoles...)},
+			},
+			"activated_at": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: "Date and time in UTC at which the user accepted the membership. Empty while the invitation is not accepted.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 		},
 	}
@@ -197,4 +205,5 @@ func mapOrganizationMembershipResponseToModel(response *organizationMembershipRe
 	data.Id = types.StringValue(response.Id)
 	data.UserId = types.StringPointerValue(response.UserId)
 	data.Role = types.StringValue(response.Role)
+	data.ActivatedAt = types.StringPointerValue(response.ActivatedAt)
 }

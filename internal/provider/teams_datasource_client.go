@@ -1,53 +1,31 @@
 package provider
 
 import (
-	"context"
-	"encoding/json"
-	"net/http"
-
-	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-type teamsDataSourceResponse struct {
-	Teams []teamResponse `json:"teams"`
-}
-
-func (c *AllQuietAPIClient) GetTeamsDataSource(ctx context.Context, teamsDataSource *TeamsDataSourceModel, diagnostics *diag.Diagnostics) (*teamsDataSourceResponse, error) {
-
-	url := getTeamsUrl(teamsDataSource)
-	if url == nil {
-		return nil, nil
-	}
-
-	httpResp, err := c.get(ctx, *url)
-	if err != nil {
-		return nil, err
-	}
-	defer httpResp.Body.Close()
-
-	if httpResp.StatusCode == http.StatusNotFound {
-		return nil, nil
-	}
-
-	if httpResp.StatusCode != http.StatusOK {
-		return nil, logErrorResponse(httpResp, nil)
-	}
-
-	var result teamsDataSourceResponse
-	err = json.NewDecoder(httpResp.Body).Decode(&result)
-	if err != nil {
-		return nil, err
-	}
-
-	return &result, nil
-}
-
-func getTeamsUrl(teamsDataSource *TeamsDataSourceModel) *string {
-
+func getTeamsUrl(teamsDataSource *TeamsDataSourceModel) string {
 	url := "/team/search/list"
 	if teamsDataSource.DisplayName.ValueStringPointer() != nil {
 		url = AddQueryParam(url, "displayName", teamsDataSource.DisplayName.ValueString())
 	}
+	url = addQueryParamPerElement(url, "organizationIds", teamsDataSource.OrganizationIds)
+	url = addQueryParamPerElement(url, "labels", teamsDataSource.Labels)
+	if teamsDataSource.Role.ValueStringPointer() != nil {
+		url = AddQueryParam(url, "role", teamsDataSource.Role.ValueString())
+	}
 
-	return &url
+	return url
+}
+
+// addQueryParamPerElement repeats the parameter once per element, which is how All Quiet reads a list.
+func addQueryParamPerElement(url string, name string, list types.List) string {
+	values := ListToStringArray(list)
+	if values == nil {
+		return url
+	}
+	for _, value := range *values {
+		url = AddQueryParam(url, name, value)
+	}
+	return url
 }
