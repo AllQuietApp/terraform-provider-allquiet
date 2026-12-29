@@ -17,6 +17,7 @@ NOTES:
 * resource/allquiet_outbound_integration: a new id in `teams_settings.channel_ids` must be a channel of the Microsoft Teams team the integration is installed in (data source `allquiet_outbound_integration_teams_installation`). (ALL-3230)
 * resource/allquiet_outbound_integration: `terraform import` reads the settings blocks that All Quiet returns into the state (`webhook_settings`, `servicenow_settings`, `discord_settings`, `teams_settings`, the blocks of the document and ticket tools), without credentials. The first plan after an import therefore shows what your configuration changes or removes, also for a block that lists only some of the stored settings. Without the block in the configuration that plan removes the settings from the state only, All Quiet keeps them, and the plan says so in a warning. After that the state holds a block only while the configuration does. (ALL-3240)
 * data sources `allquiet_outbound_integration_<tool>_…`: All Quiet answers at most 30 lookups a minute per integration. Above that the provider waits as long as All Quiet says, up to a minute, and tries again, so a plan with many lookups of one integration takes longer; after five attempts it fails with "All Quiet API rate limit exceeded". When the tool rejects the stored connection, the lookup fails with "The tool rejected the stored connection. Reconnect the integration in the web app." (ALL-3230)
+* resource/allquiet_integration: `terraform import` reads the blocks `checkly`, `honeycomb`, `netdata` and `amazon_cloudwatch` of `integration_settings` that All Quiet returns into the state, without the webhook secret. Without the block in the configuration the first plan after an import removes it from the state only, All Quiet keeps what it holds, and the plan says so in a warning. (ALL-3242)
 
 FEATURES:
 
@@ -47,6 +48,11 @@ ENHANCEMENTS:
 * resource/allquiet_user: `user_name`, which can only be set when the user is created. (ALL-3033)
 * provider: `api_key` is marked sensitive, so Terraform no longer shows a key that is written in the configuration. (ALL-3033)
 * resource/allquiet_team_escalations: `repeats` of a tier and of `tier_settings` accept 0 to 99. (ALL-3035)
+* resource/allquiet_integration: `integration_settings.checkly.webhook_secret`, the write-only webhook secret of a Checkly integration. Removing the attribute or the block clears a secret that Terraform set; without the block Terraform leaves a secret that was set elsewhere as it is. (ALL-3242)
+* resource/allquiet_integration: read-only `integration_settings.checkly.has_webhook_secret`, `integration_settings.honeycomb.has_shared_secret`, `integration_settings.netdata.has_challenge_secret` and `integration_settings.amazon_cloudwatch.is_subscription_confirmed`. The state of the resource holds one of these blocks only while the configuration does (for example `honeycomb = {}`), so a configuration without them plans no change. Terraform never reads the secrets that All Quiet generates for Honeycomb and Netdata, because All Quiet records every read of one. (ALL-3242)
+* resource/allquiet_integration: read-only attributes `category`, `read_only` and `supports_payload_mapping`. (ALL-3242)
+* data-source/allquiet_integration: the same attributes, the four settings blocks whenever All Quiet returns them, and `created_at`, `updated_at`, `is_paused`, `is_currently_snoozed` and `maintenance_status`, which say how the integration is at the time of the read. (ALL-3242)
+* data-source/allquiet_integration_types: `category`, `created_through_outbound_integration` and `settings_block` for each type, and the arguments `category` and `excluded_category` to list the types of one category or all others. (ALL-3242)
 
 BUG FIXES:
 

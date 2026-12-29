@@ -3,8 +3,10 @@ package provider
 import (
 	"context"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/datasourcevalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -21,34 +23,69 @@ type itemsResponse[T any] struct {
 }
 
 type IntegrationTypeModel struct {
-	Id          string `tfsdk:"id" json:"id"`
-	DisplayName string `tfsdk:"display_name" json:"displayName"`
+	Id                                string  `tfsdk:"id" json:"id"`
+	DisplayName                       string  `tfsdk:"display_name" json:"displayName"`
+	Category                          *string `tfsdk:"category" json:"category"`
+	CreatedThroughOutboundIntegration bool    `tfsdk:"created_through_outbound_integration" json:"createdThroughOutboundIntegration"`
+	SettingsBlock                     *string `tfsdk:"settings_block" json:"settingsBlock"`
 }
 
 type IntegrationTypesModel struct {
-	Types []IntegrationTypeModel `tfsdk:"types"`
+	Category         types.String           `tfsdk:"category"`
+	ExcludedCategory types.String           `tfsdk:"excluded_category"`
+	Types            []IntegrationTypeModel `tfsdk:"types"`
+}
+
+func readIntegrationTypes(ctx context.Context, client *AllQuietAPIClient, data *IntegrationTypesModel) error {
+	typesPath := "/inbound-integration/types"
+	if !data.Category.IsNull() {
+		typesPath = AddQueryParam(typesPath, "category", data.Category.ValueString())
+	}
+	if !data.ExcludedCategory.IsNull() {
+		typesPath = AddQueryParam(typesPath, "excludedCategory", data.ExcludedCategory.ValueString())
+	}
+
+	response, err := getJSON[itemsResponse[IntegrationTypeModel]](ctx, client, typesPath)
+	if err != nil {
+		return err
+	}
+	data.Types = response.Items
+	for i := range data.Types {
+		data.Types[i].SettingsBlock = integrationSettingsBlockName(data.Types[i].SettingsBlock)
+	}
+	return nil
 }
 
 func NewIntegrationTypesDataSource() datasource.DataSource {
 	return &lookupDataSource[IntegrationTypesModel]{
 		name: "integration_types",
+		validators: []datasource.ConfigValidator{
+			datasourcevalidator.Conflicting(path.MatchRoot("category"), path.MatchRoot("excluded_category")),
+		},
 		schema: schema.Schema{
 			MarkdownDescription: "The types that `allquiet_integration` supports",
 			Attributes: map[string]schema.Attribute{
+				"category": schema.StringAttribute{
+					Optional:            true,
+					MarkdownDescription: "Lists only the types of this category, for example `CallRoutingNumber`. Left out, the types of every category and those without category are listed.",
+				},
+				"excluded_category": schema.StringAttribute{
+					Optional:            true,
+					MarkdownDescription: "Leaves the types of this category out. Cannot be combined with `category`. Left out, no type is left out.",
+				},
 				"types": readOnlyList("List of types", map[string]schema.Attribute{
 					"id":           readOnlyString("The value for `type` of `allquiet_integration`"),
 					"display_name": readOnlyString("Display name of the type"),
+					"category":     readOnlyString("The category of the type, for example `CallRoutingNumber`. Not set for a type without category."),
+					"created_through_outbound_integration": schema.BoolAttribute{
+						Computed:            true,
+						MarkdownDescription: "`true` for a type whose integrations come into being when the outbound integration of the same tool is connected",
+					},
+					"settings_block": readOnlyString("The block of `integration_settings` of `allquiet_integration` that holds the settings of the type, for example `http_monitoring`. Not set for a type without settings of its own."),
 				}),
 			},
 		},
-		read: func(ctx context.Context, client *AllQuietAPIClient, data *IntegrationTypesModel) error {
-			response, err := getJSON[itemsResponse[IntegrationTypeModel]](ctx, client, "/inbound-integration/types")
-			if err != nil {
-				return err
-			}
-			data.Types = response.Items
-			return nil
-		},
+		read: readIntegrationTypes,
 	}
 }
 

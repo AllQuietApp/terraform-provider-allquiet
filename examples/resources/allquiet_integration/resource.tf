@@ -212,3 +212,49 @@ resource "allquiet_integration" "email_with_aliases" {
 locals {
   computed_amazon_cloudwatch_webhook_url = allquiet_integration.amazon_cloudwatch.webhook_url
 }
+
+# The settings of the types Checkly, Honeycomb, Netdata and Amazon CloudWatch
+resource "allquiet_integration" "checkly" {
+  display_name = "My Checkly Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Checkly"
+  integration_settings = {
+    checkly = {
+      webhook_secret = "EXAMPLE_SECRET_checkly_webhook"
+    }
+  }
+}
+
+# All Quiet generates the secret of a Honeycomb and of a Netdata integration. Terraform does not read it; the empty
+# block makes the state say whether it is set.
+resource "allquiet_integration" "honeycomb" {
+  display_name = "My Honeycomb Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Honeycomb"
+  integration_settings = {
+    honeycomb = {}
+  }
+}
+
+resource "allquiet_integration" "netdata" {
+  display_name = "My Netdata Integration"
+  team_id      = allquiet_team.root.id
+  type         = "Netdata"
+  integration_settings = {
+    netdata = {}
+  }
+}
+
+# Amazon confirms the subscription after the webhook URL was subscribed to the SNS topic
+resource "allquiet_integration" "amazon_cloudwatch_with_state" {
+  display_name = "My Amazon CloudWatch Integration"
+  team_id      = allquiet_team.root.id
+  type         = "AmazonCloudWatch"
+  integration_settings = {
+    amazon_cloudwatch = {}
+  }
+}
+
+locals {
+  amazon_cloudwatch_subscription_is_confirmed = allquiet_integration.amazon_cloudwatch_with_state.integration_settings.amazon_cloudwatch.is_subscription_confirmed
+}

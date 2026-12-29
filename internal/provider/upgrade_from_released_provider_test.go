@@ -29,6 +29,16 @@ func withoutTheSettingsOfWebhookAndServiceNow(t *testing.T, example string) stri
 	return known
 }
 
+// The released provider does not know the settings of these types, which the examples show last.
+func withoutTheTypeSettings(t *testing.T, example string) string {
+	t.Helper()
+	known, _, found := strings.Cut(example, "# The settings of the types Checkly, Honeycomb, Netdata and Amazon CloudWatch")
+	if !found {
+		t.Fatal("the example no longer marks where the settings of the types start")
+	}
+	return known
+}
+
 var resourceBlock = regexp.MustCompile(`(?ms)^resource "[^"]+" "[^"]+" \{\n.*?^\}\n`)
 var suppliedCredential = regexp.MustCompile(`(?m)^\s*\w*(token|password)\s*=`)
 
@@ -69,7 +79,7 @@ func TestAccUpgrade_AnUnchangedConfigurationPlansNoChange(t *testing.T) {
 		{"allquiet_team_escalations", func(*testing.T) string { return testAccTeamEscalationsResourceExample() }},
 		{"allquiet_on_call_override", func(*testing.T) string { return testAccOnCallOverrideResourceExample() }},
 		{"allquiet_integration", func(t *testing.T) string {
-			return withoutResourcesThatSupplyACredential(t, testAccIntegrationResourceExample())
+			return withoutResourcesThatSupplyACredential(t, withoutTheTypeSettings(t, testAccIntegrationResourceExample()))
 		}},
 		{"allquiet_integration_mapping", func(*testing.T) string { return testAccIntegrationMappingResourceExample() }},
 		{"allquiet_integration_maintenance_window", func(*testing.T) string { return testAccIntegrationMaintenanceWindowResourceExample() }},

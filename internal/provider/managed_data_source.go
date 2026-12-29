@@ -22,6 +22,7 @@ var neverReturnedAttributes = []string{
 	"password_protection_password",
 	"slash_command_token",
 	"token",
+	"webhook_secret",
 }
 
 // managedDataSource describes a data source that offers what the resource of the same name manages.
@@ -39,6 +40,8 @@ type managedDataSource[M any, R any] struct {
 	get      func(client *AllQuietAPIClient, ctx context.Context, id string) (*R, error)
 	named    func(response R) (id string, displayName string)
 	write    func(ctx context.Context, response *R, data *M)
+	// more holds what the data source shows beyond the attributes of the resource.
+	more map[string]schema.Attribute
 }
 
 func (d managedDataSource[M, R]) create() datasource.DataSource {
@@ -52,6 +55,9 @@ func (d managedDataSource[M, R]) create() datasource.DataSource {
 		MarkdownDescription: fmt.Sprintf("Display name of the %s to look up. Fails when more than one has this name.", d.noun),
 		Optional:            true,
 		Computed:            true,
+	}
+	for name, attribute := range d.more {
+		attributes[name] = attribute
 	}
 	for name := range d.filters {
 		attributes[name] = schema.StringAttribute{

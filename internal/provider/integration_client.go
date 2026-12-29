@@ -11,18 +11,32 @@ import (
 )
 
 type integrationResponse struct {
-	Id                    string                         `json:"id"`
-	DisplayName           string                         `json:"displayName"`
-	TeamId                string                         `json:"teamId"`
-	Labels                *[]string                      `json:"labels"`
-	IsMuted               bool                           `json:"isMuted"`
-	IsInMaintenance       bool                           `json:"isInMaintenance"`
-	Type                  string                         `json:"type"`
-	WebhookUrl            *string                        `json:"webhookUrl"`
-	SnoozeSettings        *snoozeSettingsResponse        `json:"snoozeSettings"`
-	NoiseLimitInSeconds   *int64                         `json:"noiseLimitInSeconds"`
-	WebhookAuthentication *webhookAuthenticationResponse `json:"webhookAuthentication"`
-	IntegrationSettings   *integrationSettingsResponse   `json:"integrationSettings"`
+	Id                     string                                `json:"id"`
+	DisplayName            string                                `json:"displayName"`
+	TeamId                 string                                `json:"teamId"`
+	Labels                 *[]string                             `json:"labels"`
+	IsMuted                bool                                  `json:"isMuted"`
+	IsInMaintenance        bool                                  `json:"isInMaintenance"`
+	Type                   string                                `json:"type"`
+	WebhookUrl             *string                               `json:"webhookUrl"`
+	SnoozeSettings         *snoozeSettingsResponse               `json:"snoozeSettings"`
+	NoiseLimitInSeconds    *int64                                `json:"noiseLimitInSeconds"`
+	WebhookAuthentication  *webhookAuthenticationResponse        `json:"webhookAuthentication"`
+	IntegrationSettings    *integrationSettingsResponse          `json:"integrationSettings"`
+	Category               *string                               `json:"category"`
+	ReadOnly               *bool                                 `json:"readOnly"`
+	CreatedAt              *string                               `json:"createdAt"`
+	UpdatedAt              *string                               `json:"updatedAt"`
+	IsPaused               *bool                                 `json:"isPaused"`
+	MaintenanceStatus      *integrationMaintenanceStatusResponse `json:"maintenanceStatus"`
+	IsCurrentlySnoozed     *bool                                 `json:"isCurrentlySnoozed"`
+	SupportsPayloadMapping *bool                                 `json:"supportsPayloadMapping"`
+}
+
+type integrationMaintenanceStatusResponse struct {
+	IsInMaintenance             *bool     `json:"isInMaintenance"`
+	IsMuted                     *bool     `json:"isMuted"`
+	CurrentMaintenanceWindowIds *[]string `json:"currentMaintenanceWindowIds"`
 }
 
 type integrationCreateRequest struct {
@@ -50,12 +64,16 @@ type webhookAuthenticationBearerResponse struct {
 }
 
 type integrationSettingsResponse struct {
-	HttpMonitoring   *httpMonitoringResponse   `json:"httpMonitoring"`
-	HeartbeatMonitor *heartbeatMonitorResponse `json:"heartbeatMonitor"`
-	CronjobMonitor   *cronjobMonitorResponse   `json:"cronjobMonitor"`
-	PingMonitor      *pingMonitorResponse      `json:"pingMonitor"`
-	Email            *emailResponse            `json:"email"`
-	Twilio           *twilioSettingsResponse   `json:"twilio"`
+	HttpMonitoring   *httpMonitoringResponse           `json:"httpMonitoring"`
+	HeartbeatMonitor *heartbeatMonitorResponse         `json:"heartbeatMonitor"`
+	CronjobMonitor   *cronjobMonitorResponse           `json:"cronjobMonitor"`
+	PingMonitor      *pingMonitorResponse              `json:"pingMonitor"`
+	Email            *emailResponse                    `json:"email"`
+	Twilio           *twilioSettingsResponse           `json:"twilio"`
+	Checkly          *checklySettings                  `json:"checkly,omitempty"`
+	Honeycomb        *honeycombSettingsResponse        `json:"honeycomb,omitempty"`
+	Netdata          *netdataSettingsResponse          `json:"netdata,omitempty"`
+	AmazonCloudWatch *amazonCloudWatchSettingsResponse `json:"amazonCloudWatch,omitempty"`
 }
 
 type emailResponse struct {
@@ -177,6 +195,7 @@ func mapIntegrationSettingsCreateRequest(plan *IntegrationSettingsModel) *integr
 		PingMonitor:      mapPingMonitorCreateRequest(plan.PingMonitor),
 		Email:            mapEmailCreateRequest(plan.Email),
 		Twilio:           mapTwilioCreateRequest(plan.Twilio),
+		Checkly:          mapChecklyCreateRequest(plan.Checkly),
 	}
 }
 

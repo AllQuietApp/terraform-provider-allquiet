@@ -72,6 +72,8 @@ func clearInboundCredentialsMissingInPlan(request *integrationCreateRequest, pla
 	if request.WebhookAuthentication != nil && request.WebhookAuthentication.Bearer == nil && isSuppliedCredential(storedToken) {
 		request.WebhookAuthentication.Bearer = &webhookAuthenticationBearerResponse{Token: clearedCredential}
 	}
+
+	clearChecklyWebhookSecretMissingInPlan(request, plan, prior)
 }
 
 func dropOutboundCredentialsRemovedElsewhere(response *outboundIntegrationResponse, data *OutboundIntegrationModel) {
@@ -100,6 +102,8 @@ func dropInboundCredentialsRemovedElsewhere(response *integrationResponse, data 
 			data.WebhookAuthentication.Bearer = nil
 		}
 	}
+
+	dropChecklyWebhookSecretRemovedElsewhere(response, data)
 }
 
 func httpMonitoringOf(data *IntegrationModel) *HttpMonitoringModel {
