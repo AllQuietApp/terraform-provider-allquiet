@@ -35,6 +35,12 @@ terraform {
 - After `terraform import` the credential is empty in the state. The next plan shows it as a change, and applying sets it from your configuration.
 - With `ignore_changes` on one of these credentials, Terraform keeps sending the value from the state with every update of the resource. The state no longer follows All Quiet, so a value that somebody replaced in the web app is overwritten with the older one. Put the current value into your configuration and remove `ignore_changes`.
 
+## The order of `data.allquiet_users`
+
+The data source `allquiet_users` returns the users ordered by display name, then id. Before, All Quiet returned them in no fixed order, so the order could differ from one plan to the next.
+
+A configuration that takes a user by its position, such as `data.allquiet_users.example.users[0]`, may get another user after the upgrade. Do not rely on the position: select the user by email or id, for example with the data source `allquiet_user` and its `email`.
+
 ## Attributes that are new in version 3.3
 
 Until now the provider left these settings alone, so a value from the web app stayed. From this version on Terraform manages them. If one of them was set in the web app on a resource that Terraform manages, the first plan after the upgrade shows it as a change, and applying resets it. Read that plan before you apply, and add the attribute to your configuration to keep the value.
