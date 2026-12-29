@@ -3,12 +3,12 @@
 page_title: "allquiet_user Resource - allquiet"
 subcategory: ""
 description: |-
-  The user resource represents a user in All Quiet. Users can be members of users and receive notifications for incidents.
+  The user resource represents a user in All Quiet. Users can be members of users and receive notifications for incidents. Manage it with an organization-wide API key, or change an existing user with the personal access token of that user. All Quiet refuses changes from every other key.
 ---
 
 # allquiet_user (Resource)
 
-The user resource represents a user in All Quiet. Users can be members of users and receive notifications for incidents.
+The user resource represents a user in All Quiet. Users can be members of users and receive notifications for incidents. Manage it with an organization-wide API key, or change an existing user with the personal access token of that user. All Quiet refuses changes from every other key.
 
 ## Example Usage
 

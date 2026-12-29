@@ -70,12 +70,12 @@ func (d *UserDataSource) Schema(ctx context.Context, req datasource.SchemaReques
 				Optional:            true,
 			},
 			"phone_number": schema.StringAttribute{
-				MarkdownDescription: "Phone number of the user",
+				MarkdownDescription: userPhoneNumberReadDescription,
 				Computed:            true,
 				Sensitive:           true,
 			},
 			"time_zone_id": schema.StringAttribute{
-				MarkdownDescription: "The timezone id of the user",
+				MarkdownDescription: userTimeZoneReadDescription,
 				Computed:            true,
 			},
 			// ALL-3246 begin

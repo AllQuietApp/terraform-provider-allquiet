@@ -70,7 +70,7 @@ func (r *UserIncidentNotificationSettings) Schema(ctx context.Context, req resou
 		MarkdownDescription: "Manages a user's incident notification settings as a standalone resource. " +
 			"While this resource exists, the corresponding user cannot edit their own notification settings " +
 			"in the All Quiet UI \u2014 Terraform owns them. Removing this resource releases the lock again " +
-			"and preserves the last applied settings.",
+			"and preserves the last applied settings." + userIncidentNotificationSettingsManagedWithDescription,
 
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{

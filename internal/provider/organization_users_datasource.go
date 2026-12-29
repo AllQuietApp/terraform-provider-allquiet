@@ -56,7 +56,7 @@ func NewOrganizationUsersDataSource() datasource.DataSource {
 					"id":           readOnlyString("User ID"),
 					"email":        schema.StringAttribute{MarkdownDescription: "Email address of the user", Computed: true, Sensitive: true},
 					"display_name": schema.StringAttribute{MarkdownDescription: "Display name of the user", Computed: true, Sensitive: true},
-					"time_zone_id": readOnlyString("The timezone id of the user"),
+					"time_zone_id": readOnlyString(userTimeZoneInDirectoryDescription),
 					"email_confirmed": schema.BoolAttribute{
 						MarkdownDescription: userEmailConfirmedDescription,
 						Computed:            true,

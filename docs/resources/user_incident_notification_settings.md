@@ -3,12 +3,12 @@
 page_title: "allquiet_user_incident_notification_settings Resource - allquiet"
 subcategory: ""
 description: |-
-  Manages a user's incident notification settings as a standalone resource. While this resource exists, the corresponding user cannot edit their own notification settings in the All Quiet UI — Terraform owns them. Removing this resource releases the lock again and preserves the last applied settings.
+  Manages a user's incident notification settings as a standalone resource. While this resource exists, the corresponding user cannot edit their own notification settings in the All Quiet UI — Terraform owns them. Removing this resource releases the lock again and preserves the last applied settings. Manage it with an organization-wide API key or with the personal access token of the user. All Quiet refuses every other key.
 ---
 
 # allquiet_user_incident_notification_settings (Resource)
 
-Manages a user's incident notification settings as a standalone resource. While this resource exists, the corresponding user cannot edit their own notification settings in the All Quiet UI — Terraform owns them. Removing this resource releases the lock again and preserves the last applied settings.
+Manages a user's incident notification settings as a standalone resource. While this resource exists, the corresponding user cannot edit their own notification settings in the All Quiet UI — Terraform owns them. Removing this resource releases the lock again and preserves the last applied settings. Manage it with an organization-wide API key or with the personal access token of the user. All Quiet refuses every other key.
 
 ## Example Usage
 
