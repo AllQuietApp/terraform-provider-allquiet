@@ -45,3 +45,5 @@ Until now the provider left these settings alone, so a value from the web app st
 | `allquiet_integration` | `integration_settings.http_monitoring.log_response_body` |
 | `allquiet_outbound_integration` | `slack_settings.disable_tag_on_call_members_in_on_call_message` |
 | `allquiet_on_call_override` | `escalation_tier` |
+
+`sort_order` of `allquiet_routing` is new as well, and it is the exception: while your configuration leaves it out, a routing keeps the number it has in All Quiet, also one that was set in the web app. The plan after the upgrade shows no change for it.
