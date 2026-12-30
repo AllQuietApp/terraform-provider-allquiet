@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
@@ -150,7 +151,7 @@ func (r *StatusPageCustomHostVerification) Read(ctx context.Context, req resourc
 		return
 	}
 
-	statusPage, err := getJSON[statusPageResponse](ctx, r.client, "/status-page/"+data.StatusPageId.ValueString())
+	statusPage, err := getJSON[statusPageResponse](ctx, r.client, "/status-page/"+url.PathEscape(data.StatusPageId.ValueString()))
 	if errors.Is(err, errNotFound) {
 		resp.State.RemoveResource(ctx)
 		return
