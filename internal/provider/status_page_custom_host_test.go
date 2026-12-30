@@ -160,6 +160,23 @@ resource "allquiet_status_page_custom_host_verification" "test" {
 	})
 }
 
+func TestCustomHostVerification_AnImportedIdStaysOnePartOfTheRequestPath(t *testing.T) {
+	fake := &fakeStatusPageAPI{activeAfter: 1}
+	startFakeStatusPageAPI(t, fake)
+	config := fakeStatusPageConfig(customHost("status.example.com")) + verificationConfig("")
+
+	fakeSteps(t,
+		resource.TestStep{Config: config},
+		resource.TestStep{
+			Config:        config,
+			ResourceName:  verificationAddress,
+			ImportState:   true,
+			ImportStateId: fakeStatusPageId + "?part=2",
+			ExpectError:   regexp.MustCompile("Unable to read the status page"),
+		},
+	)
+}
+
 func shorten(t *testing.T) {
 	t.Helper()
 	unit := verificationTimeoutUnit
