@@ -10,6 +10,7 @@ import (
 
 type serviceResponse struct {
 	Id                     string                  `json:"id"`
+	OrganizationId         *string                 `json:"organizationId"`
 	DisplayName            string                  `json:"displayName"`
 	PublicTitle            string                  `json:"publicTitle"`
 	PublicDescription      *string                 `json:"publicDescription"`

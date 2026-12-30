@@ -155,7 +155,7 @@ func TestAccStatusPageResourceWithGroups(t *testing.T) {
 }
 
 func TestAccStatusPageResourceExample(t *testing.T) {
-	var config = testAccStatusPageResourceExample()
+	var config = testAccStatusPageResourceExample(t)
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
@@ -170,9 +170,10 @@ func TestAccStatusPageResourceExample(t *testing.T) {
 			},
 			// ImportState testing
 			{
-				ResourceName:      "allquiet_status_page.public_status_page",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "allquiet_status_page.public_status_page",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"logo", "logo_dark_mode", "favicon"},
 			},
 			// Update and Read testing
 			{
@@ -412,7 +413,7 @@ resource "allquiet_status_page" "test_privacy" {
 `, displayName, slug, displayName == "Privacy Status Page")
 }
 
-func testAccStatusPageResourceExample() string {
+func testAccStatusPageResourceExample(t *testing.T) string {
 	absPath, _ := filepath.Abs("../../examples/resources/allquiet_status_page/resource.tf")
 
 	dat, err := os.ReadFile(absPath)
@@ -426,5 +427,5 @@ func testAccStatusPageResourceExample() string {
 	result = strings.Replace(result, "privacy-status-page-test", "privacy-status-page-test"+uuid.New().String(), -1)
 	result = strings.Replace(result, "ungrouped-status-page-test", "ungrouped-status-page-test"+uuid.New().String(), -1)
 	result = strings.Replace(result, "status-page-test-resource.allquiet.com", "status-page-test-resource-"+uuid.New().String()+".allquiet.com", -1)
-	return result
+	return strings.ReplaceAll(result, "${path.module}", writeSvgImages(t, "logo.svg", "logo-dark-mode.svg", "favicon.svg"))
 }

@@ -36,6 +36,7 @@ type Service struct {
 // ServiceModel describes the resource data model.
 type ServiceModel struct {
 	Id                     types.String               `tfsdk:"id"`
+	OrganizationId         types.String               `tfsdk:"organization_id"`
 	DisplayName            types.String               `tfsdk:"display_name"`
 	PublicTitle            types.String               `tfsdk:"public_title"`
 	PublicDescription      types.String               `tfsdk:"public_description"`
@@ -69,6 +70,13 @@ func (r *Service) Schema(ctx context.Context, req resource.SchemaRequest, resp *
 			"id": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "Id",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"organization_id": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: "Id of the organization the service belongs to",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
@@ -278,6 +286,7 @@ func (r *Service) ImportState(ctx context.Context, req resource.ImportStateReque
 func mapServiceResponseToModel(ctx context.Context, response *serviceResponse, data *ServiceModel) {
 
 	data.Id = types.StringValue(response.Id)
+	data.OrganizationId = types.StringPointerValue(response.OrganizationId)
 	data.DisplayName = types.StringValue(response.DisplayName)
 	data.PublicTitle = types.StringValue(response.PublicTitle)
 	data.PublicDescription = types.StringPointerValue(response.PublicDescription)

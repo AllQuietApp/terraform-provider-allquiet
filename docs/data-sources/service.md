@@ -30,6 +30,7 @@ data "allquiet_service" "payments" {
 ### Read-Only
 
 - `integrations` (Attributes List) Linked integrations for this service. Each entry links an integration to the service with optional severity filter. (see [below for nested schema](#nestedatt--integrations))
+- `organization_id` (String) Id of the organization the service belongs to
 - `public_description` (String) The public description of the service
 - `public_title` (String) The public title of the service
 - `team_connection_settings` (Attributes) The team connection settings for the integration (see [below for nested schema](#nestedatt--team_connection_settings))

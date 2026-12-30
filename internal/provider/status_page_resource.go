@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -26,6 +27,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &StatusPage{}
 var _ resource.ResourceWithImportState = &StatusPage{}
+var _ resource.ResourceWithModifyPlan = &StatusPage{}
 
 func NewStatusPage() resource.Resource {
 	return &StatusPage{}
@@ -39,6 +41,11 @@ type StatusPage struct {
 // StatusPageModel describes the resource data model.
 type StatusPageModel struct {
 	Id                                     types.String                   `tfsdk:"id"`
+	OrganizationId                         types.String                   `tfsdk:"organization_id"`
+	PublicUrl                              types.String                   `tfsdk:"public_url"`
+	Logo                                   *StatusPageImageModel          `tfsdk:"logo"`
+	LogoDarkMode                           *StatusPageImageModel          `tfsdk:"logo_dark_mode"`
+	Favicon                                *StatusPageImageModel          `tfsdk:"favicon"`
 	DisplayName                            types.String                   `tfsdk:"display_name"`
 	PublicTitle                            types.String                   `tfsdk:"public_title"`
 	PublicDescription                      types.String                   `tfsdk:"public_description"`
@@ -94,6 +101,9 @@ type StatusPageServiceGroupModel struct {
 
 type CustomHostSettings struct {
 	Host                                   types.String `tfsdk:"host"`
+	Status                                 types.String `tfsdk:"status"`
+	CnameTarget                            types.String `tfsdk:"cname_target"`
+	DnsRecords                             types.List   `tfsdk:"dns_records"`
 	CloudFlareCreateCustomHostNameResponse types.Object `tfsdk:"cloudflare_create_custom_hostname_response"`
 }
 
@@ -163,6 +173,20 @@ func (r *StatusPage) Schema(ctx context.Context, req resource.SchemaRequest, res
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"organization_id": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: "Id of the organization the status page belongs to",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"public_url": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: "Address of the status page: the custom host, also while it is not active yet, or the address with the slug",
+			},
+			"logo":           statusPageImageAttribute("The logo, at least 16x16 pixels."),
+			"logo_dark_mode": statusPageImageAttribute("The logo for dark mode, at least 16x16 pixels."),
+			"favicon":        statusPageImageAttribute("The favicon, square and at least 16x16 pixels."),
 			"display_name": schema.StringAttribute{
 				MarkdownDescription: "The display name of the status page",
 				Required:            true,
@@ -187,8 +211,11 @@ func (r *StatusPage) Schema(ctx context.Context, req resource.SchemaRequest, res
 						MarkdownDescription: "The host of the status page",
 						Required:            true,
 					},
+					"status":       customHostStatusAttribute(),
+					"cname_target": customHostCnameTargetAttribute(),
+					"dns_records":  customHostDnsRecordsAttribute(),
 					"cloudflare_create_custom_hostname_response": schema.SingleNestedAttribute{
-						MarkdownDescription: "The CloudFlare custom hostname response containing verification and SSL details",
+						MarkdownDescription: "The CloudFlare custom hostname response containing verification and SSL details. `status` and `dns_records` say the same in a simpler form.",
 						Computed:            true,
 						Attributes: map[string]schema.Attribute{
 							"errors": schema.ListNestedAttribute{
@@ -480,7 +507,7 @@ func (r *StatusPage) Schema(ctx context.Context, req resource.SchemaRequest, res
 				Optional:            true,
 			},
 			"private_user_authentication_required": schema.BoolAttribute{
-				MarkdownDescription: "Require user authentication to access the status page. When enabled, users must be authenticated All Quiet users of your organization to view the status page. Private user authentication is not allowed for custom host settings (CNAME).",
+				MarkdownDescription: "Require user authentication to access the status page. When enabled, users must be authenticated All Quiet users of your organization to view the status page. All Quiet refuses it together with `custom_host_settings`.",
 				Optional:            true,
 			},
 			"password_protection_password": schema.StringAttribute{
@@ -614,6 +641,52 @@ func (r *StatusPage) Configure(ctx context.Context, req resource.ConfigureReques
 	r.client = client
 }
 
+func (r *StatusPage) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var plan StatusPageModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	var state *StatusPageModel
+	if !req.State.Raw.IsNull() {
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(planStatusPageImages(&plan, state)...)
+	if state != nil {
+		planKnownHosting(&plan, state)
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+}
+
+// planKnownHosting plans what an update cannot change as known, so that a DNS record that is created from it is not
+// planned again with every change of the status page.
+func planKnownHosting(plan, state *StatusPageModel) {
+	withoutHost := plan.CustomHostSettings == nil && state.CustomHostSettings == nil
+	sameHost := sameCustomHost(plan.CustomHostSettings, state.CustomHostSettings)
+	if !state.PublicUrl.IsNull() && (sameHost || withoutHost && plan.Slug.Equal(state.Slug)) {
+		plan.PublicUrl = state.PublicUrl
+	}
+	if !sameHost {
+		return
+	}
+	if !state.CustomHostSettings.DnsRecords.IsNull() {
+		plan.CustomHostSettings.CnameTarget = state.CustomHostSettings.CnameTarget
+		plan.CustomHostSettings.DnsRecords = state.CustomHostSettings.DnsRecords
+	}
+	if hasImageToUpload(plan) {
+		plan.CustomHostSettings.Status = types.StringUnknown()
+		plan.CustomHostSettings.CloudFlareCreateCustomHostNameResponse = types.ObjectUnknown(getCloudFlareCreateCustomHostNameResponseObjectType().AttrTypes)
+	}
+}
+
 func (r *StatusPage) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var data StatusPageModel
 
@@ -628,6 +701,9 @@ func (r *StatusPage) Create(ctx context.Context, req resource.CreateRequest, res
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create status page resource, got error: %s", err))
 		return
 	}
+
+	statusPageResponse = r.listDnsRecords(ctx, statusPageResponse, &resp.Diagnostics)
+	resp.Diagnostics.Append(saveStatusPageImages(ctx, r.client, statusPageResponse.Id, &data, nil)...)
 
 	mapStatusPageResponseToModel(ctx, statusPageResponse, &data)
 
@@ -657,16 +733,18 @@ func (r *StatusPage) Read(ctx context.Context, req resource.ReadRequest, resp *r
 		return
 	}
 
+	refreshStatusPageImages(statusPageResponse, &data)
 	mapStatusPageResponseToModel(ctx, statusPageResponse, &data)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
 func (r *StatusPage) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var data StatusPageModel
+	var data, state StatusPageModel
 
 	// Read Terraform plan data into the model
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 
 	if resp.Diagnostics.HasError() {
 		return
@@ -678,11 +756,32 @@ func (r *StatusPage) Update(ctx context.Context, req resource.UpdateRequest, res
 		return
 	}
 
+	if !sameCustomHost(data.CustomHostSettings, state.CustomHostSettings) {
+		statusPageResponse = r.listDnsRecords(ctx, statusPageResponse, &resp.Diagnostics)
+	}
+	resp.Diagnostics.Append(saveStatusPageImages(ctx, r.client, statusPageResponse.Id, &data, &state)...)
+
+	planned := data.CustomHostSettings
 	mapStatusPageResponseToModel(ctx, statusPageResponse, &data)
+	if sameCustomHost(planned, data.CustomHostSettings) && !planned.DnsRecords.IsUnknown() {
+		data.CustomHostSettings.CnameTarget = planned.CnameTarget
+		data.CustomHostSettings.DnsRecords = planned.DnsRecords
+	}
 
 	tflog.Trace(ctx, "updated status page resource")
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+func (r *StatusPage) listDnsRecords(ctx context.Context, statusPage *statusPageResponse, diags *diag.Diagnostics) *statusPageResponse {
+	listed, err := r.client.waitForDnsRecords(ctx, statusPage)
+	if err != nil {
+		diags.AddAttributeWarning(
+			path.Root("custom_host_settings").AtName("dns_records"),
+			"The list of DNS records is not complete",
+			fmt.Sprintf("The status page is saved, but %s. The resource `allquiet_status_page_custom_host_verification` checks again; the next refresh then shows every record.", err))
+	}
+	return listed
 }
 
 func (r *StatusPage) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -713,6 +812,8 @@ func (r *StatusPage) ImportState(ctx context.Context, req resource.ImportStateRe
 func mapStatusPageResponseToModel(ctx context.Context, response *statusPageResponse, data *StatusPageModel) {
 
 	data.Id = types.StringValue(response.Id)
+	data.OrganizationId = types.StringPointerValue(response.OrganizationId)
+	data.PublicUrl = types.StringPointerValue(response.PublicUrl)
 	data.DisplayName = types.StringValue(response.DisplayName)
 	data.PublicTitle = types.StringValue(response.PublicTitle)
 	data.PublicDescription = types.StringPointerValue(response.PublicDescription)
@@ -736,7 +837,7 @@ func mapStatusPageResponseToModel(ctx context.Context, response *statusPageRespo
 	data.BannerBackgroundColorDarkMode = types.StringPointerValue(response.BannerBackgroundColorDarkMode)
 	data.BannerTextColor = types.StringPointerValue(response.BannerTextColor)
 	data.BannerTextColorDarkMode = types.StringPointerValue(response.BannerTextColorDarkMode)
-	data.CustomHostSettings = mapCustomHostSettingsResponseToModel(ctx, response.CustomHostSettings)
+	data.CustomHostSettings = mapCustomHostSettingsResponseToModel(ctx, response.CustomHostSettings, data.CustomHostSettings)
 	data.ServiceGroups = mapStatusPageServiceGroupsResponseToModel(ctx, response.ServiceGroups)
 	data.DisablePublicPage = types.BoolPointerValue(response.DisablePublicPage)
 	data.DisablePublicJson = types.BoolPointerValue(response.DisablePublicJson)
@@ -775,14 +876,21 @@ func mapStatusPageServiceGroupsResponseToModel(ctx context.Context, response *[]
 	return &serviceGroups
 }
 
-func mapCustomHostSettingsResponseToModel(ctx context.Context, response *customHostSettingsResponse) *CustomHostSettings {
+func mapCustomHostSettingsResponseToModel(ctx context.Context, response *customHostSettingsResponse, known *CustomHostSettings) *CustomHostSettings {
 	if response == nil {
 		return nil
 	}
 
 	result := &CustomHostSettings{
-		Host: types.StringValue(response.Host),
+		Host:        types.StringValue(response.Host),
+		Status:      types.StringPointerValue(response.Status),
+		CnameTarget: types.StringPointerValue(response.CnameTarget),
 	}
+	var knownRecords []CustomHostDnsRecordModel
+	if sameCustomHost(known, result) {
+		knownRecords = readDnsRecords(ctx, known.DnsRecords)
+	}
+	result.DnsRecords = mapDnsRecords(ctx, mergeDnsRecords(knownRecords, response.DnsRecords))
 
 	if response.CloudFlareCreateCustomHostNameResponse != nil {
 		result.CloudFlareCreateCustomHostNameResponse = mapCloudFlareCreateCustomHostNameResponseToModel(ctx, response.CloudFlareCreateCustomHostNameResponse)

@@ -87,7 +87,12 @@ func NewStatusPageDataSource() datasource.DataSource {
 		lookup:    func(data *StatusPageModel) (types.String, types.String) { return data.Id, data.DisplayName },
 		get:       (*AllQuietAPIClient).GetStatusPageResource,
 		named:     func(response statusPageResponse) (string, string) { return response.Id, response.DisplayName },
-		write:     mapStatusPageResponseToModel,
+		write:     mapStatusPageResponseToDataSourceModel,
+		more: map[string]schema.Attribute{
+			"logo":           statusPageImageDataSourceAttribute("The logo."),
+			"logo_dark_mode": statusPageImageDataSourceAttribute("The logo for dark mode."),
+			"favicon":        statusPageImageDataSourceAttribute("The favicon."),
+		},
 	}.create()
 }
 

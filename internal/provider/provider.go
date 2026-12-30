@@ -172,6 +172,7 @@ func (p *AllQuietProvider) Resources(ctx context.Context) []func() resource.Reso
 		NewRouting,
 		NewService,
 		NewStatusPage,
+		NewStatusPageCustomHostVerification,
 		NewOrganization,
 		NewOrganizationMembership,
 		NewIntegrationMaintenanceWindow,
