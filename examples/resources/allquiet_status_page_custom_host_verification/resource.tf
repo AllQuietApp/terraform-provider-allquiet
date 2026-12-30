@@ -14,7 +14,8 @@ locals {
   dns_records = allquiet_status_page.public.custom_host_settings.dns_records
   routing     = [for record in local.dns_records : record if record.purpose == "Routing"][0]
   ownership   = [for record in local.dns_records : record if record.purpose == "OwnershipVerification"][0]
-  certificate = [for record in local.dns_records : record if record.purpose == "SslValidation"][0]
+  # The certificate can need several values. They share one name and belong into one TXT record.
+  certificate = [for record in local.dns_records : record if record.purpose == "SslValidation"]
 }
 
 # Any DNS provider works. This example uses Amazon Route 53.
@@ -36,10 +37,10 @@ resource "aws_route53_record" "ownership" {
 
 resource "aws_route53_record" "certificate" {
   zone_id = var.zone_id
-  name    = local.certificate.name
+  name    = local.certificate[0].name
   type    = "TXT"
-  ttl     = 300
-  records = [local.certificate.value]
+  ttl     = 60
+  records = local.certificate[*].value
 }
 
 # Waits until the host is active

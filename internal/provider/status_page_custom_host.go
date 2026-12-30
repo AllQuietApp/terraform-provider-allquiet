@@ -59,7 +59,7 @@ func customHostCnameTargetAttribute() schema.StringAttribute {
 
 func customHostDnsRecordsAttribute() schema.ListNestedAttribute {
 	return schema.ListNestedAttribute{
-		MarkdownDescription: "The DNS records to create at the DNS provider of the custom host. Select one by its `purpose`, not by its position. A record stays listed after the host became active, although All Quiet no longer needs all of them then, so that Terraform does not remove a DNS record you create from this list. After an import, only the records All Quiet still needs are listed.",
+		MarkdownDescription: "The DNS records to create at the DNS provider of the custom host. Select one by its `purpose`, not by its position. `SslValidation` can be listed several times with the same name: put all of its values into one TXT record. A record stays listed after the host became active, although All Quiet no longer needs all of them then, so that Terraform does not remove a DNS record you create from this list. After an import, only the records All Quiet still needs are listed.",
 		Computed:            true,
 		NestedObject: schema.NestedAttributeObject{
 			Attributes: map[string]schema.Attribute{

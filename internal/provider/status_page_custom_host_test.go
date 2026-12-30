@@ -2,7 +2,9 @@ package provider
 
 import (
 	"fmt"
+	"os"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,6 +91,24 @@ output "certificate" {
 			),
 		},
 	)
+}
+
+func TestStatusPageCustomHost_TheExamplePublishesEveryValueOfTheCertificate(t *testing.T) {
+	fake := &fakeStatusPageAPI{moreCertificateValues: []string{"second"}}
+	startFakeStatusPageAPI(t, fake)
+	example, err := os.ReadFile("../../examples/resources/allquiet_status_page_custom_host_verification/resource.tf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	locals := regexp.MustCompile(`(?s)\nlocals \{\n.*?\n\}\n`).FindString(string(example))
+
+	fakeSteps(t, resource.TestStep{
+		Config: fakeStatusPageConfig(customHost("status.example.com")) + strings.ReplaceAll(locals, "allquiet_status_page.public.", "allquiet_status_page.test.") + `
+output "certificate" {
+  value = join(",", local.certificate[*].value)
+}`,
+		Check: resource.TestCheckOutput("certificate", "certificate,second"),
+	})
 }
 
 func TestStatusPageCustomHost_AnOlderAPIThatListsNoRecordsIsNotAskedToVerify(t *testing.T) {
