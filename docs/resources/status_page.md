@@ -37,6 +37,9 @@ resource "allquiet_status_page" "public_status_page" {
   display_name                         = "Public Status Page"
   public_title                         = "Public Status Page"
   public_description                   = "Here, we'll inform you about the status of our services"
+  logo                                 = { source = "${path.module}/logo.svg" }
+  logo_dark_mode                       = { source = "${path.module}/logo-dark-mode.svg" }
+  favicon                              = { source = "${path.module}/favicon.svg" }
   history_in_days                      = 30
   disable_public_subscription          = false
   public_company_url                   = "https://www.example.com"
@@ -237,11 +240,14 @@ resource "allquiet_status_page" "ungrouped_status_page" {
 - `disable_public_json` (Boolean) Disable public access to the status page JSON API. When enabled, the JSON API endpoint will not be publicly accessible.
 - `disable_public_page` (Boolean) Disable public access to the status page. When enabled, the status page will not be publicly accessible.
 - `enable_sms_subscription` (Boolean) Enable SMS subscription for status page updates. Allows users to subscribe to status updates via SMS.
+- `favicon` (Attributes) The favicon, square and at least 16x16 pixels. All Quiet accepts PNG, JPEG, GIF, WebP and SVG without scripts. Terraform uploads the file again when its content changes and when the image was replaced or removed in the web app. Removing the argument removes the image that Terraform uploaded. An image of a status page that never had the argument is left as it is. (see [below for nested schema](#nestedatt--favicon))
+- `logo` (Attributes) The logo, at least 16x16 pixels. All Quiet accepts PNG, JPEG, GIF, WebP and SVG without scripts. Terraform uploads the file again when its content changes and when the image was replaced or removed in the web app. Removing the argument removes the image that Terraform uploaded. An image of a status page that never had the argument is left as it is. (see [below for nested schema](#nestedatt--logo))
+- `logo_dark_mode` (Attributes) The logo for dark mode, at least 16x16 pixels. All Quiet accepts PNG, JPEG, GIF, WebP and SVG without scripts. Terraform uploads the file again when its content changes and when the image was replaced or removed in the web app. Removing the argument removes the image that Terraform uploaded. An image of a status page that never had the argument is left as it is. (see [below for nested schema](#nestedatt--logo_dark_mode))
 - `password_protection_password` (String, Sensitive) Password for public status page access (minimum 6 characters when non-empty). Omit to leave the current password unchanged on update. Use an empty string to clear password protection. The API does not return this value; it remains in Terraform state only.
 - `primary_text_color` (String) The primary text color of the status page. Must be a valid hex color.
 - `primary_text_color_dark_mode` (String) The primary text color dark mode of the status page. Must be a valid hex color.
 - `private_ip_filter` (String) Private IP filter (CIDR format) to restrict access to the status page. Only IPs matching the filter will be able to access the page.
-- `private_user_authentication_required` (Boolean) Require user authentication to access the status page. When enabled, users must be authenticated All Quiet users of your organization to view the status page. Private user authentication is not allowed for custom host settings (CNAME).
+- `private_user_authentication_required` (Boolean) Require user authentication to access the status page. When enabled, users must be authenticated All Quiet users of your organization to view the status page. All Quiet refuses it together with `custom_host_settings`.
 - `public_company_name` (String) The public company name of the status page
 - `public_company_url` (String) The public company url of the status page
 - `public_description` (String) The public description of the status page
@@ -266,6 +272,8 @@ resource "allquiet_status_page" "ungrouped_status_page" {
 
 - `id` (String) Id
 - `is_password_protection_configured` (Boolean) Whether password protection is configured for the public status page.
+- `organization_id` (String) Id of the organization the status page belongs to
+- `public_url` (String) Address of the status page: the custom host, also while it is not active yet, or the address with the slug
 
 <a id="nestedatt--custom_host_settings"></a>
 ### Nested Schema for `custom_host_settings`
@@ -276,7 +284,10 @@ Required:
 
 Read-Only:
 
-- `cloudflare_create_custom_hostname_response` (Attributes) The CloudFlare custom hostname response containing verification and SSL details (see [below for nested schema](#nestedatt--custom_host_settings--cloudflare_create_custom_hostname_response))
+- `cloudflare_create_custom_hostname_response` (Attributes) The CloudFlare custom hostname response containing verification and SSL details. `status` and `dns_records` say the same in a simpler form. (see [below for nested schema](#nestedatt--custom_host_settings--cloudflare_create_custom_hostname_response))
+- `cname_target` (String) Host name the CNAME record of the custom host has to point to
+- `dns_records` (Attributes List) The DNS records to create at the DNS provider of the custom host. Select one by its `purpose`, not by its position. A record stays listed after the host became active, although All Quiet no longer needs all of them then, so that Terraform does not remove a DNS record you create from this list. After an import, only the records All Quiet still needs are listed. (see [below for nested schema](#nestedatt--custom_host_settings--dns_records))
+- `status` (String) `Pending` until All Quiet found the DNS records and the certificate was issued, then `Active`. It is the result of the last check. Reading the status page does not check again; the resource `allquiet_status_page_custom_host_verification` does.
 
 <a id="nestedatt--custom_host_settings--cloudflare_create_custom_hostname_response"></a>
 ### Nested Schema for `custom_host_settings.cloudflare_create_custom_hostname_response`
@@ -363,6 +374,56 @@ Read-Only:
 
 
 
+
+<a id="nestedatt--custom_host_settings--dns_records"></a>
+### Nested Schema for `custom_host_settings.dns_records`
+
+Read-Only:
+
+- `name` (String) Full name of the record
+- `purpose` (String) `Routing` (sends visitors to the status page), `OwnershipVerification` (proves that the host is yours) or `SslValidation` (needed to issue the certificate)
+- `type` (String) `CNAME` or `TXT`
+- `value` (String) Value of the record
+
+
+
+<a id="nestedatt--favicon"></a>
+### Nested Schema for `favicon`
+
+Required:
+
+- `source` (String) Path of the local image file, for example `"${path.module}/logo.svg"`
+
+Read-Only:
+
+- `source_hash` (String) SHA-256 of the file that was uploaded
+- `url` (String) Public URL of the image. It changes with every upload.
+
+
+<a id="nestedatt--logo"></a>
+### Nested Schema for `logo`
+
+Required:
+
+- `source` (String) Path of the local image file, for example `"${path.module}/logo.svg"`
+
+Read-Only:
+
+- `source_hash` (String) SHA-256 of the file that was uploaded
+- `url` (String) Public URL of the image. It changes with every upload.
+
+
+<a id="nestedatt--logo_dark_mode"></a>
+### Nested Schema for `logo_dark_mode`
+
+Required:
+
+- `source` (String) Path of the local image file, for example `"${path.module}/logo.svg"`
+
+Read-Only:
+
+- `source_hash` (String) SHA-256 of the file that was uploaded
+- `url` (String) Public URL of the image. It changes with every upload.
 
 
 <a id="nestedatt--service_groups"></a>

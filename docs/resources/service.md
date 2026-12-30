@@ -75,6 +75,7 @@ resource "allquiet_service" "test_with_organization_connection_settings" {
 ### Read-Only
 
 - `id` (String) Id
+- `organization_id` (String) Id of the organization the service belongs to
 
 <a id="nestedatt--integrations"></a>
 ### Nested Schema for `integrations`

@@ -45,13 +45,17 @@ data "allquiet_status_page" "public" {
 - `disable_public_page` (Boolean) Disable public access to the status page. When enabled, the status page will not be publicly accessible.
 - `disable_public_subscription` (Boolean) The disable public subscription of the status page
 - `enable_sms_subscription` (Boolean) Enable SMS subscription for status page updates. Allows users to subscribe to status updates via SMS.
+- `favicon` (Attributes) The favicon. Not set when the status page has none. (see [below for nested schema](#nestedatt--favicon))
 - `history_in_days` (Number) The history in days of the status page
 - `is_password_protection_configured` (Boolean) Whether password protection is configured for the public status page.
+- `logo` (Attributes) The logo. Not set when the status page has none. (see [below for nested schema](#nestedatt--logo))
+- `logo_dark_mode` (Attributes) The logo for dark mode. Not set when the status page has none. (see [below for nested schema](#nestedatt--logo_dark_mode))
+- `organization_id` (String) Id of the organization the status page belongs to
 - `password_protection_password` (String, Sensitive) Always empty, because All Quiet does not return it.
 - `primary_text_color` (String) The primary text color of the status page. Must be a valid hex color.
 - `primary_text_color_dark_mode` (String) The primary text color dark mode of the status page. Must be a valid hex color.
 - `private_ip_filter` (String) Private IP filter (CIDR format) to restrict access to the status page. Only IPs matching the filter will be able to access the page.
-- `private_user_authentication_required` (Boolean) Require user authentication to access the status page. When enabled, users must be authenticated All Quiet users of your organization to view the status page. Private user authentication is not allowed for custom host settings (CNAME).
+- `private_user_authentication_required` (Boolean) Require user authentication to access the status page. When enabled, users must be authenticated All Quiet users of your organization to view the status page. All Quiet refuses it together with `custom_host_settings`.
 - `public_company_name` (String) The public company name of the status page
 - `public_company_url` (String) The public company url of the status page
 - `public_description` (String) The public description of the status page
@@ -64,6 +68,7 @@ data "allquiet_status_page" "public" {
 - `public_support_email` (String) The public support email of the status page
 - `public_support_url` (String) The public support url of the status page
 - `public_title` (String) The public title of the status page
+- `public_url` (String) Address of the status page: the custom host, also while it is not active yet, or the address with the slug
 - `secondary_background_color` (String) The secondary background color of the status page. Must be a valid hex color.
 - `secondary_background_color_dark_mode` (String) The secondary background color dark mode of the status page. Must be a valid hex color.
 - `secondary_text_color` (String) The secondary text color of the status page. Must be a valid hex color.
@@ -78,8 +83,11 @@ data "allquiet_status_page" "public" {
 
 Read-Only:
 
-- `cloudflare_create_custom_hostname_response` (Attributes) The CloudFlare custom hostname response containing verification and SSL details (see [below for nested schema](#nestedatt--custom_host_settings--cloudflare_create_custom_hostname_response))
+- `cloudflare_create_custom_hostname_response` (Attributes) The CloudFlare custom hostname response containing verification and SSL details. `status` and `dns_records` say the same in a simpler form. (see [below for nested schema](#nestedatt--custom_host_settings--cloudflare_create_custom_hostname_response))
+- `cname_target` (String) Host name the CNAME record of the custom host has to point to
+- `dns_records` (Attributes List) The DNS records to create at the DNS provider of the custom host. Select one by its `purpose`, not by its position. A record stays listed after the host became active, although All Quiet no longer needs all of them then, so that Terraform does not remove a DNS record you create from this list. After an import, only the records All Quiet still needs are listed. (see [below for nested schema](#nestedatt--custom_host_settings--dns_records))
 - `host` (String) The host of the status page
+- `status` (String) `Pending` until All Quiet found the DNS records and the certificate was issued, then `Active`. It is the result of the last check. Reading the status page does not check again; the resource `allquiet_status_page_custom_host_verification` does.
 
 <a id="nestedatt--custom_host_settings--cloudflare_create_custom_hostname_response"></a>
 ### Nested Schema for `custom_host_settings.cloudflare_create_custom_hostname_response`
@@ -166,6 +174,47 @@ Read-Only:
 
 
 
+
+<a id="nestedatt--custom_host_settings--dns_records"></a>
+### Nested Schema for `custom_host_settings.dns_records`
+
+Read-Only:
+
+- `name` (String) Full name of the record
+- `purpose` (String) `Routing` (sends visitors to the status page), `OwnershipVerification` (proves that the host is yours) or `SslValidation` (needed to issue the certificate)
+- `type` (String) `CNAME` or `TXT`
+- `value` (String) Value of the record
+
+
+
+<a id="nestedatt--favicon"></a>
+### Nested Schema for `favicon`
+
+Read-Only:
+
+- `source` (String) Always empty, because All Quiet does not know the file on your computer.
+- `source_hash` (String) Always empty, because All Quiet does not know the file on your computer.
+- `url` (String) Public URL of the image
+
+
+<a id="nestedatt--logo"></a>
+### Nested Schema for `logo`
+
+Read-Only:
+
+- `source` (String) Always empty, because All Quiet does not know the file on your computer.
+- `source_hash` (String) Always empty, because All Quiet does not know the file on your computer.
+- `url` (String) Public URL of the image
+
+
+<a id="nestedatt--logo_dark_mode"></a>
+### Nested Schema for `logo_dark_mode`
+
+Read-Only:
+
+- `source` (String) Always empty, because All Quiet does not know the file on your computer.
+- `source_hash` (String) Always empty, because All Quiet does not know the file on your computer.
+- `url` (String) Public URL of the image
 
 
 <a id="nestedatt--service_groups"></a>

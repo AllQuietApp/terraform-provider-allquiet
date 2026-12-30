@@ -22,6 +22,9 @@ resource "allquiet_status_page" "public_status_page" {
   display_name                         = "Public Status Page"
   public_title                         = "Public Status Page"
   public_description                   = "Here, we'll inform you about the status of our services"
+  logo                                 = { source = "${path.module}/logo.svg" }
+  logo_dark_mode                       = { source = "${path.module}/logo-dark-mode.svg" }
+  favicon                              = { source = "${path.module}/favicon.svg" }
   history_in_days                      = 30
   disable_public_subscription          = false
   public_company_url                   = "https://www.example.com"

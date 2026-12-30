@@ -39,6 +39,17 @@ func withoutTheTypeSettings(t *testing.T, example string) string {
 	return known
 }
 
+var statusPageImageArgument = regexp.MustCompile(`(?m)^  (logo|logo_dark_mode|favicon) +=.*\n`)
+
+// The released provider does not know the images of a status page.
+func withoutTheImages(t *testing.T, example string) string {
+	t.Helper()
+	if !statusPageImageArgument.MatchString(example) {
+		t.Fatal("the example no longer shows the images of a status page")
+	}
+	return statusPageImageArgument.ReplaceAllString(example, "")
+}
+
 var resourceBlock = regexp.MustCompile(`(?ms)^resource "[^"]+" "[^"]+" \{\n.*?^\}\n`)
 var suppliedCredential = regexp.MustCompile(`(?m)^\s*\w*(token|password)\s*=`)
 
@@ -88,7 +99,7 @@ func TestAccUpgrade_AnUnchangedConfigurationPlansNoChange(t *testing.T) {
 		}},
 		{"allquiet_routing", func(t *testing.T) string { return withoutTheSortOrder(t, testAccRoutingResourceExample()) }},
 		{"allquiet_service", func(*testing.T) string { return testAccServiceResourceExample() }},
-		{"allquiet_status_page", func(*testing.T) string { return testAccStatusPageResourceExample() }},
+		{"allquiet_status_page", func(t *testing.T) string { return withoutTheImages(t, testAccStatusPageResourceExample(t)) }},
 	}
 
 	for _, example := range examples {

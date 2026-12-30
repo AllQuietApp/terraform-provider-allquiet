@@ -10,6 +10,11 @@ import (
 
 type statusPageResponse struct {
 	Id                                     string
+	OrganizationId                         *string
+	PublicUrl                              *string
+	PublicLogoUrl                          *string
+	PublicLogoDarkModeUrl                  *string
+	PublicFaviconUrl                       *string
 	DisplayName                            string
 	PublicTitle                            string
 	PublicDescription                      *string
@@ -63,6 +68,9 @@ type statusPageServiceGroupResponse struct {
 }
 
 type customHostSettingsResponse struct {
+	Status                                 *string
+	CnameTarget                            *string
+	DnsRecords                             *[]customHostDnsRecordResponse
 	Host                                   string                                  `json:"host"`
 	CloudFlareCreateCustomHostNameResponse *cloudFlareCreateCustomHostNameResponse `json:"cloudFlareCreateCustomHostNameResponse"`
 }
