@@ -32,8 +32,10 @@ type fakeStatusPageAPI struct {
 	// older is an API that knows neither images nor the DNS records of a custom host.
 	older bool
 	// activeAfter is the number of checks after which the custom host is active.
-	activeAfter  int
-	refuseImages string
+	activeAfter int
+	// moreCertificateValues are listed as further records under the name of the first one.
+	moreCertificateValues []string
+	refuseImages          string
 }
 
 var imageProperties = map[string]string{"logo": "publicLogoUrl", "logo-dark-mode": "publicLogoDarkModeUrl", "favicon": "publicFaviconUrl"}
@@ -133,7 +135,9 @@ func (f *fakeStatusPageAPI) describeHost() {
 		status = "Pending"
 		records = append(records, record("TXT", "_owner."+host, "owner", "OwnershipVerification"))
 		if f.verified > 0 {
-			records = append(records, record("TXT", "_acme."+host, "certificate", "SslValidation"))
+			for _, value := range append([]string{"certificate"}, f.moreCertificateValues...) {
+				records = append(records, record("TXT", "_acme."+host, value, "SslValidation"))
+			}
 		}
 	}
 	settings["status"] = status
