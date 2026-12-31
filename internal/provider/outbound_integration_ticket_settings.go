@@ -557,7 +557,7 @@ func ensureSalesforceLoginHostWasStoredAsConfigured(plan *OutboundIntegrationMod
 	}
 	stored := response.SalesforceSettings.LoginHost
 	if stored == nil {
-		return fmt.Errorf("All Quiet stored no Salesforce login host instead of %s", configured.ValueString())
+		return fmt.Errorf("All Quiet stored no Salesforce login host instead of %s. The All Quiet API at this endpoint may be older than this version of the provider and not support salesforce_settings.login_host yet. Leave out login_host until it does", configured.ValueString())
 	}
 	if *stored != configured.ValueString() {
 		return fmt.Errorf("All Quiet stored the Salesforce login host %s instead of %s. Write %s as salesforce_settings.login_host", *stored, configured.ValueString(), *stored)

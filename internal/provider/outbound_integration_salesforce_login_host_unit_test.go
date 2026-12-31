@@ -158,6 +158,7 @@ func TestSalesforceLoginHostApply_SendsTheHostAndReportsOneThatAllQuietStoresDif
 		"stored as configured": {`"example.my.salesforce.com"`, "example.my.salesforce.com", ""},
 		"stored differently":   {`"other.my.salesforce.com"`, "other.my.salesforce.com", "All Quiet stored the Salesforce login host other.my.salesforce.com instead of example.my.salesforce.com"},
 		"not stored":           {`null`, "", "All Quiet stored no Salesforce login host instead of example.my.salesforce.com"},
+		"not stored by an API that is older than the provider": {`null`, "", "The All Quiet API at this endpoint may be older than this version of the provider and not support salesforce_settings.login_host yet. Leave out login_host until it does"},
 	}
 
 	for name, tc := range cases {
