@@ -44,6 +44,7 @@ output "slack_is_connected" {
 - `discord_settings` (Attributes) The channels of a Discord integration. Only applicable when type is 'Discord'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only. (see [below for nested schema](#nestedatt--discord_settings))
 - `github_settings` (Attributes) Repository, state mapping and filters of a GitHub integration. Repositories and labels come from the `allquiet_outbound_integration_github_*` data sources, which need the GitHub App to be installed for the integration in the All Quiet web app. Only applicable when type is 'GitHub'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An attribute that is left out of the block is cleared. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only. (see [below for nested schema](#nestedatt--github_settings))
 - `gitlab_settings` (Attributes) Project, state mapping and filters of a GitLab integration. Projects and labels come from the `allquiet_outbound_integration_gitlab_*` data sources, which need the integration to be connected to GitLab in the All Quiet web app. Only applicable when type is 'GitLab'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An attribute that is left out of the block is cleared. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only. (see [below for nested schema](#nestedatt--gitlab_settings))
+- `google_chat_settings` (Attributes) The installation a Google Chat integration is created from. Only applicable when type is 'GoogleChat'. All Quiet returns no settings of such an integration, so an import reads none into the state. (see [below for nested schema](#nestedatt--google_chat_settings))
 - `google_docs_settings` (Attributes) Where a Google Docs integration creates its files. Only applicable when type is 'GoogleDocs'. The integration is connected to a Google account in the web app; the data source `allquiet_outbound_integration_google_drive_folders` lists the folders a connected integration can write to. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only. (see [below for nested schema](#nestedatt--google_docs_settings))
 - `google_sheets_settings` (Attributes) Where a Google Sheets integration creates its files. Only applicable when type is 'GoogleSheets'. The integration is connected to a Google account in the web app; the data source `allquiet_outbound_integration_google_drive_folders` lists the folders a connected integration can write to. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them, an empty block does. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only. (see [below for nested schema](#nestedatt--google_sheets_settings))
 - `has_valid_configuration` (Boolean) Whether the integration is configured completely enough to deliver. `false`, for example, while a type that needs a connection is not connected yet.
@@ -58,7 +59,7 @@ output "slack_is_connected" {
 - `skip_updating_after_forwarding` (Boolean) If true, the integration will not trigger on updates, once it has been forwarded.
 - `slack_settings` (Attributes) Slack-specific settings for the integration. Only applicable when type is 'Slack'. (see [below for nested schema](#nestedatt--slack_settings))
 - `team_connection_settings` (Attributes) The team connection settings for the integration (see [below for nested schema](#nestedatt--team_connection_settings))
-- `teams_settings` (Attributes) Settings of a Microsoft Teams integration. Only applicable when type is 'Teams'. Such an integration is created by installing the All Quiet app in Microsoft Teams and cannot be created with Terraform: import it first. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only. (see [below for nested schema](#nestedatt--teams_settings))
+- `teams_settings` (Attributes) Settings of a Microsoft Teams integration. Only applicable when type is 'Teams'. Such an integration is created from an installation of the All Quiet app in Microsoft Teams, which `installation_id` names. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only. (see [below for nested schema](#nestedatt--teams_settings))
 - `triggers_only_on_forwarded` (Boolean) If true, the integration will only trigger once explicitly forwarded.
 - `webhook_settings` (Attributes) The request a webhook integration sends. Only applicable when type is 'Webhook'. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only. (see [below for nested schema](#nestedatt--webhook_settings))
 
@@ -123,6 +124,14 @@ Read-Only:
 - `resolve_state_names` (List of String) Issue states that resolve the incident when the issue reaches one of them on GitLab.
 - `sync_comments_to_gitlab` (Boolean) If true, comments on the incident are written to the issue.
 - `unresolve_state_names` (List of String) Issue states that open the incident again when the issue reaches one of them on GitLab.
+
+
+<a id="nestedatt--google_chat_settings"></a>
+### Nested Schema for `google_chat_settings`
+
+Read-Only:
+
+- `installation_id` (String, Sensitive) Always empty, because All Quiet does not return it.
 
 
 <a id="nestedatt--google_docs_settings"></a>
@@ -380,6 +389,7 @@ Read-Only:
 
 - `channel_ids` (List of String) The Microsoft Teams channel IDs incidents are posted to. All Quiet accepts a new ID only when it is a channel of the Microsoft Teams team the integration is installed in (see the data source `allquiet_outbound_integration_teams_installation`). When not set, the value in All Quiet stays as it is.
 - `dedicated_channel` (Attributes) Settings for creating a dedicated Microsoft Teams channel per incident. Without this block Terraform leaves them as they are in All Quiet; removing the block does not switch them off, set `is_enabled` to false for that. (see [below for nested schema](#nestedatt--teams_settings--dedicated_channel))
+- `installation_id` (String, Sensitive) Always empty, because All Quiet does not return it.
 - `is_teams_message_payload_read_only` (Boolean) If true, the messages in Microsoft Teams carry no buttons to act on the incident. When not set, the value in All Quiet stays as it is.
 - `tag_on_call_members` (Boolean) If true, on-call members are mentioned in the message. When not set, the value in All Quiet stays as it is.
 

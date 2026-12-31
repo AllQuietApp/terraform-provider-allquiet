@@ -13,8 +13,8 @@ The Microsoft Teams team a Microsoft Teams integration is connected to, its chan
 ## Example Usage
 
 ```terraform
-# A Microsoft Teams integration is created by installing the All Quiet app in Microsoft Teams.
-# Import it to manage its settings.
+# A Microsoft Teams integration that exists already is imported to manage its settings. The state of an imported
+# integration holds no installation id; teams_settings.installation_id can be left out.
 locals {
   teams_integration_id = "81cd20be-5837-4dd8-a951-2207a025a231"
 }

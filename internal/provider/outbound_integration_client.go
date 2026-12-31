@@ -50,28 +50,29 @@ type outboundIntegrationConnectionProvider struct {
 }
 
 type outboundIntegrationCreateRequest struct {
-	DisplayName                 string                  `json:"displayName"`
-	TeamId                      string                  `json:"teamId"`
-	Type                        string                  `json:"type"`
-	TriggersOnlyOnForwarded     *bool                   `json:"triggersOnlyOnForwarded"`
-	SkipUpdatingAfterForwarding *bool                   `json:"skipUpdatingAfterForwarding"`
-	AnonymizeOutboundLogs       *bool                   `json:"anonymizeOutboundLogs"`
-	TeamConnectionSettings      *teamConnectionSettings `json:"teamConnectionSettings"`
-	SlackSettings               *slackSettings          `json:"slackSettings"`
-	MattermostSettings          *mattermostSettings     `json:"mattermostSettings"`
-	WebhookSettings             *webhookSettings        `json:"webhookSettings,omitempty"`
-	ServiceNowSettings          *serviceNowSettings     `json:"serviceNowSettings,omitempty"`
-	DiscordSettings             *discordSettings        `json:"discordSettings,omitempty"`
-	TeamsSettings               *teamsSettings          `json:"teamsSettings,omitempty"`
-	ConfluenceSettings          *confluenceSettings     `json:"confluenceSettings,omitempty"`
-	NotionSettings              *notionSettings         `json:"notionSettings,omitempty"`
-	GoogleDocsSettings          *driveFolderSettings    `json:"googleDocsSettings,omitempty"`
-	GoogleSheetsSettings        *driveFolderSettings    `json:"googleSheetsSettings,omitempty"`
-	JiraSettings                *jiraSettings           `json:"jiraSettings,omitempty"`
-	LinearSettings              *linearSettings         `json:"linearSettings,omitempty"`
-	GitHubSettings              *gitHubSettings         `json:"gitHubSettings,omitempty"`
-	GitLabSettings              *gitLabSettings         `json:"gitLabSettings,omitempty"`
-	SalesforceSettings          *salesforceSettings     `json:"salesforceSettings,omitempty"`
+	DisplayName                 string                     `json:"displayName"`
+	TeamId                      string                     `json:"teamId"`
+	Type                        string                     `json:"type"`
+	TriggersOnlyOnForwarded     *bool                      `json:"triggersOnlyOnForwarded"`
+	SkipUpdatingAfterForwarding *bool                      `json:"skipUpdatingAfterForwarding"`
+	AnonymizeOutboundLogs       *bool                      `json:"anonymizeOutboundLogs"`
+	TeamConnectionSettings      *teamConnectionSettings    `json:"teamConnectionSettings"`
+	SlackSettings               *slackSettings             `json:"slackSettings"`
+	MattermostSettings          *mattermostSettings        `json:"mattermostSettings"`
+	WebhookSettings             *webhookSettings           `json:"webhookSettings,omitempty"`
+	ServiceNowSettings          *serviceNowSettings        `json:"serviceNowSettings,omitempty"`
+	DiscordSettings             *discordSettings           `json:"discordSettings,omitempty"`
+	TeamsSettings               *teamsSettingsRequest      `json:"teamsSettings,omitempty"`
+	GoogleChatSettings          *googleChatSettingsRequest `json:"googleChatSettings,omitempty"`
+	ConfluenceSettings          *confluenceSettings        `json:"confluenceSettings,omitempty"`
+	NotionSettings              *notionSettings            `json:"notionSettings,omitempty"`
+	GoogleDocsSettings          *driveFolderSettings       `json:"googleDocsSettings,omitempty"`
+	GoogleSheetsSettings        *driveFolderSettings       `json:"googleSheetsSettings,omitempty"`
+	JiraSettings                *jiraSettings              `json:"jiraSettings,omitempty"`
+	LinearSettings              *linearSettings            `json:"linearSettings,omitempty"`
+	GitHubSettings              *gitHubSettings            `json:"gitHubSettings,omitempty"`
+	GitLabSettings              *gitLabSettings            `json:"gitLabSettings,omitempty"`
+	SalesforceSettings          *salesforceSettings        `json:"salesforceSettings,omitempty"`
 }
 
 func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outboundIntegrationCreateRequest {
@@ -89,6 +90,7 @@ func mapOutboundIntegrationCreateRequest(plan *OutboundIntegrationModel) *outbou
 		ServiceNowSettings:          mapServiceNowSettingsToRequest(plan.ServiceNowSettings),
 		DiscordSettings:             mapDiscordSettingsToRequest(plan.DiscordSettings),
 		TeamsSettings:               mapTeamsSettingsToRequest(plan.TeamsSettings),
+		GoogleChatSettings:          mapGoogleChatSettingsToRequest(plan.GoogleChatSettings),
 		ConfluenceSettings:          mapConfluenceSettingsToRequest(plan.ConfluenceSettings),
 		NotionSettings:              mapNotionSettingsToRequest(plan.NotionSettings),
 		GoogleDocsSettings:          mapGoogleDriveFolderSettingsToRequest(plan.GoogleDocsSettings),

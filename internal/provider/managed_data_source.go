@@ -19,6 +19,7 @@ var neverReturnedAttributes = []string{
 	"basic_authentication_password",
 	"bearer_authentication_token",
 	"bot_token",
+	"installation_id",
 	"password_protection_password",
 	"slash_command_token",
 	"token",

@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
@@ -46,6 +47,7 @@ type discordSettings struct {
 }
 
 type TeamsSettings struct {
+	InstallationId                types.String              `tfsdk:"installation_id"`
 	ChannelIds                    types.List                `tfsdk:"channel_ids"`
 	IsTeamsMessagePayloadReadOnly types.Bool                `tfsdk:"is_teams_message_payload_read_only"`
 	TagOnCallMembers              types.Bool                `tfsdk:"tag_on_call_members"`
@@ -57,6 +59,89 @@ type teamsSettings struct {
 	IsTeamsMessagePayloadReadOnly *bool                     `json:"isTeamsMessagePayloadReadOnly,omitempty"`
 	TagOnCallMembers              *bool                     `json:"tagOnCallMembers,omitempty"`
 	DedicatedChannel              *dedicatedChannelSettings `json:"dedicatedChannel,omitempty"`
+}
+
+// A request names the installation. An answer never does, so the type of the answer has no place for it.
+type teamsSettingsRequest struct {
+	InstallationId *string `json:"installationId,omitempty"`
+	teamsSettings
+}
+
+type GoogleChatSettings struct {
+	InstallationId types.String `tfsdk:"installation_id"`
+}
+
+type googleChatSettingsRequest struct {
+	InstallationId *string `json:"installationId,omitempty"`
+}
+
+const teamsInstallationAttribute = "teams_settings.installation_id"
+const googleChatInstallationAttribute = "google_chat_settings.installation_id"
+
+func chatInstallationDescription(place string) string {
+	return "The installation of the All Quiet app in " + place + " that the integration is created from: the id at the end of the link in the welcome message the app posts after it was added. " +
+		"Required to create the integration. Treat it like a password: whoever knows it can connect that chat to a team in All Quiet. " +
+		"Write-only: it is never read back from All Quiet, so the state of an imported integration holds none; the first apply with the id of its installation stores it in the state and changes nothing else, and All Quiet refuses another id. " +
+		"An integration stays on its installation: another id replaces the integration. " +
+		"All Quiet ends an installation when its last integration is deleted; the app then has to be added again, which gives a new id."
+}
+
+func chatInstallationIdSchema(place string) schema.StringAttribute {
+	return schema.StringAttribute{
+		MarkdownDescription: chatInstallationDescription(place),
+		Optional:            true,
+		Sensitive:           true,
+		Validators:          []validator.String{GuidValidator("Not a valid GUID")},
+		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(
+			func(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+				resp.RequiresReplace = installationIdRequiresReplace(req.StateValue, req.PlanValue)
+			},
+			"Another installation id than the one in the state replaces the integration.",
+			"Another installation id than the one in the state replaces the integration.",
+		)},
+	}
+}
+
+// The state of an imported integration holds no installation id, and neither does one whose configuration never named
+// it. Naming it then changes nothing in All Quiet, which accepts the id the integration was created from and refuses
+// any other. All Quiet reads the id as a UUID, in which upper and lower case are the same.
+func installationIdRequiresReplace(stored types.String, planned types.String) bool {
+	if stored.IsNull() || planned.IsNull() {
+		return false
+	}
+	return planned.IsUnknown() || !strings.EqualFold(stored.ValueString(), planned.ValueString())
+}
+
+// installationIdMissingToCreate returns the attribute a new integration of the type needs and what to do about it.
+func installationIdMissingToCreate(integrationType types.String, teamsInstallationId types.String, googleChatInstallationId types.String) (path.Path, string) {
+	if integrationType.IsNull() || integrationType.IsUnknown() {
+		return path.Empty(), ""
+	}
+	switch integrationType.ValueString() {
+	case "Teams":
+		if teamsInstallationId.IsNull() {
+			return path.Root("teams_settings").AtName("installation_id"), installationIdMissingMessage("Microsoft Teams", "a team in Microsoft Teams", teamsInstallationAttribute)
+		}
+	case "GoogleChat":
+		if googleChatInstallationId.IsNull() {
+			return path.Root("google_chat_settings").AtName("installation_id"), installationIdMissingMessage("Google Chat", "a Google Chat space", googleChatInstallationAttribute)
+		}
+	}
+	return path.Empty(), ""
+}
+
+func installationIdMissingMessage(tool string, place string, attribute string) string {
+	return fmt.Sprintf("A %s integration is created from an installation. Add the All Quiet app to %s first, then set %s to the installation id from the link in its welcome message. To manage an integration that exists already, import it.", tool, place, attribute)
+}
+
+func googleChatSettingsSchema() schema.SingleNestedAttribute {
+	return schema.SingleNestedAttribute{
+		MarkdownDescription: "The installation a Google Chat integration is created from. Only applicable when type is 'GoogleChat'. All Quiet returns no settings of such an integration, so an import reads none into the state.",
+		Optional:            true,
+		Attributes: map[string]schema.Attribute{
+			"installation_id": chatInstallationIdSchema("a Google Chat space"),
+		},
+	}
 }
 
 func discordSettingsSchema() schema.SingleNestedAttribute {
@@ -76,9 +161,10 @@ func discordSettingsSchema() schema.SingleNestedAttribute {
 
 func teamsSettingsSchema() schema.SingleNestedAttribute {
 	return schema.SingleNestedAttribute{
-		MarkdownDescription: "Settings of a Microsoft Teams integration. Only applicable when type is 'Teams'. Such an integration is created by installing the All Quiet app in Microsoft Teams and cannot be created with Terraform: import it first. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only.",
+		MarkdownDescription: "Settings of a Microsoft Teams integration. Only applicable when type is 'Teams'. Such an integration is created from an installation of the All Quiet app in Microsoft Teams, which `installation_id` names. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only.",
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
+			"installation_id": chatInstallationIdSchema("a team in Microsoft Teams"),
 			"channel_ids": schema.ListAttribute{
 				MarkdownDescription: "The Microsoft Teams channel IDs incidents are posted to. All Quiet accepts a new ID only when it is a channel of the Microsoft Teams team the integration is installed in (see the data source `allquiet_outbound_integration_teams_installation`)." + leftOutStaysAsItIs,
 				Optional:            true,
@@ -253,20 +339,31 @@ func mapDiscordSettingsToRequest(settings *DiscordSettings) *discordSettings {
 	return &discordSettings{SelectedChannelIds: knownStringList(settings.SelectedChannelIds)}
 }
 
-func mapTeamsSettingsToRequest(settings *TeamsSettings) *teamsSettings {
+func mapTeamsSettingsToRequest(settings *TeamsSettings) *teamsSettingsRequest {
 	if settings == nil {
 		return nil
 	}
-	return &teamsSettings{
-		ChannelIds:                    knownStringList(settings.ChannelIds),
-		IsTeamsMessagePayloadReadOnly: knownBoolPointer(settings.IsTeamsMessagePayloadReadOnly),
-		TagOnCallMembers:              knownBoolPointer(settings.TagOnCallMembers),
-		DedicatedChannel:              mapChatDedicatedChannelToRequest(settings.DedicatedChannel),
+	return &teamsSettingsRequest{
+		InstallationId: knownStringPointer(settings.InstallationId),
+		teamsSettings: teamsSettings{
+			ChannelIds:                    knownStringList(settings.ChannelIds),
+			IsTeamsMessagePayloadReadOnly: knownBoolPointer(settings.IsTeamsMessagePayloadReadOnly),
+			TagOnCallMembers:              knownBoolPointer(settings.TagOnCallMembers),
+			DedicatedChannel:              mapChatDedicatedChannelToRequest(settings.DedicatedChannel),
+		},
 	}
 }
 
+func mapGoogleChatSettingsToRequest(settings *GoogleChatSettings) *googleChatSettingsRequest {
+	if settings == nil {
+		return nil
+	}
+	return &googleChatSettingsRequest{InstallationId: knownStringPointer(settings.InstallationId)}
+}
+
 // The state holds a block only while the configuration does: All Quiet returns the settings of every Discord and
-// Microsoft Teams integration, and keeps dedicated channels that a request leaves out.
+// Microsoft Teams integration, and keeps dedicated channels that a request leaves out. It returns nothing of Google
+// Chat, whose block stays as the configuration wrote it.
 func mapChatSettingsResponseToModel(ctx context.Context, response *outboundIntegrationResponse, data *OutboundIntegrationModel, priorMattermostSettings *MattermostSettings) {
 	data.DiscordSettings = mapDiscordSettingsResponseToModel(ctx, response.DiscordSettings, data.DiscordSettings)
 	data.TeamsSettings = mapTeamsSettingsResponseToModel(ctx, response.TeamsSettings, data.TeamsSettings)
@@ -292,6 +389,7 @@ func mapTeamsSettingsResponseToModel(ctx context.Context, settings *teamsSetting
 		return prior
 	}
 	result := &TeamsSettings{
+		InstallationId:                prior.InstallationId,
 		ChannelIds:                    MapListOrEmpty(ctx, settings.ChannelIds),
 		IsTeamsMessagePayloadReadOnly: types.BoolPointerValue(settings.IsTeamsMessagePayloadReadOnly),
 		TagOnCallMembers:              types.BoolPointerValue(settings.TagOnCallMembers),

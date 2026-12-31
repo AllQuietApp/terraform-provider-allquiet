@@ -50,6 +50,7 @@ type OutboundIntegrationModel struct {
 	ServiceNowSettings          *ServiceNowSettings     `tfsdk:"servicenow_settings"`
 	DiscordSettings             *DiscordSettings        `tfsdk:"discord_settings"`
 	TeamsSettings               *TeamsSettings          `tfsdk:"teams_settings"`
+	GoogleChatSettings          *GoogleChatSettings     `tfsdk:"google_chat_settings"`
 	ConfluenceSettings          *ConfluenceSettings     `tfsdk:"confluence_settings"`
 	NotionSettings              *NotionSettings         `tfsdk:"notion_settings"`
 	GoogleDocsSettings          *DriveFolderSettings    `tfsdk:"google_docs_settings"`
@@ -352,6 +353,8 @@ func (r *OutboundIntegration) Schema(ctx context.Context, req resource.SchemaReq
 			"discord_settings":    discordSettingsSchema(),
 			"teams_settings":      teamsSettingsSchema(),
 
+			"google_chat_settings": googleChatSettingsSchema(),
+
 			"confluence_settings":    confluenceSettingsSchema(),
 			"notion_settings":        notionSettingsSchema(),
 			"google_docs_settings":   googleDriveFolderSettingsSchema("Google Docs", "GoogleDocs"),
@@ -492,7 +495,7 @@ func mapOutboundIntegrationResponseToState(ctx context.Context, response *outbou
 
 // The settings blocks that stay in All Quiet when the configuration has none.
 var outboundSettingsKeptWithoutABlock = []string{
-	"webhook_settings", "servicenow_settings", "discord_settings", "teams_settings",
+	"webhook_settings", "servicenow_settings", "discord_settings", "teams_settings", "google_chat_settings",
 	"confluence_settings", "notion_settings", "google_docs_settings", "google_sheets_settings",
 	"jira_settings", "linear_settings", "github_settings", "gitlab_settings", "salesforce_settings",
 }
@@ -500,7 +503,11 @@ var outboundSettingsKeptWithoutABlock = []string{
 // Terraform shows a block that the state holds and the configuration does not as removed, which it is only from the
 // state: after an import, and after the block was taken out of the configuration.
 func (r *OutboundIntegration) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	if req.State.Raw.IsNull() {
+		refuseAChatIntegrationWithoutItsInstallation(ctx, req, resp)
 		return
 	}
 
@@ -515,6 +522,21 @@ func (r *OutboundIntegration) ModifyPlan(ctx context.Context, req resource.Modif
 			resp.Diagnostics.AddAttributeWarning(path.Root(block), "The settings stay as they are in All Quiet",
 				"The configuration has no "+block+" block, so applying removes the block from the Terraform state only. All Quiet keeps the settings. To change them, set them in a "+block+" block.")
 		}
+	}
+}
+
+// All Quiet refuses the same in the apply. The plan says it earlier, and names the attribute.
+func refuseAChatIntegrationWithoutItsInstallation(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	var integrationType, teamsInstallationId, googleChatInstallationId types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("type"), &integrationType)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("teams_settings").AtName("installation_id"), &teamsInstallationId)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("google_chat_settings").AtName("installation_id"), &googleChatInstallationId)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if attribute, message := installationIdMissingToCreate(integrationType, teamsInstallationId, googleChatInstallationId); message != "" {
+		resp.Diagnostics.AddAttributeError(attribute, "The installation id is missing", message)
 	}
 }
 
