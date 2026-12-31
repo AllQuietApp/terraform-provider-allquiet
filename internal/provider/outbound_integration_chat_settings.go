@@ -129,15 +129,15 @@ func installationMayEndMessage(tool string, attribute string) string {
 		"To connect that chat again later, add the All Quiet app again in " + tool + ", which gives a new id."
 }
 
-// installationThatMayEnd returns the attribute whose change replaces the integration, and the tool of its installation.
-func installationThatMayEnd(storedTeams types.String, plannedTeams types.String, storedGoogleChat types.String, plannedGoogleChat types.String) (path.Path, string) {
+// installationThatMayEnd returns the warning for a change that replaces the integration, or nothing.
+func installationThatMayEnd(storedTeams types.String, plannedTeams types.String, storedGoogleChat types.String, plannedGoogleChat types.String) string {
 	if installationIdRequiresReplace(storedTeams, plannedTeams) {
-		return path.Root("teams_settings").AtName("installation_id"), installationMayEndMessage("Microsoft Teams", teamsInstallationAttribute)
+		return installationMayEndMessage("Microsoft Teams", teamsInstallationAttribute)
 	}
 	if installationIdRequiresReplace(storedGoogleChat, plannedGoogleChat) {
-		return path.Root("google_chat_settings").AtName("installation_id"), installationMayEndMessage("Google Chat", googleChatInstallationAttribute)
+		return installationMayEndMessage("Google Chat", googleChatInstallationAttribute)
 	}
-	return path.Empty(), ""
+	return ""
 }
 
 func chatInstallationIdSchema(place string, attribute string) schema.StringAttribute {
