@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	resourceschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -414,6 +415,9 @@ func TestChatInstallationPlan_AReplacementWarnsThatTheStoredInstallationMayEnd(t
 			for _, diagnostic := range response.Diagnostics.Warnings() {
 				if strings.Contains(diagnostic.Summary(), "installation") {
 					warnings = append(warnings, diagnostic.Summary()+"\n"+diagnostic.Detail())
+					if _, pointsAtTheConfiguration := diagnostic.(diag.DiagnosticWithPath); pointsAtTheConfiguration {
+						t.Error("the warning has an attribute path, so Terraform may print the line of the configuration that holds the id")
+					}
 				}
 			}
 			if !tc.warns {

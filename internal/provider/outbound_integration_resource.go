@@ -539,8 +539,10 @@ func warnThatAReplacementMayEndTheInstallation(ctx context.Context, req resource
 		return
 	}
 
-	if attribute, message := installationThatMayEnd(storedTeams, plannedTeams, storedGoogleChat, plannedGoogleChat); message != "" {
-		resp.Diagnostics.AddAttributeWarning(attribute, installationMayEndSummary, message)
+	// No attribute path: Terraform may print the line of the configuration that a path points to, and that line
+	// holds the new id when it is written there.
+	if message := installationThatMayEnd(storedTeams, plannedTeams, storedGoogleChat, plannedGoogleChat); message != "" {
+		resp.Diagnostics.AddWarning(installationMayEndSummary, message)
 	}
 }
 
