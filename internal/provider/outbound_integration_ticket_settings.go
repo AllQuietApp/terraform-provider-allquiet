@@ -4,6 +4,9 @@
 package provider
 
 import (
+	"context"
+	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -232,6 +235,7 @@ type SalesforceSettings struct {
 	CreateCasePriorityNames       types.List   `tfsdk:"create_case_priority_names"`
 	CreateCaseRecordTypeIds       types.List   `tfsdk:"create_case_record_type_ids"`
 	DeleteCaseAction              types.String `tfsdk:"delete_case_action"`
+	LoginHost                     types.String `tfsdk:"login_host"`
 }
 
 type salesforceSettings struct {
@@ -258,6 +262,7 @@ type salesforceSettings struct {
 	CreateCasePriorityNames       *[]string `json:"createCasePriorityNames"`
 	CreateCaseRecordTypeIds       *[]string `json:"createCaseRecordTypeIds"`
 	DeleteCaseAction              *string   `json:"deleteCaseAction"`
+	LoginHost                     *string   `json:"loginHost"`
 }
 
 func ticketSettingsDescription(what string, integrationType string) string {
@@ -488,8 +493,76 @@ func salesforceSettingsSchema() schema.SingleNestedAttribute {
 				Optional:            true,
 				Validators:          []validator.String{stringvalidator.OneOf(salesforceDeleteCaseActions...)},
 			},
+			"login_host": schema.StringAttribute{
+				MarkdownDescription: "The host of Salesforce where the connection is authorized: `login.salesforce.com`, `test.salesforce.com` for a sandbox, or the My Domain host of the organization, such as `example.my.salesforce.com`. " +
+					"Write the host name in lower case, without `https://` and without a path. Can be set before the integration is connected; the link that connects it leads to this host. " +
+					"Unlike the other attributes of this block it is kept when left out: All Quiet keeps the stored host, and has no way to remove one. Not set while All Quiet stores none; the connection is then authorized at the default login host of Salesforce.",
+				Optional:      true,
+				Computed:      true,
+				Validators:    []validator.String{salesforceLoginHostValidator{}},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
 		},
 	}
+}
+
+const salesforceContentHostSuffix = ".file.force.com"
+const salesforceMyDomainHostSuffix = ".my.salesforce.com"
+
+var salesforceLoginHostName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
+
+// All Quiet reduces a URL to its host, writes the host in lower case and stores the My Domain host for a content
+// host. The state would then differ from the configuration, so the plan accepts only what is stored as it is. Which
+// hosts are hosts of Salesforce is left to All Quiet.
+type salesforceLoginHostValidator struct{}
+
+func (salesforceLoginHostValidator) Description(_ context.Context) string {
+	return "must be a host name in lower case, without a scheme, a port or a path, and not a content host (" + salesforceContentHostSuffix + ")"
+}
+
+func (v salesforceLoginHostValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (salesforceLoginHostValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if reason := salesforceLoginHostRefusal(req.ConfigValue.ValueString()); reason != "" {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid Salesforce login host", reason)
+	}
+}
+
+func salesforceLoginHostRefusal(host string) string {
+	if len(host) > 253 || !salesforceLoginHostName.MatchString(host) {
+		return "Write the host name in lower case, without https://, a port or a path, for example login.salesforce.com, test.salesforce.com or example.my.salesforce.com."
+	}
+	if organization, isContentHost := strings.CutSuffix(host, salesforceContentHostSuffix); isContentHost {
+		myDomainHost := organization + salesforceMyDomainHostSuffix
+		return "This is a content host of Salesforce. All Quiet stores the My Domain host for it: write " + myDomainHost + "."
+	}
+	return ""
+}
+
+// The plan lets through only a host that All Quiet stores as it is. Should it store another one all the same,
+// Terraform would report the difference as a bug of the provider. The state gets what All Quiet stored first, so
+// that the integration is not lost to Terraform.
+func ensureSalesforceLoginHostWasStoredAsConfigured(plan *OutboundIntegrationModel, response *outboundIntegrationResponse) error {
+	if plan.SalesforceSettings == nil || response.SalesforceSettings == nil {
+		return nil
+	}
+	configured := plan.SalesforceSettings.LoginHost
+	if configured.IsNull() || configured.IsUnknown() {
+		return nil
+	}
+	stored := response.SalesforceSettings.LoginHost
+	if stored == nil {
+		return fmt.Errorf("All Quiet stored no Salesforce login host instead of %s", configured.ValueString())
+	}
+	if *stored != configured.ValueString() {
+		return fmt.Errorf("All Quiet stored the Salesforce login host %s instead of %s. Write %s as salesforce_settings.login_host", *stored, configured.ValueString(), *stored)
+	}
+	return nil
 }
 
 func ticketInt64Pointer(value types.Int64) *int64 {
@@ -839,6 +912,7 @@ func mapSalesforceSettingsToRequest(settings *SalesforceSettings) *salesforceSet
 		CreateCasePriorityNames:       ticketStringsOfList(settings.CreateCasePriorityNames),
 		CreateCaseRecordTypeIds:       ticketStringsOfList(settings.CreateCaseRecordTypeIds),
 		DeleteCaseAction:              knownStringPointer(settings.DeleteCaseAction),
+		LoginHost:                     knownStringPointer(settings.LoginHost),
 	}
 }
 
@@ -870,6 +944,7 @@ func mapSalesforceSettingsResponseToModel(settings *salesforceSettings, prior *S
 		CreateCasePriorityNames:       ticketStringsAsConfigured(settings.CreateCasePriorityNames, prior.CreateCasePriorityNames),
 		CreateCaseRecordTypeIds:       ticketStringsAsConfigured(settings.CreateCaseRecordTypeIds, prior.CreateCaseRecordTypeIds),
 		DeleteCaseAction:              types.StringPointerValue(settings.DeleteCaseAction),
+		LoginHost:                     types.StringPointerValue(settings.LoginHost),
 	}
 }
 

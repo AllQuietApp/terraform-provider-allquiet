@@ -233,6 +233,7 @@ func (p *AllQuietProvider) DataSources(ctx context.Context) []func() datasource.
 		NewOutboundIntegrationSalesforceRecordTypesDataSource,
 		NewOutboundIntegrationSalesforceQueuesDataSource,
 		NewOutboundIntegrationSalesforceOptionsDataSource,
+		NewOutboundIntegrationSalesforcePackageStatusDataSource,
 	}
 }
 
