@@ -398,11 +398,15 @@ func (r *OutboundIntegration) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 
+	loginHostError := ensureSalesforceLoginHostWasStoredAsConfigured(&data, integrationResponse)
 	mapOutboundIntegrationResponseToModel(ctx, integrationResponse, &data)
 
 	tflog.Trace(ctx, "created integration resource")
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+	if loginHostError != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("salesforce_settings").AtName("login_host"), "Client Error", loginHostError.Error())
+	}
 }
 
 func (r *OutboundIntegration) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -447,11 +451,15 @@ func (r *OutboundIntegration) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 
+	loginHostError := ensureSalesforceLoginHostWasStoredAsConfigured(&data, integrationResponse)
 	mapOutboundIntegrationResponseToModel(ctx, integrationResponse, &data)
 
 	tflog.Trace(ctx, "updated integration resource")
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+	if loginHostError != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("salesforce_settings").AtName("login_host"), "Client Error", loginHostError.Error())
+	}
 }
 
 func (r *OutboundIntegration) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

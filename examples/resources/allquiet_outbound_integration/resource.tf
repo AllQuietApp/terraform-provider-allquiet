@@ -386,6 +386,9 @@ resource "allquiet_outbound_integration" "salesforce" {
   type         = "Salesforce"
 
   salesforce_settings = {
+    # Where the connection is authorized: the My Domain host of the organization, login.salesforce.com,
+    # or test.salesforce.com for a sandbox
+    login_host                       = "example.my.salesforce.com"
     case_create_status               = "New"
     case_create_origin               = "Web"
     case_priority_critical           = "High"

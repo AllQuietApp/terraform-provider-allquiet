@@ -920,3 +920,64 @@ func NewOutboundIntegrationSalesforceOptionsDataSource() datasource.DataSource {
 		},
 	}
 }
+
+type SalesforcePackageStatusModel struct {
+	OutboundIntegrationId        types.String `tfsdk:"outbound_integration_id" json:"-"`
+	Installed                    types.Bool   `tfsdk:"installed"`
+	Provisioned                  types.Bool   `tfsdk:"provisioned"`
+	Error                        types.String `tfsdk:"error"`
+	WrongPackage                 types.Bool   `tfsdk:"wrong_package"`
+	UpdateAvailable              types.Bool   `tfsdk:"update_available"`
+	InstalledPackageName         types.String `tfsdk:"installed_package_name"`
+	InstalledPackageVersionLabel types.String `tfsdk:"installed_package_version_label"`
+	ExpectedPackageName          types.String `tfsdk:"expected_package_name"`
+	PackageInstallUrl            types.String `tfsdk:"package_install_url"`
+}
+
+type salesforcePackageStatusResponse struct {
+	Installed                    bool    `json:"installed"`
+	Provisioned                  bool    `json:"provisioned"`
+	Error                        *string `json:"error"`
+	WrongPackage                 bool    `json:"wrongPackage"`
+	UpdateAvailable              bool    `json:"updateAvailable"`
+	InstalledPackageName         *string `json:"installedPackageName"`
+	InstalledPackageVersionLabel *string `json:"installedPackageVersionLabel"`
+	ExpectedPackageName          *string `json:"expectedPackageName"`
+	PackageInstallUrl            *string `json:"packageInstallUrl"`
+}
+
+func NewOutboundIntegrationSalesforcePackageStatusDataSource() datasource.DataSource {
+	return &lookupDataSource[SalesforcePackageStatusModel]{
+		name: "outbound_integration_salesforce_package_status",
+		schema: schema.Schema{
+			MarkdownDescription: ticketLookupDescription("Whether the All Quiet package is installed in the Salesforce organization of a Salesforce integration, whether it is the expected package and version, and whether its webhook to All Quiet is set up. All Quiet asks Salesforce on every read and changes nothing.", connectedToSalesforce),
+			Attributes: ticketLookupAttributes("Salesforce", map[string]schema.Attribute{
+				"installed":                       ticketReadOnlyBool("Whether a package is installed in the Salesforce organization"),
+				"provisioned":                     ticketReadOnlyBool("Whether the webhook of the package to All Quiet is set up. An administrator sets it up again in the All Quiet web app when it is not."),
+				"error":                           readOnlyString("Why the package is not ready, when Salesforce or All Quiet gave a reason"),
+				"wrong_package":                   ticketReadOnlyBool("True when a package is installed that is not the one All Quiet expects"),
+				"update_available":                ticketReadOnlyBool("Whether a newer version of the package can be installed"),
+				"installed_package_name":          readOnlyString("Name of the installed package"),
+				"installed_package_version_label": readOnlyString("Version of the installed package, as Salesforce shows it"),
+				"expected_package_name":           readOnlyString("Name of the package All Quiet expects"),
+				"package_install_url":             readOnlyString("Where an administrator of the Salesforce organization installs the package"),
+			}),
+		},
+		read: func(ctx context.Context, client *AllQuietAPIClient, data *SalesforcePackageStatusModel) error {
+			response, err := getJSON[salesforcePackageStatusResponse](ctx, client, ticketLookupPath(data.OutboundIntegrationId, "salesforce/package-status"))
+			if err != nil {
+				return err
+			}
+			data.Installed = types.BoolValue(response.Installed)
+			data.Provisioned = types.BoolValue(response.Provisioned)
+			data.Error = types.StringPointerValue(response.Error)
+			data.WrongPackage = types.BoolValue(response.WrongPackage)
+			data.UpdateAvailable = types.BoolValue(response.UpdateAvailable)
+			data.InstalledPackageName = types.StringPointerValue(response.InstalledPackageName)
+			data.InstalledPackageVersionLabel = types.StringPointerValue(response.InstalledPackageVersionLabel)
+			data.ExpectedPackageName = types.StringPointerValue(response.ExpectedPackageName)
+			data.PackageInstallUrl = types.StringPointerValue(response.PackageInstallUrl)
+			return nil
+		},
+	}
+}

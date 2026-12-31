@@ -280,6 +280,7 @@ Read-Only:
 - `create_case_status_names_resolved` (List of String) Cases in one of these statuses create a resolved incident.
 - `delete_case_action` (String) What happens to the incident when its case is deleted in Salesforce. Possible values are: Discard, Archive, Resolve, Nothing. Without it the incident is archived.
 - `hide_in_previews_field_names` (List of String) API names of the case fields that are left out of previews of the incident, for example in a notification.
+- `login_host` (String) The host of Salesforce where the connection is authorized: `login.salesforce.com`, `test.salesforce.com` for a sandbox, or the My Domain host of the organization, such as `example.my.salesforce.com`. Write the host name in lower case, without `https://` and without a path. Can be set before the integration is connected; the link that connects it leads to this host. Unlike the other attributes of this block it is kept when left out: All Quiet keeps the stored host, and has no way to remove one. Not set while All Quiet stores none; the connection is then authorized at the default login host of Salesforce.
 - `queue_id` (String) The queue a case All Quiet creates is assigned to.
 - `record_type_id` (String) The record type of a case All Quiet creates.
 - `resolve_status_names` (List of String) Case statuses that resolve the incident when the case reaches one of them in Salesforce.
