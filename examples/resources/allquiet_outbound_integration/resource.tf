@@ -242,9 +242,44 @@ resource "allquiet_outbound_integration" "discord" {
   }
 }
 
-# A Microsoft Teams integration is created by installing the All Quiet app in Microsoft Teams.
-# Import it, then manage its settings (see the data source allquiet_outbound_integration_teams_installation
-# for an example).
+# A Microsoft Teams or Google Chat integration is created from an installation of the All Quiet app. Add the app
+# to a team in Microsoft Teams or to a Google Chat space first: the link in its welcome message ends with the
+# installation id. Treat the id like a password and pass it in a sensitive variable.
+#
+# variable "teams_installation_id" {
+#   type      = string
+#   sensitive = true
+# }
+#
+# variable "google_chat_installation_id" {
+#   type      = string
+#   sensitive = true
+# }
+#
+# resource "allquiet_outbound_integration" "teams" {
+#   display_name = "My Microsoft Teams Integration"
+#   team_id      = allquiet_team.root.id
+#   type         = "Teams"
+#
+#   teams_settings = {
+#     installation_id     = var.teams_installation_id
+#     tag_on_call_members = true
+#   }
+# }
+#
+# resource "allquiet_outbound_integration" "google_chat" {
+#   display_name = "My Google Chat Integration"
+#   team_id      = allquiet_team.root.id
+#   type         = "GoogleChat"
+#
+#   google_chat_settings = {
+#     installation_id = var.google_chat_installation_id
+#   }
+# }
+#
+# The channels of a Microsoft Teams integration come from the data source
+# allquiet_outbound_integration_teams_installation, which also shows how to import an integration that exists already.
+
 # Where the document integrations write. Connect each of them in the web app; the ids come from there
 # or from the data sources allquiet_outbound_integration_confluence_*, _notion_pages and _google_drive_folders.
 resource "allquiet_outbound_integration" "confluence" {

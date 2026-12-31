@@ -267,7 +267,6 @@ func TestAccOutboundIntegrationResourceDiscordSettings(t *testing.T) {
 	)
 }
 
-// A Microsoft Teams integration is created only by installing the app in Microsoft Teams, so no test creates one.
 func TestAccOutboundIntegrationResourceChatSettings_AreRefusedOnAnIntegrationOfAnotherType(t *testing.T) {
 	cases := map[string]string{"discord_settings": "Discord", "teams_settings": "Teams"}
 
