@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -62,6 +63,16 @@ resource "allquiet_outbound_integration" "chat" {
 `, c.integrationType, displayName, block)
 }
 
+// A failed check is printed in the log of a run, so it names neither the id it expected nor the one it found.
+func (c chatInstallationCase) holdsTheInstallationId(address string, installationId string) resource.TestCheckFunc {
+	return resource.TestCheckResourceAttrWith(address, c.settings+".installation_id", func(stored string) error {
+		if stored != installationId {
+			return errors.New("the state does not hold the installation id of the configuration")
+		}
+		return nil
+	})
+}
+
 func (c chatInstallationCase) installation(installationId string) string {
 	return fmt.Sprintf("    installation_id = %q", installationId)
 }
@@ -81,7 +92,7 @@ func TestAccOutboundIntegrationResourceChatInstallation_CreatesAConnectedIntegra
 					Check: resource.ComposeAggregateTestCheckFunc(
 						resource.TestCheckResourceAttr(chatIntegrationAddress, "type", c.integrationType),
 						resource.TestCheckResourceAttr(chatIntegrationAddress, "is_connected", "true"),
-						resource.TestCheckResourceAttr(chatIntegrationAddress, c.settings+".installation_id", installationId),
+						c.holdsTheInstallationId(chatIntegrationAddress, installationId),
 					),
 				},
 				resource.TestStep{
@@ -106,7 +117,7 @@ func TestAccOutboundIntegrationResourceChatInstallation_AnotherAttributeChangesI
 					Check: resource.ComposeAggregateTestCheckFunc(
 						resource.TestCheckResourceAttr(chatIntegrationAddress, "display_name", "Renamed"),
 						resource.TestCheckResourceAttr(chatIntegrationAddress, "is_connected", "true"),
-						resource.TestCheckResourceAttr(chatIntegrationAddress, c.settings+".installation_id", installationId),
+						c.holdsTheInstallationId(chatIntegrationAddress, installationId),
 					),
 				},
 			)
@@ -202,7 +213,7 @@ func TestAccOutboundIntegrationResourceChatInstallation_AnImportPlansNoReplaceme
 					Config:           imported,
 					ConfigPlanChecks: expectImportedChatIntegration(plancheck.ResourceActionUpdate),
 					Check: resource.ComposeAggregateTestCheckFunc(
-						resource.TestCheckResourceAttr(importedChatIntegrationAddress, c.settings+".installation_id", installationId),
+						c.holdsTheInstallationId(importedChatIntegrationAddress, installationId),
 						resource.TestCheckResourceAttr(importedChatIntegrationAddress, "is_connected", "true"),
 					),
 				},
@@ -270,13 +281,18 @@ func TestAccOutboundIntegrationResourceChatInstallation_WithoutAnInstallationIdI
 	}
 }
 
-func TestAccOutboundIntegrationResourceChatInstallation_AnIdThatIsNoUuidIsRefusedInThePlan(t *testing.T) {
+// The refused value is marked with a character that nothing else in the output of Terraform holds, so the expression
+// fails when Terraform prints the value anywhere, also as the line of the configuration.
+func TestAccOutboundIntegrationResourceChatInstallation_AnIdThatIsNoUuidIsRefusedInThePlanWithoutPrintingIt(t *testing.T) {
 	for name, c := range chatInstallationCases {
 		t.Run(name, func(t *testing.T) {
+			refusedWithoutTheValue := regexp.MustCompile(`(?s)\A[^~]*The\s+installation\s+id\s+is\s+not\s+valid[^~]*` +
+				regexp.QuoteMeta(c.settings+".installation_id") + `\s+is\s+not\s+an\s+installation\s+id[^~]*\z`)
+
 			testAccSteps(t, resource.TestStep{
-				Config:      c.config("No installation", c.installation("the-link-of-the-welcome-message")),
+				Config:      c.config("No installation", c.installation("https://example.com/~install~/"+uuid.NewString())),
 				PlanOnly:    true,
-				ExpectError: regexp.MustCompile(`(?s)` + regexp.QuoteMeta(c.settings+".installation_id") + `\s+Not\s+a\s+valid\s+GUID`),
+				ExpectError: refusedWithoutTheValue,
 			})
 		})
 	}
@@ -317,7 +333,7 @@ func TestAccUpgrade_ChatIntegrationsOfAnInstallationPlanNoChange(t *testing.T) {
 						ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 						Config:                   withInstallation,
 						ConfigPlanChecks:         expectChatIntegration(plancheck.ResourceActionUpdate),
-						Check:                    resource.TestCheckResourceAttr(chatIntegrationAddress, c.settings+".installation_id", installationId),
+						Check:                    c.holdsTheInstallationId(chatIntegrationAddress, installationId),
 					},
 				},
 			})

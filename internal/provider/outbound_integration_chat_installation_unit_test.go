@@ -12,6 +12,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	resourceschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -195,7 +197,7 @@ func TestChatInstallationId_ReplacesTheIntegrationOnlyWhenTheStateHoldsAnotherId
 		"another id than the state":                    {types.StringValue(exampleInstallationId), types.StringValue(exampleOtherInstallationId), true},
 		"no id in the state, as after an import":       {types.StringNull(), types.StringValue(exampleInstallationId), false},
 		"the id is taken out of the configuration":     {types.StringValue(exampleInstallationId), types.StringNull(), false},
-		"an id that is known only after the apply":     {types.StringValue(exampleInstallationId), types.StringUnknown(), true},
+		"an id that is known only after the apply":     {types.StringValue(exampleInstallationId), types.StringUnknown(), false},
 		"the same id in upper case":                    {types.StringValue(exampleInstallationId), types.StringValue(strings.ToUpper(exampleInstallationId)), false},
 		"neither the state nor the configuration name": {types.StringNull(), types.StringNull(), false},
 	}
@@ -269,6 +271,167 @@ func TestChatInstallationId_IsRequiredToCreateAnIntegrationOfItsType(t *testing.
 				if !strings.Contains(message, wanted) {
 					t.Errorf("expected the refusal to hold %q, got %s", wanted, message)
 				}
+			}
+		})
+	}
+}
+
+func chatInstallationIdAttribute(t *testing.T, block string) resourceschema.StringAttribute {
+	t.Helper()
+	var schema resource.SchemaResponse
+	NewOutboundIntegration().Schema(context.Background(), resource.SchemaRequest{}, &schema)
+	settings, isBlock := schema.Schema.Attributes[block].(resourceschema.SingleNestedAttribute)
+	if !isBlock {
+		t.Fatalf("expected the block %s", block)
+	}
+	installationId, isString := settings.Attributes["installation_id"].(resourceschema.StringAttribute)
+	if !isString {
+		t.Fatalf("expected %s.installation_id", block)
+	}
+	return installationId
+}
+
+// Whoever knows an installation id can connect that chat to a team, and a plan is often printed where others read it.
+func TestChatInstallationId_ARefusedValueAppearsNowhereInTheDiagnostics(t *testing.T) {
+	refused := map[string]string{
+		"the whole link of the welcome message": "https://example.com/install?installationId=" + exampleInstallationId,
+		"an id with a line break at its end":    exampleInstallationId + "\n",
+		"an id with spaces around it":           " " + exampleInstallationId + " ",
+		"an id without its hyphens":             strings.ReplaceAll(exampleInstallationId, "-", ""),
+		"an id in braces":                       "{" + exampleInstallationId + "}",
+	}
+
+	for _, block := range []string{"teams_settings", "google_chat_settings"} {
+		installationId := chatInstallationIdAttribute(t, block)
+		for name, value := range refused {
+			t.Run(block+": "+name, func(t *testing.T) {
+				var response validator.StringResponse
+				for _, check := range installationId.Validators {
+					check.ValidateString(context.Background(), validator.StringRequest{ConfigValue: types.StringValue(value)}, &response)
+				}
+
+				if !response.Diagnostics.HasError() {
+					t.Fatal("expected the value to be refused")
+				}
+				for _, diagnostic := range response.Diagnostics {
+					shown := diagnostic.Summary() + "\n" + diagnostic.Detail()
+					for _, secret := range []string{value, strings.TrimSpace(value), exampleInstallationId, strings.ReplaceAll(exampleInstallationId, "-", "")} {
+						if strings.Contains(shown, secret) {
+							t.Error("the diagnostic holds the refused value")
+						}
+					}
+					for _, wanted := range []string{"8-4-4-4-12", "welcome message"} {
+						if !strings.Contains(shown, wanted) {
+							t.Errorf("expected the diagnostic to hold %q", wanted)
+						}
+					}
+				}
+			})
+		}
+
+		var accepted validator.StringResponse
+		for _, check := range installationId.Validators {
+			check.ValidateString(context.Background(), validator.StringRequest{ConfigValue: types.StringValue(strings.ToUpper(exampleInstallationId))}, &accepted)
+			check.ValidateString(context.Background(), validator.StringRequest{ConfigValue: types.StringUnknown()}, &accepted)
+			check.ValidateString(context.Background(), validator.StringRequest{ConfigValue: types.StringNull()}, &accepted)
+		}
+		if accepted.Diagnostics.HasError() {
+			t.Errorf("%s: expected an id, an unknown and no value to pass", block)
+		}
+	}
+}
+
+func planOfChatIntegration(t *testing.T, stored *OutboundIntegrationModel, planned *OutboundIntegrationModel) resource.ModifyPlanResponse {
+	t.Helper()
+	ctx := context.Background()
+	managed := NewOutboundIntegration()
+	var schema resource.SchemaResponse
+	managed.Schema(ctx, resource.SchemaRequest{}, &schema)
+
+	state := tfsdk.State{Schema: schema.Schema}
+	plan := tfsdk.Plan{Schema: schema.Schema}
+	if diagnostics := state.Set(ctx, stored); diagnostics.HasError() {
+		t.Fatalf("the state does not fit the schema: %v", diagnostics)
+	}
+	if diagnostics := plan.Set(ctx, planned); diagnostics.HasError() {
+		t.Fatalf("the plan does not fit the schema: %v", diagnostics)
+	}
+
+	planner, modifiesPlans := managed.(resource.ResourceWithModifyPlan)
+	if !modifiesPlans {
+		t.Fatal("expected the resource to modify plans")
+	}
+	response := resource.ModifyPlanResponse{Plan: plan}
+	planner.ModifyPlan(ctx, resource.ModifyPlanRequest{State: state, Plan: plan, Config: tfsdk.Config{Schema: schema.Schema, Raw: plan.Raw}}, &response)
+	return response
+}
+
+func chatIntegrationModel(integrationType string, teamsInstallationId types.String, googleChatInstallationId types.String) *OutboundIntegrationModel {
+	model := &OutboundIntegrationModel{
+		Id:          types.StringValue("0d6f5a9c-3b1e-4c2a-8f47-5e9d2b7a6c31"),
+		DisplayName: types.StringValue("Chat"),
+		TeamId:      types.StringValue("7a2c9e4b-6d1f-4b3a-9c58-1f0e3d5b7a92"),
+		Type:        types.StringValue(integrationType),
+	}
+	if integrationType == "Teams" {
+		model.TeamsSettings = &TeamsSettings{InstallationId: teamsInstallationId, ChannelIds: types.ListNull(types.StringType)}
+	} else {
+		model.GoogleChatSettings = &GoogleChatSettings{InstallationId: googleChatInstallationId}
+	}
+	return model
+}
+
+// All Quiet ends an installation together with its last integration, and refuses its id from then on.
+func TestChatInstallationPlan_AReplacementWarnsThatTheStoredInstallationMayEnd(t *testing.T) {
+	stored, other := types.StringValue(exampleInstallationId), types.StringValue(exampleOtherInstallationId)
+	cases := map[string]struct {
+		integrationType string
+		attribute       string
+		stored          types.String
+		planned         types.String
+		warns           bool
+	}{
+		"Microsoft Teams with another id":                 {"Teams", "teams_settings.installation_id", stored, other, true},
+		"Google Chat with another id":                     {"GoogleChat", "google_chat_settings.installation_id", stored, other, true},
+		"Microsoft Teams with its id":                     {"Teams", "", stored, stored, false},
+		"Microsoft Teams with an id known after apply":    {"Teams", "", stored, types.StringUnknown(), false},
+		"Google Chat with an id known after apply":        {"GoogleChat", "", stored, types.StringUnknown(), false},
+		"Microsoft Teams without an id in the state":      {"Teams", "", types.StringNull(), other, false},
+		"Google Chat whose id leaves the configuration":   {"GoogleChat", "", stored, types.StringNull(), false},
+		"Microsoft Teams with its id in another spelling": {"Teams", "", stored, types.StringValue(strings.ToUpper(exampleInstallationId)), false},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			response := planOfChatIntegration(t,
+				chatIntegrationModel(tc.integrationType, tc.stored, tc.stored),
+				chatIntegrationModel(tc.integrationType, tc.planned, tc.planned))
+
+			if response.Diagnostics.HasError() {
+				t.Fatalf("expected no error, got %v", response.Diagnostics)
+			}
+			var warnings []string
+			for _, diagnostic := range response.Diagnostics.Warnings() {
+				if strings.Contains(diagnostic.Summary(), "installation") {
+					warnings = append(warnings, diagnostic.Summary()+"\n"+diagnostic.Detail())
+				}
+			}
+			if !tc.warns {
+				if len(warnings) != 0 {
+					t.Fatalf("expected no warning about the installation, got %v", warnings)
+				}
+				return
+			}
+			if len(warnings) != 1 {
+				t.Fatalf("expected one warning about the installation, got %d", len(warnings))
+			}
+			for _, wanted := range []string{tc.attribute, "ends an installation", "last integration", "refuses", "add the All Quiet app again", "create_before_destroy"} {
+				if !strings.Contains(warnings[0], wanted) {
+					t.Errorf("expected the warning to hold %q, got %s", wanted, warnings[0])
+				}
+			}
+			if strings.Contains(warnings[0], exampleInstallationId) || strings.Contains(warnings[0], exampleOtherInstallationId) {
+				t.Error("the warning holds an installation id")
 			}
 		})
 	}
