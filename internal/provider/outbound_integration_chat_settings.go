@@ -82,16 +82,70 @@ func chatInstallationDescription(place string) string {
 	return "The installation of the All Quiet app in " + place + " that the integration is created from: the id at the end of the link in the welcome message the app posts after it was added. " +
 		"Required to create the integration. Treat it like a password: whoever knows it can connect that chat to a team in All Quiet. " +
 		"Write-only: it is never read back from All Quiet, so the state of an imported integration holds none; the first apply with the id of its installation stores it in the state and changes nothing else, and All Quiet refuses another id. " +
-		"An integration stays on its installation: another id replaces the integration. " +
-		"All Quiet ends an installation when its last integration is deleted; the app then has to be added again, which gives a new id."
+		"An integration stays on its installation: another id replaces the integration, and an id that is known only after the apply plans no replacement. " +
+		"All Quiet ends an installation when its last integration is deleted and refuses its id from then on; the app then has to be added again, which gives a new id. " +
+		"So replacing the last integration of an installation with the same id (for example with `-replace`) needs `create_before_destroy`, and with another id the installation in the state ends either way."
 }
 
-func chatInstallationIdSchema(place string) schema.StringAttribute {
+const installationIdRefusedSummary = "The installation id is not valid"
+
+func installationIdRefusedMessage(attribute string) string {
+	return attribute + " is not an installation id. An installation id is 32 hexadecimal characters in the groups 8-4-4-4-12, like xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx. " +
+		"It is the last part of the link in the welcome message the All Quiet app posts after it was added: set the id only, without the rest of the link and without spaces or line breaks. " +
+		"The value is not shown here, because whoever knows an installation id can connect that chat to a team in All Quiet."
+}
+
+var installationIdForm = regexp.MustCompile(`\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z`)
+
+// The diagnostic names the attribute in its text and has no attribute path: Terraform may print the line of the
+// configuration that a path points to, and that line holds the refused value when it is written there.
+type installationIdValidator struct {
+	attribute string
+}
+
+func (v installationIdValidator) Description(_ context.Context) string {
+	return "An installation id in the groups 8-4-4-4-12."
+}
+
+func (v installationIdValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v installationIdValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if !installationIdForm.MatchString(req.ConfigValue.ValueString()) {
+		resp.Diagnostics.AddError(installationIdRefusedSummary, installationIdRefusedMessage(v.attribute))
+	}
+}
+
+const installationMayEndSummary = "Replacing the integration may end its installation"
+
+func installationMayEndMessage(tool string, attribute string) string {
+	return "Another " + attribute + " than the one in the state replaces the integration. " +
+		"All Quiet ends an installation when its last integration is deleted, and refuses its id from then on. " +
+		"If this integration is the last one of the installation in the state, that installation ends with this apply. create_before_destroy does not prevent that, because the new integration belongs to the other installation. " +
+		"To connect that chat again later, add the All Quiet app again in " + tool + ", which gives a new id."
+}
+
+// installationThatMayEnd returns the attribute whose change replaces the integration, and the tool of its installation.
+func installationThatMayEnd(storedTeams types.String, plannedTeams types.String, storedGoogleChat types.String, plannedGoogleChat types.String) (path.Path, string) {
+	if installationIdRequiresReplace(storedTeams, plannedTeams) {
+		return path.Root("teams_settings").AtName("installation_id"), installationMayEndMessage("Microsoft Teams", teamsInstallationAttribute)
+	}
+	if installationIdRequiresReplace(storedGoogleChat, plannedGoogleChat) {
+		return path.Root("google_chat_settings").AtName("installation_id"), installationMayEndMessage("Google Chat", googleChatInstallationAttribute)
+	}
+	return path.Empty(), ""
+}
+
+func chatInstallationIdSchema(place string, attribute string) schema.StringAttribute {
 	return schema.StringAttribute{
 		MarkdownDescription: chatInstallationDescription(place),
 		Optional:            true,
 		Sensitive:           true,
-		Validators:          []validator.String{GuidValidator("Not a valid GUID")},
+		Validators:          []validator.String{installationIdValidator{attribute: attribute}},
 		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(
 			func(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
 				resp.RequiresReplace = installationIdRequiresReplace(req.StateValue, req.PlanValue)
@@ -104,12 +158,14 @@ func chatInstallationIdSchema(place string) schema.StringAttribute {
 
 // The state of an imported integration holds no installation id, and neither does one whose configuration never named
 // it. Naming it then changes nothing in All Quiet, which accepts the id the integration was created from and refuses
-// any other. All Quiet reads the id as a UUID, in which upper and lower case are the same.
+// any other. All Quiet reads the id as a UUID, in which upper and lower case are the same. An id that is known only
+// after the apply may be the same one, and a replacement deletes the integration, and with the last one its
+// installation, before that is known. All Quiet refuses another id in the update, which deletes nothing.
 func installationIdRequiresReplace(stored types.String, planned types.String) bool {
-	if stored.IsNull() || planned.IsNull() {
+	if stored.IsNull() || stored.IsUnknown() || planned.IsNull() || planned.IsUnknown() {
 		return false
 	}
-	return planned.IsUnknown() || !strings.EqualFold(stored.ValueString(), planned.ValueString())
+	return !strings.EqualFold(stored.ValueString(), planned.ValueString())
 }
 
 // installationIdMissingToCreate returns the attribute a new integration of the type needs and what to do about it.
@@ -139,7 +195,7 @@ func googleChatSettingsSchema() schema.SingleNestedAttribute {
 		MarkdownDescription: "The installation a Google Chat integration is created from. Only applicable when type is 'GoogleChat'. All Quiet returns no settings of such an integration, so an import reads none into the state.",
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
-			"installation_id": chatInstallationIdSchema("a Google Chat space"),
+			"installation_id": chatInstallationIdSchema("a Google Chat space", googleChatInstallationAttribute),
 		},
 	}
 }
@@ -164,7 +220,7 @@ func teamsSettingsSchema() schema.SingleNestedAttribute {
 		MarkdownDescription: "Settings of a Microsoft Teams integration. Only applicable when type is 'Teams'. Such an integration is created from an installation of the All Quiet app in Microsoft Teams, which `installation_id` names. Without this block Terraform leaves the settings as they are in All Quiet; removing the block does not reset them. An import reads the settings into the state, so the first plan after it shows what your configuration changes or removes; without the block that plan removes them from the state only.",
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
-			"installation_id": chatInstallationIdSchema("a team in Microsoft Teams"),
+			"installation_id": chatInstallationIdSchema("a team in Microsoft Teams", teamsInstallationAttribute),
 			"channel_ids": schema.ListAttribute{
 				MarkdownDescription: "The Microsoft Teams channel IDs incidents are posted to. All Quiet accepts a new ID only when it is a channel of the Microsoft Teams team the integration is installed in (see the data source `allquiet_outbound_integration_teams_installation`)." + leftOutStaysAsItIs,
 				Optional:            true,

@@ -519,6 +519,8 @@ func (r *OutboundIntegration) ModifyPlan(ctx context.Context, req resource.Modif
 		return
 	}
 
+	warnThatAReplacementMayEndTheInstallation(ctx, req, resp)
+
 	for _, block := range outboundSettingsKeptWithoutABlock {
 		var stored, configured types.Object
 		resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(block), &stored)...)
@@ -530,6 +532,23 @@ func (r *OutboundIntegration) ModifyPlan(ctx context.Context, req resource.Modif
 			resp.Diagnostics.AddAttributeWarning(path.Root(block), "The settings stay as they are in All Quiet",
 				"The configuration has no "+block+" block, so applying removes the block from the Terraform state only. All Quiet keeps the settings. To change them, set them in a "+block+" block.")
 		}
+	}
+}
+
+func warnThatAReplacementMayEndTheInstallation(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	teams := path.Root("teams_settings").AtName("installation_id")
+	googleChat := path.Root("google_chat_settings").AtName("installation_id")
+	var storedTeams, plannedTeams, storedGoogleChat, plannedGoogleChat types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, teams, &storedTeams)...)
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, teams, &plannedTeams)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, googleChat, &storedGoogleChat)...)
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, googleChat, &plannedGoogleChat)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if attribute, message := installationThatMayEnd(storedTeams, plannedTeams, storedGoogleChat, plannedGoogleChat); message != "" {
+		resp.Diagnostics.AddAttributeWarning(attribute, installationMayEndSummary, message)
 	}
 }
 
