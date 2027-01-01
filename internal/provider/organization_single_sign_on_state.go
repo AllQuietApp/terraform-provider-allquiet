@@ -190,6 +190,25 @@ func txtRecordsOfDomains(prior types.Map, domains []string) types.Map {
 	return types.MapValueMust(types.StringType, records)
 }
 
+// A request that follows another one of the same organization keeps the TXT value of a domain.
+func plannedTxtRecords(plannedDomains types.Set, stored types.Map) types.Map {
+	if plannedDomains.IsUnknown() || stored.IsNull() || stored.IsUnknown() {
+		return types.MapUnknown(types.StringType)
+	}
+	records := map[string]attr.Value{}
+	for _, element := range plannedDomains.Elements() {
+		domain, ok := element.(types.String)
+		if !ok || domain.IsUnknown() {
+			return types.MapUnknown(types.StringType)
+		}
+		records[domain.ValueString()] = types.StringUnknown()
+		if kept, found := stored.Elements()[domain.ValueString()]; found {
+			records[domain.ValueString()] = kept
+		}
+	}
+	return types.MapValueMust(types.StringType, records)
+}
+
 func stringSetOf(values []string) types.Set {
 	elements := make([]attr.Value, 0, len(values))
 	for _, value := range values {

@@ -4,9 +4,9 @@ page_title: "allquiet_organization_single_sign_on Resource - allquiet"
 subcategory: ""
 description: |-
   The single sign-on of an organization through OpenID Connect.
-  Needs the personal access token of an Owner. All Quiet accepts only the personal access token of a user who is Owner of the organization. The token must not be restricted to teams and, when it has scopes, needs the scope for single sign-on and SCIM setup. An organization API key is refused. Configure a provider with such a token as api_key, for example under an alias, and use it for this resource with provider = allquiet.<alias>.
+  Needs an API key of the whole organization. All Quiet accepts an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider.
   An apply submits a request and ends. All Quiet approves the request by itself once every domain is proven with a DNS TXT record and the break-glass users have confirmed their email addresses. That can take minutes or days, so the apply does not wait: status is Pending until the request is approved and Active from then on, and every plan reads it again. Create the TXT records from dns_txt_records, at the domain itself. A request that is not approved within 14 days expires; the next plan then shows the resource as to be created again.
-  A change is a new request. While a request waits, a changed argument cancels it and submits a new one in the same apply. The new request gets new TXT values for every domain that no active sign-in tenant uses, also for a domain that was already proven, so the plan shows dns_txt_records as known after the apply and DNS records made from it are updated in the same apply. Once the sign-in tenant is active, a changed argument submits a request that renews it: the arguments of this resource are what was asked for, and active_tenant shows what All Quiet uses for sign-in until the request is approved. A renewal whose domains are still proven is approved within about a minute.
+  A change is a new request. While a request waits, a changed argument cancels it and submits a new one in the same apply. A domain keeps its TXT value and its proof, so DNS records made from dns_txt_records stay. Once the sign-in tenant is active, a changed argument submits a request that renews it: the arguments of this resource are what was asked for, and active_tenant shows what All Quiet uses for sign-in until the request is approved. A renewal whose domains are still proven is approved within about a minute.
   The client secret is never read back. A secret that was changed outside Terraform does not show in a plan. Import the resource with the id of the organization. After an import the secret is empty in the state, and the next apply submits the configuration as a request unless lifecycle.ignore_changes lists client_secret.
   Destroy. While only a request waits, destroying the resource cancels the request. An active sign-in tenant cannot be ended through the API: destroying the resource then removes it from the state, cancels a waiting renewal, and leaves the tenant in All Quiet, with a warning. Users who were invited as break-glass users stay members of the organization.
 ---
@@ -15,11 +15,11 @@ description: |-
 
 The single sign-on of an organization through OpenID Connect.
 
-**Needs the personal access token of an Owner.** All Quiet accepts only the personal access token of a user who is Owner of the organization. The token must not be restricted to teams and, when it has scopes, needs the scope for single sign-on and SCIM setup. An organization API key is refused. Configure a provider with such a token as `api_key`, for example under an `alias`, and use it for this resource with `provider = allquiet.<alias>`.
+**Needs an API key of the whole organization.** All Quiet accepts an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider.
 
 **An apply submits a request and ends.** All Quiet approves the request by itself once every domain is proven with a DNS TXT record and the break-glass users have confirmed their email addresses. That can take minutes or days, so the apply does not wait: `status` is `Pending` until the request is approved and `Active` from then on, and every plan reads it again. Create the TXT records from `dns_txt_records`, at the domain itself. A request that is not approved within 14 days expires; the next plan then shows the resource as to be created again.
 
-**A change is a new request.** While a request waits, a changed argument cancels it and submits a new one in the same apply. The new request gets new TXT values for every domain that no active sign-in tenant uses, also for a domain that was already proven, so the plan shows `dns_txt_records` as known after the apply and DNS records made from it are updated in the same apply. Once the sign-in tenant is active, a changed argument submits a request that renews it: the arguments of this resource are what was asked for, and `active_tenant` shows what All Quiet uses for sign-in until the request is approved. A renewal whose domains are still proven is approved within about a minute.
+**A change is a new request.** While a request waits, a changed argument cancels it and submits a new one in the same apply. A domain keeps its TXT value and its proof, so DNS records made from `dns_txt_records` stay. Once the sign-in tenant is active, a changed argument submits a request that renews it: the arguments of this resource are what was asked for, and `active_tenant` shows what All Quiet uses for sign-in until the request is approved. A renewal whose domains are still proven is approved within about a minute.
 
 **The client secret is never read back.** A secret that was changed outside Terraform does not show in a plan. Import the resource with the id of the organization. After an import the secret is empty in the state, and the next apply submits the configuration as a request unless `lifecycle.ignore_changes` lists `client_secret`.
 
@@ -28,18 +28,8 @@ The single sign-on of an organization through OpenID Connect.
 ## Example Usage
 
 ```terraform
-# Single sign-on is set up with the personal access token of an Owner of the organization.
-# An organization API key is refused.
-provider "allquiet" {
-  alias   = "owner"
-  api_key = var.owner_personal_access_token
-}
-
-variable "owner_personal_access_token" {
-  type      = string
-  sensitive = true
-}
-
+# The API key of the provider must be a key of the whole organization: not restricted to teams and,
+# when it has scopes, with the scope for single sign-on and SCIM setup.
 variable "identity_provider_client_secret" {
   type      = string
   sensitive = true
@@ -55,8 +45,6 @@ locals {
 }
 
 resource "allquiet_organization_single_sign_on" "example" {
-  provider = allquiet.owner
-
   organization_id          = "f4cfb2c0-3e5a-4f6b-9a66-0d7c2f0d5a11"
   authority                = "https://login.example.com/"
   client_id                = "all-quiet"
@@ -92,7 +80,7 @@ output "single_sign_on_status" {
 ### Required
 
 - `authority` (String) The issuer URL of the identity provider. All Quiet reads the discovery document from `/.well-known/openid-configuration` below it when the request is submitted.
-- `break_glass_emails` (Set of String) Email addresses of users who can still sign in with a password when the identity provider fails, at least one. Each address must use one of `domains`. Submitting the request invites the addresses that are not members of the organization yet. The request is approved automatically only when every address is confirmed and at least one of them is an Owner or the billing user of the organization.
+- `break_glass_emails` (Set of String) Email addresses of users who can still sign in with a password when the identity provider fails, at least one. Each address must use one of `domains`. Submitting the request invites the addresses that are not members of the organization yet, in the name of the billing user of the organization. The request is approved automatically only when every address is confirmed and at least one of them is an Owner or the billing user of the organization.
 - `client_id` (String) The client id of the application that is registered for All Quiet at the identity provider.
 - `client_secret` (String, Sensitive) The client secret of that application. All Quiet never returns it: the state holds the value of your configuration, and a change outside Terraform is not detected.
 - `domains` (Set of String) The email domains whose users sign in through the identity provider, in lower case. Each one must be proven with the TXT record from `dns_txt_records`.
@@ -106,7 +94,7 @@ output "single_sign_on_status" {
 ### Read-Only
 
 - `active_tenant` (Attributes) The sign-in tenant that All Quiet uses now. Null until the first request is approved. While a request to renew it waits, it differs from the arguments of this resource. (see [below for nested schema](#nestedatt--active_tenant))
-- `dns_txt_records` (Map of String) The value of the DNS TXT record that proves a domain, by domain. Create each record at the domain itself. Every new request can bring new values. All Quiet reports them only while a request waits; once it is approved, the state keeps the values of the domains that the sign-in tenant uses. After an import of an active sign-in tenant the map is empty.
+- `dns_txt_records` (Map of String) The value of the DNS TXT record that proves a domain, by domain. Create each record at the domain itself. A domain keeps its value from one request to the next, so a plan shows only the value of a new domain as known after the apply. All Quiet reports the values only while a request waits; once it is approved, the state keeps the values of the domains that the sign-in tenant uses. After an import of an active sign-in tenant the map is empty.
 - `id` (String) Id of the organization
 - `request` (Attributes) The request that waits for approval. Null when none waits. (see [below for nested schema](#nestedatt--request))
 - `status` (String) `Pending` while a request waits for approval, also when it is to renew an active sign-in tenant. `Active` when the sign-in tenant uses the arguments of this resource.
