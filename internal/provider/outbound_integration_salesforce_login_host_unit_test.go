@@ -99,8 +99,8 @@ func salesforceLoginHostAttribute(t *testing.T) resourceschema.StringAttribute {
 // host. The plan refuses what All Quiet would store differently, so the state never differs from the configuration.
 func TestSalesforceLoginHost_ThePlanRefusesWhatAllQuietWouldStoreDifferently(t *testing.T) {
 	loginHost := salesforceLoginHostAttribute(t)
-	if !loginHost.Optional || !loginHost.Computed || loginHost.Sensitive {
-		t.Error("expected login_host to be optional, computed and not sensitive")
+	if !loginHost.Optional || loginHost.Computed || len(loginHost.PlanModifiers) != 0 || loginHost.Sensitive {
+		t.Error("expected login_host to be optional, not computed, without plan modifiers and not sensitive")
 	}
 
 	cases := map[string]struct {
@@ -230,6 +230,18 @@ func TestSalesforceLoginHostApply_SendsTheHostAndReportsOneThatAllQuietStoresDif
 				t.Error("expected the other settings of the plan to stay in the state")
 			}
 		})
+	}
+
+	cleared := &OutboundIntegrationModel{SalesforceSettings: &SalesforceSettings{LoginHost: types.StringNull()}}
+	var withoutHost outboundIntegrationResponse
+	if err := json.Unmarshal([]byte(salesforceAnswer(`null`)), &withoutHost); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureSalesforceLoginHostWasStoredAsConfigured(cleared, &withoutHost); err != nil {
+		t.Errorf("expected no error after the host was cleared, got %v", err)
+	}
+	if body := requestJSON(t, mapOutboundIntegrationCreateRequest(cleared)); !strings.Contains(body, `"loginHost":null`) {
+		t.Errorf("expected the request to clear the host, got %s", body)
 	}
 
 	leftOut := &OutboundIntegrationModel{SalesforceSettings: &SalesforceSettings{LoginHost: types.StringUnknown()}}

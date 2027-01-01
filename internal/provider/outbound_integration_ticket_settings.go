@@ -496,11 +496,9 @@ func salesforceSettingsSchema() schema.SingleNestedAttribute {
 			"login_host": schema.StringAttribute{
 				MarkdownDescription: "The host of Salesforce where the connection is authorized: `login.salesforce.com`, `test.salesforce.com` for a sandbox, or the My Domain host of the organization, such as `example.my.salesforce.com`. " +
 					"Write the host name in lower case, without `https://` and without a path. A content host (`….file.force.com`) is refused in the plan, because All Quiet stores the My Domain host for it and the state would then differ from the configuration: write the My Domain host. Can be set before the integration is connected; the link that connects it leads to this host. " +
-					"Unlike the other attributes of this block it is kept when left out: All Quiet keeps the stored host, and has no way to remove one. Not set while All Quiet stores none; the connection is then authorized at the default login host of Salesforce.",
-				Optional:      true,
-				Computed:      true,
-				Validators:    []validator.String{salesforceLoginHostValidator{}},
-				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+					"A `salesforce_settings` block without `login_host` resets the host to the default login host of Salesforce, also a host that was chosen in the web app; the plan shows that before it happens. Without a `salesforce_settings` block the stored host stays as it is.",
+				Optional:   true,
+				Validators: []validator.String{salesforceLoginHostValidator{}},
 			},
 		},
 	}
