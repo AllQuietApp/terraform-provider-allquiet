@@ -357,7 +357,9 @@ func planOfChatIntegration(t *testing.T, stored *OutboundIntegrationModel, plann
 	} else if diagnostics := state.Set(ctx, stored); diagnostics.HasError() {
 		t.Fatalf("the state does not fit the schema: %v", diagnostics)
 	}
-	if diagnostics := plan.Set(ctx, planned); diagnostics.HasError() {
+	if planned == nil {
+		plan.Raw = tftypes.NewValue(schema.Schema.Type().TerraformType(ctx), nil)
+	} else if diagnostics := plan.Set(ctx, planned); diagnostics.HasError() {
 		t.Fatalf("the plan does not fit the schema: %v", diagnostics)
 	}
 
@@ -490,6 +492,21 @@ func TestChatInstallationPlan_AnIdKnownOnlyAfterTheApplyIsRefusedWhenTheStateHol
 			}
 			if strings.Contains(shown, exampleInstallationId) {
 				t.Error("the error holds an installation id")
+			}
+		})
+	}
+}
+
+// The plan that destroys an integration, or removes one that left the configuration, holds no values. It is never
+// refused and gets no warning, whatever installation id the state holds.
+func TestChatInstallationPlan_ADestroyIsNeitherRefusedNorWarnedAbout(t *testing.T) {
+	stored := types.StringValue(exampleInstallationId)
+	for _, integrationType := range []string{"Teams", "GoogleChat"} {
+		t.Run(integrationType, func(t *testing.T) {
+			response := planOfChatIntegration(t, chatIntegrationModel(integrationType, stored, stored), nil)
+
+			if len(response.Diagnostics) != 0 {
+				t.Fatalf("expected no diagnostics, got %v", response.Diagnostics)
 			}
 		})
 	}
