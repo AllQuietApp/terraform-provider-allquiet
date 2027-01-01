@@ -394,13 +394,14 @@ func TestChatInstallationPlan_AReplacementWarnsThatTheStoredInstallationMayEnd(t
 		stored          types.String
 		planned         types.String
 		warns           bool
+		comesBack       string
 	}{
-		"Microsoft Teams with another id":                 {"Teams", "teams_settings.installation_id", stored, other, true},
-		"Google Chat with another id":                     {"GoogleChat", "google_chat_settings.installation_id", stored, other, true},
-		"Microsoft Teams with its id":                     {"Teams", "", stored, stored, false},
-		"Microsoft Teams without an id in the state":      {"Teams", "", types.StringNull(), other, false},
-		"Google Chat whose id leaves the configuration":   {"GoogleChat", "", stored, types.StringNull(), false},
-		"Microsoft Teams with its id in another spelling": {"Teams", "", stored, types.StringValue(strings.ToUpper(exampleInstallationId)), false},
+		"Microsoft Teams with another id":                 {"Teams", "teams_settings.installation_id", stored, other, true, "both give a new installation id"},
+		"Google Chat with another id":                     {"GoogleChat", "google_chat_settings.installation_id", stored, other, true, "works again with the same id"},
+		"Microsoft Teams with its id":                     {"Teams", "", stored, stored, false, ""},
+		"Microsoft Teams without an id in the state":      {"Teams", "", types.StringNull(), other, false, ""},
+		"Google Chat whose id leaves the configuration":   {"GoogleChat", "", stored, types.StringNull(), false, ""},
+		"Microsoft Teams with its id in another spelling": {"Teams", "", stored, types.StringValue(strings.ToUpper(exampleInstallationId)), false, ""},
 	}
 
 	for name, tc := range cases {
@@ -430,7 +431,7 @@ func TestChatInstallationPlan_AReplacementWarnsThatTheStoredInstallationMayEnd(t
 			if len(warnings) != 1 {
 				t.Fatalf("expected one warning about the installation, got %d", len(warnings))
 			}
-			for _, wanted := range []string{tc.attribute, "ends an installation", "last integration", "refuses", "add the All Quiet app again", "create_before_destroy"} {
+			for _, wanted := range []string{tc.attribute, "ends an installation", "last integration", "refuses", "`connect`", tc.comesBack, "create_before_destroy"} {
 				if !strings.Contains(warnings[0], wanted) {
 					t.Errorf("expected the warning to hold %q, got %s", wanted, warnings[0])
 				}

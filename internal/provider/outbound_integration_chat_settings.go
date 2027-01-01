@@ -78,13 +78,23 @@ type googleChatSettingsRequest struct {
 const teamsInstallationAttribute = "teams_settings.installation_id"
 const googleChatInstallationAttribute = "google_chat_settings.installation_id"
 
-func chatInstallationDescription(place string) string {
+const teamsInstallationComesBack = "send the All Quiet app the message `connect` in the channel, or add the app to the channel again: both give a new installation id, in a new welcome message"
+const googleChatInstallationComesBack = "send the All Quiet app the command `connect` in the space, or add the app to the space again if it is no longer in it: the installation then works again with the same id, and after more than 30 days with a new one"
+
+func chatInstallationComesBack(attribute string) string {
+	if attribute == googleChatInstallationAttribute {
+		return googleChatInstallationComesBack
+	}
+	return teamsInstallationComesBack
+}
+
+func chatInstallationDescription(place string, attribute string) string {
 	return "The installation of the All Quiet app in " + place + " that the integration is created from: the id at the end of the link in the welcome message the app posts after it was added. " +
 		"Required to create the integration. Treat it like a password: whoever knows it can connect that chat to a team in All Quiet. " +
 		"Take it from a sensitive variable and do not pass it through a resource or an output that is not sensitive, such as `terraform_data`: the plan prints it in clear text there. " +
 		"Write-only: it is never read back from All Quiet, so the state of an imported integration holds none; the first apply with the id of its installation stores it in the state and changes nothing else, and All Quiet refuses another id. " +
 		"An integration stays on its installation: another id replaces the integration, and the plan refuses an id that is known only after the apply once the state holds one, because it cannot tell yet whether the integration has to be replaced; a new integration can be created from such an id. " +
-		"All Quiet ends an installation when its last integration is deleted and refuses its id from then on; the app then has to be added again, which gives a new id. " +
+		"All Quiet ends an installation when its last integration is deleted and refuses its id from then on. To connect the chat again, " + chatInstallationComesBack(attribute) + ". " +
 		"So replacing the last integration of an installation with the same id (for example with `-replace`) needs `create_before_destroy`, and with another id the installation in the state ends either way."
 }
 
@@ -147,7 +157,7 @@ func installationMayEndMessage(tool string, attribute string) string {
 	return "Another " + attribute + " than the one in the state replaces the integration. " +
 		"All Quiet ends an installation when its last integration is deleted, and refuses its id from then on. " +
 		"If this integration is the last one of the installation in the state, that installation ends with this apply. create_before_destroy does not prevent that, because the new integration belongs to the other installation. " +
-		"To connect that chat again later, add the All Quiet app again in " + tool + ", which gives a new id."
+		"To connect that chat in " + tool + " again later, " + chatInstallationComesBack(attribute) + "."
 }
 
 // installationThatMayEnd returns the warning for a change that replaces the integration, or nothing.
@@ -163,7 +173,7 @@ func installationThatMayEnd(storedTeams types.String, plannedTeams types.String,
 
 func chatInstallationIdSchema(place string, attribute string) schema.StringAttribute {
 	return schema.StringAttribute{
-		MarkdownDescription: chatInstallationDescription(place),
+		MarkdownDescription: chatInstallationDescription(place, attribute),
 		Optional:            true,
 		Sensitive:           true,
 		Validators:          []validator.String{installationIdValidator{attribute: attribute}},
