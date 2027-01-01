@@ -495,7 +495,7 @@ func salesforceSettingsSchema() schema.SingleNestedAttribute {
 			},
 			"login_host": schema.StringAttribute{
 				MarkdownDescription: "The host of Salesforce where the connection is authorized: `login.salesforce.com`, `test.salesforce.com` for a sandbox, or the My Domain host of the organization, such as `example.my.salesforce.com`. " +
-					"Write the host name in lower case, without `https://` and without a path. Can be set before the integration is connected; the link that connects it leads to this host. " +
+					"Write the host name in lower case, without `https://` and without a path. A content host (`….file.force.com`) is refused in the plan, because All Quiet stores the My Domain host for it and the state would then differ from the configuration: write the My Domain host. Can be set before the integration is connected; the link that connects it leads to this host. " +
 					"Unlike the other attributes of this block it is kept when left out: All Quiet keeps the stored host, and has no way to remove one. Not set while All Quiet stores none; the connection is then authorized at the default login host of Salesforce.",
 				Optional:      true,
 				Computed:      true,
@@ -548,14 +548,17 @@ func salesforceLoginHostRefusal(host string) string {
 // Terraform would report the difference as a bug of the provider. The state gets what All Quiet stored first, so
 // that the integration is not lost to Terraform.
 func ensureSalesforceLoginHostWasStoredAsConfigured(plan *OutboundIntegrationModel, response *outboundIntegrationResponse) error {
-	if plan.SalesforceSettings == nil || response.SalesforceSettings == nil {
+	if plan.SalesforceSettings == nil {
 		return nil
 	}
 	configured := plan.SalesforceSettings.LoginHost
 	if configured.IsNull() || configured.IsUnknown() {
 		return nil
 	}
-	stored := response.SalesforceSettings.LoginHost
+	var stored *string
+	if response.SalesforceSettings != nil {
+		stored = response.SalesforceSettings.LoginHost
+	}
 	if stored == nil {
 		return fmt.Errorf("All Quiet stored no Salesforce login host instead of %s. The All Quiet API at this endpoint may be older than this version of the provider and not support salesforce_settings.login_host yet. Leave out login_host until it does", configured.ValueString())
 	}
@@ -917,8 +920,13 @@ func mapSalesforceSettingsToRequest(settings *SalesforceSettings) *salesforceSet
 }
 
 func mapSalesforceSettingsResponseToModel(settings *salesforceSettings, prior *SalesforceSettings) *SalesforceSettings {
-	if settings == nil || prior == nil {
-		return prior
+	if prior == nil {
+		return nil
+	}
+	if settings == nil {
+		withoutLoginHost := *prior
+		withoutLoginHost.LoginHost = types.StringNull()
+		return &withoutLoginHost
 	}
 	return &SalesforceSettings{
 		RecordTypeId:                  types.StringPointerValue(settings.RecordTypeId),
