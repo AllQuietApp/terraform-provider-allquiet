@@ -295,8 +295,6 @@ func TestAccOrganizationSingleSignOn_ARefusedChangeLeavesNoRequestWaitingAndTheS
 	)
 }
 
-const setupKeyRefusal = `(?s)API\s+key\s+of\s+the\s+organization\s+itself\s+that\s+is\s+not\s+restricted\s+to\s+teams.*All\s+Quiet\s+answered`
-
 func refusedSingleSignOn(t *testing.T, organizationVariable string, keyVariable string, expected string) {
 	t.Helper()
 	organizationId := testAccVariable(t, organizationVariable)

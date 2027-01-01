@@ -33,6 +33,8 @@ const (
 	organizationWithScim      = "ALLQUIET_TEST_ORGANIZATION_WITH_SCIM"
 )
 
+const setupKeyRefusal = `(?s)API\s+key\s+of\s+the\s+organization\s+itself\s+that\s+is\s+not\s+restricted\s+to\s+teams.*All\s+Quiet\s+answered`
+
 func quoted(values []string) string {
 	if len(values) == 0 {
 		return "[]"
