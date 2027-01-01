@@ -81,8 +81,9 @@ const googleChatInstallationAttribute = "google_chat_settings.installation_id"
 func chatInstallationDescription(place string) string {
 	return "The installation of the All Quiet app in " + place + " that the integration is created from: the id at the end of the link in the welcome message the app posts after it was added. " +
 		"Required to create the integration. Treat it like a password: whoever knows it can connect that chat to a team in All Quiet. " +
+		"Take it from a sensitive variable and do not pass it through a resource or an output that is not sensitive, such as `terraform_data`: the plan prints it in clear text there. " +
 		"Write-only: it is never read back from All Quiet, so the state of an imported integration holds none; the first apply with the id of its installation stores it in the state and changes nothing else, and All Quiet refuses another id. " +
-		"An integration stays on its installation: another id replaces the integration, and an id that is known only after the apply plans no replacement. " +
+		"An integration stays on its installation: another id replaces the integration, and the plan refuses an id that is known only after the apply once the state holds one, because it cannot tell yet whether the integration has to be replaced; a new integration can be created from such an id. " +
 		"All Quiet ends an installation when its last integration is deleted and refuses its id from then on; the app then has to be added again, which gives a new id. " +
 		"So replacing the last integration of an installation with the same id (for example with `-replace`) needs `create_before_destroy`, and with another id the installation in the state ends either way."
 }
@@ -118,6 +119,26 @@ func (v installationIdValidator) ValidateString(_ context.Context, req validator
 	if !installationIdForm.MatchString(req.ConfigValue.ValueString()) {
 		resp.Diagnostics.AddError(installationIdRefusedSummary, installationIdRefusedMessage(v.attribute))
 	}
+}
+
+const installationIdNotKnownYetSummary = "The installation id is not known yet"
+
+func installationIdNotKnownYetMessage(attribute string) string {
+	return attribute + " is known only after the apply, and the state holds the installation id this integration was created from, so the plan cannot tell whether the integration has to be replaced. " +
+		"Apply what the id comes from first (for example with -target), or take the id from a value that is known in the plan, such as a sensitive variable."
+}
+
+// Terraform plans again during the apply, when the id is known. A replacement asked for only then changes the
+// planned action, which Terraform reports as a bug of the provider, and the first plan cannot tell the ids apart.
+func installationIdNotKnownYet(storedTeams types.String, plannedTeams types.String, storedGoogleChat types.String, plannedGoogleChat types.String) string {
+	holdsAnId := func(stored types.String) bool { return !stored.IsNull() && !stored.IsUnknown() }
+	if holdsAnId(storedTeams) && plannedTeams.IsUnknown() {
+		return installationIdNotKnownYetMessage(teamsInstallationAttribute)
+	}
+	if holdsAnId(storedGoogleChat) && plannedGoogleChat.IsUnknown() {
+		return installationIdNotKnownYetMessage(googleChatInstallationAttribute)
+	}
+	return ""
 }
 
 const installationMayEndSummary = "Replacing the integration may end its installation"
@@ -160,7 +181,7 @@ func chatInstallationIdSchema(place string, attribute string) schema.StringAttri
 // it. Naming it then changes nothing in All Quiet, which accepts the id the integration was created from and refuses
 // any other. All Quiet reads the id as a UUID, in which upper and lower case are the same. An id that is known only
 // after the apply may be the same one, and a replacement deletes the integration, and with the last one its
-// installation, before that is known. All Quiet refuses another id in the update, which deletes nothing.
+// installation, before that is known. The plan refuses it when the state holds an id.
 func installationIdRequiresReplace(stored types.String, planned types.String) bool {
 	if stored.IsNull() || stored.IsUnknown() || planned.IsNull() || planned.IsUnknown() {
 		return false
