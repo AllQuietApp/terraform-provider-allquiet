@@ -83,15 +83,15 @@ func singleSignOnTenantPath(organizationId string) string {
 }
 
 func (c *AllQuietAPIClient) SubmitSingleSignOnRequest(ctx context.Context, organizationId string, body *singleSignOnRequestBody) (*singleSignOnRequestResponse, error) {
-	return ownerTokenJSON[singleSignOnRequestResponse](c.post(ctx, singleSignOnRequestPath(organizationId), body))
+	return setupJSON[singleSignOnRequestResponse](c.post(ctx, singleSignOnRequestPath(organizationId), body))
 }
 
 func (c *AllQuietAPIClient) ReadSingleSignOn(ctx context.Context, organizationId string) (*singleSignOnOfOrganization, error) {
-	request, err := ownerTokenJSON[singleSignOnRequestResponse](c.get(ctx, singleSignOnRequestPath(organizationId)))
+	request, err := setupJSON[singleSignOnRequestResponse](c.get(ctx, singleSignOnRequestPath(organizationId)))
 	if err != nil && !errors.Is(err, errNotFound) {
 		return nil, err
 	}
-	tenant, err := ownerTokenJSON[singleSignOnTenantResponse](c.get(ctx, singleSignOnTenantPath(organizationId)))
+	tenant, err := setupJSON[singleSignOnTenantResponse](c.get(ctx, singleSignOnTenantPath(organizationId)))
 	if err != nil && !errors.Is(err, errNotFound) {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (c *AllQuietAPIClient) CancelSingleSignOnRequest(ctx context.Context, organ
 		return false, nil
 	}
 	if resp.StatusCode == http.StatusForbidden {
-		return false, ownerTokenNeeded(logErrorResponse(resp, nil))
+		return false, setupKeyNeeded(logErrorResponse(resp, nil))
 	}
 	if !isDeleteSuccessStatus(resp.StatusCode) {
 		return false, logErrorResponse(resp, nil)

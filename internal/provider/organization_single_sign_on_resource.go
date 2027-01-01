@@ -25,6 +25,7 @@ var withoutWhitespaceAround = regexp.MustCompile(`^\S(.*\S)?$`)
 
 var _ resource.Resource = &OrganizationSingleSignOn{}
 var _ resource.ResourceWithImportState = &OrganizationSingleSignOn{}
+var _ resource.ResourceWithModifyPlan = &OrganizationSingleSignOn{}
 
 func NewOrganizationSingleSignOn() resource.Resource {
 	return &OrganizationSingleSignOn{}
@@ -40,9 +41,9 @@ func (r *OrganizationSingleSignOn) Metadata(_ context.Context, req resource.Meta
 
 func (r *OrganizationSingleSignOn) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "The single sign-on of an organization through OpenID Connect.\n\n" + ownerTokenNote + "\n\n" +
+		MarkdownDescription: "The single sign-on of an organization through OpenID Connect.\n\n" + setupKeyNote + "\n\n" +
 			"**An apply submits a request and ends.** All Quiet approves the request by itself once every domain is proven with a DNS TXT record and the break-glass users have confirmed their email addresses. That can take minutes or days, so the apply does not wait: `status` is `Pending` until the request is approved and `Active` from then on, and every plan reads it again. Create the TXT records from `dns_txt_records`, at the domain itself. A request that is not approved within 14 days expires; the next plan then shows the resource as to be created again.\n\n" +
-			"**A change is a new request.** While a request waits, a changed argument cancels it and submits a new one in the same apply. The new request gets new TXT values for every domain that no active sign-in tenant uses, also for a domain that was already proven, so the plan shows `dns_txt_records` as known after the apply and DNS records made from it are updated in the same apply. Once the sign-in tenant is active, a changed argument submits a request that renews it: the arguments of this resource are what was asked for, and `active_tenant` shows what All Quiet uses for sign-in until the request is approved. A renewal whose domains are still proven is approved within about a minute.\n\n" +
+			"**A change is a new request.** While a request waits, a changed argument cancels it and submits a new one in the same apply. A domain keeps its TXT value and its proof, so DNS records made from `dns_txt_records` stay. Once the sign-in tenant is active, a changed argument submits a request that renews it: the arguments of this resource are what was asked for, and `active_tenant` shows what All Quiet uses for sign-in until the request is approved. A renewal whose domains are still proven is approved within about a minute.\n\n" +
 			"**The client secret is never read back.** A secret that was changed outside Terraform does not show in a plan. Import the resource with the id of the organization. After an import the secret is empty in the state, and the next apply submits the configuration as a request unless `lifecycle.ignore_changes` lists `client_secret`.\n\n" +
 			"**Destroy.** While only a request waits, destroying the resource cancels the request. An active sign-in tenant cannot be ended through the API: destroying the resource then removes it from the state, cancels a waiting renewal, and leaves the tenant in All Quiet, with a warning. Users who were invited as break-glass users stay members of the organization.",
 
@@ -91,7 +92,7 @@ func (r *OrganizationSingleSignOn) Schema(_ context.Context, _ resource.SchemaRe
 			"break_glass_emails": schema.SetAttribute{
 				Required:            true,
 				ElementType:         types.StringType,
-				MarkdownDescription: "Email addresses of users who can still sign in with a password when the identity provider fails, at least one. Each address must use one of `domains`. Submitting the request invites the addresses that are not members of the organization yet. The request is approved automatically only when every address is confirmed and at least one of them is an Owner or the billing user of the organization.",
+				MarkdownDescription: "Email addresses of users who can still sign in with a password when the identity provider fails, at least one. Each address must use one of `domains`. Submitting the request invites the addresses that are not members of the organization yet, in the name of the billing user of the organization. The request is approved automatically only when every address is confirmed and at least one of them is an Owner or the billing user of the organization.",
 				Validators: []validator.Set{
 					setvalidator.SizeAtLeast(1),
 					setvalidator.ValueStringsAre(stringvalidator.RegexMatches(regexp.MustCompile(`^\S+@\S+$`), "must be an email address without whitespace")),
@@ -113,7 +114,7 @@ func (r *OrganizationSingleSignOn) Schema(_ context.Context, _ resource.SchemaRe
 			"dns_txt_records": schema.MapAttribute{
 				Computed:            true,
 				ElementType:         types.StringType,
-				MarkdownDescription: "The value of the DNS TXT record that proves a domain, by domain. Create each record at the domain itself. Every new request can bring new values. All Quiet reports them only while a request waits; once it is approved, the state keeps the values of the domains that the sign-in tenant uses. After an import of an active sign-in tenant the map is empty.",
+				MarkdownDescription: "The value of the DNS TXT record that proves a domain, by domain. Create each record at the domain itself. A domain keeps its value from one request to the next, so a plan shows only the value of a new domain as known after the apply. All Quiet reports the values only while a request waits; once it is approved, the state keeps the values of the domains that the sign-in tenant uses. After an import of an active sign-in tenant the map is empty.",
 			},
 			"request": schema.SingleNestedAttribute{
 				Computed:            true,
@@ -173,6 +174,19 @@ func (r *OrganizationSingleSignOn) Configure(_ context.Context, req resource.Con
 	r.client = client
 }
 
+func (r *OrganizationSingleSignOn) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+	var stored, planned OrganizationSingleSignOnModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &stored)...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &planned)...)
+	if resp.Diagnostics.HasError() || !planned.DnsTxtRecords.IsUnknown() {
+		return
+	}
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("dns_txt_records"), plannedTxtRecords(planned.Domains, stored.DnsTxtRecords))...)
+}
+
 func (r *OrganizationSingleSignOn) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan OrganizationSingleSignOnModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -196,7 +210,7 @@ func (r *OrganizationSingleSignOn) Update(ctx context.Context, req resource.Upda
 	}
 
 	if _, err := r.client.CancelSingleSignOnRequest(ctx, plan.OrganizationId.ValueString()); err != nil {
-		addOwnerTokenError(&resp.Diagnostics, "The waiting single sign-on request could not be cancelled", err)
+		addSetupError(&resp.Diagnostics, "The waiting single sign-on request could not be cancelled", err)
 		return
 	}
 	state, createdAt := r.submit(ctx, plan, &resp.Diagnostics)
@@ -229,12 +243,12 @@ func (r *OrganizationSingleSignOn) submit(ctx context.Context, plan Organization
 
 	request, err := r.client.SubmitSingleSignOnRequest(ctx, organizationId, &body)
 	if err != nil {
-		addOwnerTokenError(diagnostics, "The single sign-on request was not submitted", err)
+		addSetupError(diagnostics, "The single sign-on request was not submitted", err)
 		return nil, nil
 	}
 	remote, err := r.client.ReadSingleSignOn(ctx, organizationId)
 	if err != nil {
-		addOwnerTokenError(diagnostics, "The single sign-on of the organization could not be read", err)
+		addSetupError(diagnostics, "The single sign-on of the organization could not be read", err)
 		return nil, nil
 	}
 	if remote.Request == nil {
@@ -279,7 +293,7 @@ func (r *OrganizationSingleSignOn) Read(ctx context.Context, req resource.ReadRe
 
 	remote, err := r.client.ReadSingleSignOn(ctx, prior.OrganizationId.ValueString())
 	if err != nil {
-		addOwnerTokenError(&resp.Diagnostics, "The single sign-on of the organization could not be read", err)
+		addSetupError(&resp.Diagnostics, "The single sign-on of the organization could not be read", err)
 		return
 	}
 
@@ -318,12 +332,12 @@ func (r *OrganizationSingleSignOn) Delete(ctx context.Context, req resource.Dele
 	organizationId := state.OrganizationId.ValueString()
 	cancelled, err := r.client.CancelSingleSignOnRequest(ctx, organizationId)
 	if err != nil {
-		addOwnerTokenError(&resp.Diagnostics, "The waiting single sign-on request could not be cancelled", err)
+		addSetupError(&resp.Diagnostics, "The waiting single sign-on request could not be cancelled", err)
 		return
 	}
 	remote, err := r.client.ReadSingleSignOn(ctx, organizationId)
 	if err != nil {
-		addOwnerTokenError(&resp.Diagnostics, "The single sign-on of the organization could not be read", err)
+		addSetupError(&resp.Diagnostics, "The single sign-on of the organization could not be read", err)
 		return
 	}
 	if remote.Tenant == nil {

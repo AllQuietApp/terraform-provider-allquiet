@@ -3,14 +3,16 @@ package provider
 import (
 	"context"
 	"fmt"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 const singleSignOnAddress = "allquiet_organization_single_sign_on.test"
@@ -82,8 +84,7 @@ func testAccSingleSignOn(t *testing.T, checkDestroy func(*terraform.State) error
 }
 
 func TestAccOrganizationSingleSignOn_ARequestIsSubmittedResubmittedOnAChangeAndCancelledOnDestroy(t *testing.T) {
-	client := testAccUseOwnerToken(t)
-	organizationId := testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITHOUT_SIGN_IN_ID")
+	client, organizationId := testAccUseKeyOfOrganization(t, organizationWithoutSignIn)
 	first, second := madeUpDomain(), madeUpDomain()
 	config := singleSignOnConfig{
 		organizationId: organizationId, authority: madeUpAuthority(), clientId: "first-client",
@@ -91,12 +92,14 @@ func TestAccOrganizationSingleSignOn_ARequestIsSubmittedResubmittedOnAChangeAndC
 	}
 	changed := config
 	changed.clientId, changed.domains = "second-client", []string{first, second}
-	var requestId string
+	var requestId, txtValue string
+	txtRecords := tfjsonpath.New("dns_txt_records")
 
 	testAccSingleSignOn(t, noSingleSignOnRequestWaits(client, organizationId),
 		resource.TestStep{
 			Config: config.String(),
 			Check: resource.ComposeAggregateTestCheckFunc(
+				rememberAttribute(singleSignOnAddress, "dns_txt_records."+first, &txtValue),
 				resource.TestCheckResourceAttr(singleSignOnAddress, "id", organizationId),
 				resource.TestCheckResourceAttr(singleSignOnAddress, "status", "Pending"),
 				resource.TestCheckResourceAttrSet(singleSignOnAddress, "dns_txt_records."+first),
@@ -110,7 +113,17 @@ func TestAccOrganizationSingleSignOn_ARequestIsSubmittedResubmittedOnAChangeAndC
 		resource.TestStep{Config: config.String(), PlanOnly: true},
 		resource.TestStep{
 			Config: changed.String(),
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectKnownValue(singleSignOnAddress, txtRecords.AtMapKey(first), knownvalue.NotNull()),
+				plancheck.ExpectUnknownValue(singleSignOnAddress, txtRecords.AtMapKey(second)),
+			}},
 			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttrWith(singleSignOnAddress, "dns_txt_records."+first, func(value string) error {
+					if value != txtValue {
+						return fmt.Errorf("the TXT value of a domain that stays changed")
+					}
+					return nil
+				}),
 				resource.TestCheckResourceAttr(singleSignOnAddress, "client_id", "second-client"),
 				resource.TestCheckResourceAttr(singleSignOnAddress, "status", "Pending"),
 				differsFrom(singleSignOnAddress, "request.id", &requestId),
@@ -123,8 +136,7 @@ func TestAccOrganizationSingleSignOn_ARequestIsSubmittedResubmittedOnAChangeAndC
 }
 
 func TestAccOrganizationSingleSignOn_ARequestCancelledElsewhereIsSubmittedAgain(t *testing.T) {
-	client := testAccUseOwnerToken(t)
-	organizationId := testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITHOUT_SIGN_IN_ID")
+	client, organizationId := testAccUseKeyOfOrganization(t, organizationWithoutSignIn)
 	domain := madeUpDomain()
 	config := singleSignOnConfig{
 		organizationId: organizationId, authority: madeUpAuthority(), clientId: "client",
@@ -181,8 +193,7 @@ func theSignInTenantStaysWithoutARequest(client *AllQuietAPIClient, organization
 }
 
 func TestAccOrganizationSingleSignOn_AnActiveTenantIsRenewedByARequestAndKeepsItsValuesUntilApproval(t *testing.T) {
-	client := testAccUseOwnerToken(t)
-	organizationId := testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITH_SIGN_IN_ID")
+	client, organizationId := testAccUseKeyOfOrganization(t, organizationWithSignIn)
 	tenant := activeSingleSignOnOf(t, client, organizationId)
 	config := singleSignOnConfig{
 		organizationId: organizationId, authority: madeUpAuthority(), clientId: "renewed-client",
@@ -219,8 +230,7 @@ func TestAccOrganizationSingleSignOn_AnActiveTenantIsRenewedByARequestAndKeepsIt
 }
 
 func TestAccOrganizationSingleSignOn_AnActiveTenantIsImportedAndStaysOnDestroy(t *testing.T) {
-	client := testAccUseOwnerToken(t)
-	organizationId := testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITH_SIGN_IN_ID")
+	client, organizationId := testAccUseKeyOfOrganization(t, organizationWithSignIn)
 	tenant := activeSingleSignOnOf(t, client, organizationId)
 	config := singleSignOnConfig{
 		organizationId: organizationId, authority: tenant.Authority, clientId: tenant.ClientId,
@@ -250,28 +260,52 @@ import {
 	)
 }
 
-func TestAccOrganizationSingleSignOn_AnOrganizationApiKeyIsRefusedWithTheCredentialThatIsNeeded(t *testing.T) {
-	organizationId := testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITHOUT_SIGN_IN_ID")
-	key := os.Getenv("ALLQUIET_TEST_OWNER_ORGANIZATION_API_KEY")
-	if key == "" {
-		t.Skip("ALLQUIET_TEST_OWNER_ORGANIZATION_API_KEY is not set")
-	}
-	t.Setenv("ALLQUIET_API_KEY", key)
+func refusedSingleSignOn(t *testing.T, keyVariable string, expected string) {
+	t.Helper()
+	organizationId := testAccVariable(t, organizationWithoutSignIn+"_ID")
+	t.Setenv("ALLQUIET_API_KEY", testAccVariable(t, keyVariable))
 	domain := madeUpDomain()
 	config := singleSignOnConfig{
 		organizationId: organizationId, authority: madeUpAuthority(), clientId: "client",
 		clientSecret: "EXAMPLE_SECRET_refused", domains: []string{domain}, breakGlassEmails: []string{"break-glass@" + domain},
 	}
 
-	testAccSteps(t, resource.TestStep{
-		Config:      config.String(),
-		ExpectError: regexp.MustCompile(`(?s)personal\s+access\s+token\s+of\s+a\s+user\s+who\s+is\s+Owner.*An\s+organization\s+API\s+key\s+is\s+refused`),
-	})
+	testAccSteps(t, resource.TestStep{Config: config.String(), ExpectError: regexp.MustCompile(expected)})
+}
+
+func TestAccOrganizationSingleSignOn_AKeyThatIsRestrictedToTeamsIsRefusedWithTheKeyThatIsNeeded(t *testing.T) {
+	refusedSingleSignOn(t, "ALLQUIET_TEST_TEAM_RESTRICTED_API_KEY",
+		`(?s)API\s+key\s+of\s+the\s+organization,\s+or\s+of\s+its\s+root\s+organization,\s+that\s+is\s+not\s+restricted\s+to\s+teams.*All\s+Quiet\s+answered`)
+}
+
+func TestAccOrganizationSingleSignOn_APersonalAccessTokenIsRefusedAndNamed(t *testing.T) {
+	refusedSingleSignOn(t, "ALLQUIET_TEST_PERSONAL_ACCESS_TOKEN",
+		`(?s)The\s+key\s+of\s+this\s+provider\s+is\s+a\s+personal\s+access\s+token.*All\s+Quiet\s+answered`)
+}
+
+func TestAccOrganizationSingleSignOn_TheKeyOfTheRootOrganizationSetsUpASubOrganization(t *testing.T) {
+	organizationId := testAccVariable(t, "ALLQUIET_TEST_SUB_ORGANIZATION_ID")
+	key := testAccVariable(t, "ALLQUIET_TEST_ROOT_OF_SUB_ORGANIZATION_API_KEY")
+	t.Setenv("ALLQUIET_API_KEY", key)
+	domain := madeUpDomain()
+	config := singleSignOnConfig{
+		organizationId: organizationId, authority: madeUpAuthority(), clientId: "client",
+		clientSecret: "EXAMPLE_SECRET_sub", domains: []string{domain}, breakGlassEmails: []string{"break-glass@" + domain},
+	}
+
+	testAccSingleSignOn(t, noSingleSignOnRequestWaits(testAccClient(key, testAccEndpoint()), organizationId),
+		resource.TestStep{
+			Config: config.String(),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr(singleSignOnAddress, "id", organizationId),
+				resource.TestCheckResourceAttr(singleSignOnAddress, "status", "Pending"),
+			),
+		},
+	)
 }
 
 func TestAccOrganizationSingleSignOn_WhatAllQuietWouldStoreDifferentlyIsRefusedInThePlan(t *testing.T) {
-	testAccUseOwnerToken(t)
-	organizationId := testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITHOUT_SIGN_IN_ID")
+	_, organizationId := testAccUseKeyOfOrganization(t, organizationWithoutSignIn)
 	config := singleSignOnConfig{
 		organizationId: organizationId, authority: madeUpAuthority(), clientId: "client",
 		clientSecret: "EXAMPLE_SECRET_refused", domains: []string{"Upper.Example.com"}, breakGlassEmails: []string{"break-glass@example.com"},

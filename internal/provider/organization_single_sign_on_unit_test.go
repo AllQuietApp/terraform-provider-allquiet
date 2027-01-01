@@ -202,3 +202,24 @@ func TestSingleSignOnScopes_MustHoldOpenidOncePerScopeWithoutWhitespace(t *testi
 		}
 	}
 }
+
+func TestSingleSignOnTxtRecords_ThePlanKeepsTheValueOfADomainThatStays(t *testing.T) {
+	stored := stringMap(map[string]string{"example.com": "txt-of-example", "example.net": "txt-of-net"})
+	unknown := types.MapUnknown(types.StringType)
+	for name, testCase := range map[string]struct {
+		plannedDomains types.Set
+		stored         types.Map
+		expected       types.Map
+	}{
+		"a domain stays, one is new, one left": {
+			stringSet("example.com", "example.org"), stored,
+			types.MapValueMust(types.StringType, map[string]attr.Value{"example.com": types.StringValue("txt-of-example"), "example.org": types.StringUnknown()}),
+		},
+		"domains not known yet": {types.SetUnknown(types.StringType), stored, unknown},
+		"nothing stored":        {stringSet("example.com"), types.MapNull(types.StringType), unknown},
+	} {
+		if planned := plannedTxtRecords(testCase.plannedDomains, testCase.stored); !planned.Equal(testCase.expected) {
+			t.Errorf("%s: planned %s", name, planned)
+		}
+	}
+}
