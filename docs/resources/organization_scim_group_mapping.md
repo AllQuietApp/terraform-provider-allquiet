@@ -4,10 +4,12 @@ page_title: "allquiet_organization_scim_group_mapping Resource - allquiet"
 subcategory: ""
 description: |-
   How the SCIM groups of an organization map to teams and roles. The resource holds the whole mapping: what it leaves out is removed.
-  Needs an API key of the whole organization. All Quiet accepts an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider.
+  Needs an API key of the organization itself. All Quiet accepts an API key of this organization that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key of another organization is refused, also the key of its root organization. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider. Keep such a key like the credentials of an Owner: it can change who signs in for the domains of the organization, and through a SCIM group mapping it can give roles up to Owner.
   An apply takes effect at once. Saving the mapping adds and removes team and organization memberships of every SCIM user, which also removes users from rotations and changes the billed seats. Read the plan before you apply it. SCIM changes only memberships that it created itself; a membership that a person created by hand is left as it is. last_changes holds the counts of the last apply.
   Set either automatic or group_mappings. With neither, no group is mapped.
   SCIM must be switched on first (allquiet_organization_scim). Take organization_id from that resource, so that Terraform creates them in this order. Teams that the mapping refers to can be created in the same apply.
+  An existing mapping is never replaced by a create. When the organization already has a mapping that differs from the configuration, creating this resource fails and changes nothing: import the mapping first (terraform import, with the id of the organization), so that a plan lists every difference. An empty stored mapping, or one that equals the configuration, is no obstacle. A SCIM group exists only after the identity provider pushed it, so a mapping can name only groups that allquiet_organization_scim_groups lists.
+  A save that fails half-way. All Quiet stores the mapping and then applies it to the memberships. When an apply fails with an error that is no refusal, such as a timeout or a server error, the mapping may be stored and only partly applied. A plain second apply then shows no change, because the state is read from All Quiet. Send the mapping again with terraform apply -replace=<address of this resource>: that saves the same mapping once more, which finishes it and removes nothing.
   Destroy. Destroying the resource removes it from the state and leaves the mapping and the memberships in All Quiet, with a warning. To remove the memberships, apply an empty mapping first.
   Import the resource with the id of the organization.
 ---
@@ -16,13 +18,17 @@ description: |-
 
 How the SCIM groups of an organization map to teams and roles. The resource holds the whole mapping: what it leaves out is removed.
 
-**Needs an API key of the whole organization.** All Quiet accepts an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider.
+**Needs an API key of the organization itself.** All Quiet accepts an API key of this organization that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key of another organization is refused, also the key of its root organization. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider. Keep such a key like the credentials of an Owner: it can change who signs in for the domains of the organization, and through a SCIM group mapping it can give roles up to Owner.
 
 **An apply takes effect at once.** Saving the mapping adds and removes team and organization memberships of every SCIM user, which also removes users from rotations and changes the billed seats. Read the plan before you apply it. SCIM changes only memberships that it created itself; a membership that a person created by hand is left as it is. `last_changes` holds the counts of the last apply.
 
 Set either `automatic` or `group_mappings`. With neither, no group is mapped.
 
 SCIM must be switched on first (`allquiet_organization_scim`). Take `organization_id` from that resource, so that Terraform creates them in this order. Teams that the mapping refers to can be created in the same apply.
+
+**An existing mapping is never replaced by a create.** When the organization already has a mapping that differs from the configuration, creating this resource fails and changes nothing: import the mapping first (`terraform import`, with the id of the organization), so that a plan lists every difference. An empty stored mapping, or one that equals the configuration, is no obstacle. A SCIM group exists only after the identity provider pushed it, so a mapping can name only groups that `allquiet_organization_scim_groups` lists.
+
+**A save that fails half-way.** All Quiet stores the mapping and then applies it to the memberships. When an apply fails with an error that is no refusal, such as a timeout or a server error, the mapping may be stored and only partly applied. A plain second apply then shows no change, because the state is read from All Quiet. Send the mapping again with `terraform apply -replace=<address of this resource>`: that saves the same mapping once more, which finishes it and removes nothing.
 
 **Destroy.** Destroying the resource removes it from the state and leaves the mapping and the memberships in All Quiet, with a warning. To remove the memberships, apply an empty mapping first.
 
@@ -31,7 +37,7 @@ Import the resource with the id of the organization.
 ## Example Usage
 
 ```terraform
-# The API key of the provider must be a key of the whole organization: not restricted to teams and,
+# The API key of the provider must be a key of the organization itself: not restricted to teams and,
 # when it has scopes, with the scope for single sign-on and SCIM setup.
 locals {
   organization_id = "f4cfb2c0-3e5a-4f6b-9a66-0d7c2f0d5a11"

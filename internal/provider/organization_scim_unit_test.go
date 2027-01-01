@@ -10,6 +10,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	datasourceschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -171,5 +174,20 @@ func TestScimGroups_AllPagesAreReadAndTheDisplayNameSelects(t *testing.T) {
 	}
 	if selected := scimGroupsNamed(groups, types.StringNull()); len(selected) != 3 {
 		t.Errorf("without a name every group is listed: %v", selected)
+	}
+}
+
+func TestScimGroups_TheOrganizationIdMustBeAGuid(t *testing.T) {
+	var schemaResponse datasource.SchemaResponse
+	NewOrganizationScimGroupsDataSource().Schema(context.Background(), datasource.SchemaRequest{}, &schemaResponse)
+	refused := func(value string) bool {
+		response := validator.StringResponse{}
+		for _, stringValidator := range schemaResponse.Schema.Attributes["organization_id"].(datasourceschema.StringAttribute).Validators {
+			stringValidator.ValidateString(context.Background(), validator.StringRequest{ConfigValue: types.StringValue(value)}, &response)
+		}
+		return response.Diagnostics.HasError()
+	}
+	if refused(engineeringGroup) || !refused("not-an-id") {
+		t.Error("only a GUID is accepted")
 	}
 }

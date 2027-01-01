@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 )
@@ -81,8 +82,25 @@ func (c *AllQuietAPIClient) ReadScimGroupMapping(ctx context.Context, organizati
 	return setupJSON[scimGroupMappingResponse](c.get(ctx, scimPath(organizationId)+"/group-mapping"))
 }
 
+var errScimGroupMappingMayBeStored = errors.New("the SCIM group mapping may be stored")
+
+type scimGroupMappingMayBeStoredError struct{ failure error }
+
+func (e scimGroupMappingMayBeStoredError) Error() string { return e.failure.Error() }
+func (e scimGroupMappingMayBeStoredError) Is(target error) bool {
+	return target == errScimGroupMappingMayBeStored
+}
+
+// All Quiet stores a mapping before it applies it to the memberships. Only an answer that refuses the request says
+// that nothing was stored.
 func (c *AllQuietAPIClient) SaveScimGroupMapping(ctx context.Context, organizationId string, body *scimGroupMappingBody) (*scimGroupMappingResponse, error) {
-	return setupJSON[scimGroupMappingResponse](c.put(ctx, scimPath(organizationId)+"/group-mapping", body))
+	resp, err := c.put(ctx, scimPath(organizationId)+"/group-mapping", body)
+	isRefused := err == nil && resp.StatusCode >= 400 && resp.StatusCode < 500
+	saved, err := setupJSON[scimGroupMappingResponse](resp, err)
+	if err != nil && !isRefused {
+		return nil, scimGroupMappingMayBeStoredError{failure: err}
+	}
+	return saved, err
 }
 
 func (c *AllQuietAPIClient) ListScimGroups(ctx context.Context, organizationId string) ([]scimGroupResponse, error) {
