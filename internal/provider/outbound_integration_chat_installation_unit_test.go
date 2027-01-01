@@ -485,7 +485,7 @@ func TestChatInstallationPlan_AnIdKnownOnlyAfterTheApplyIsRefusedWhenTheStateHol
 				t.Error("the error has an attribute path, so Terraform may print the line of the configuration")
 			}
 			shown := errors[0].Summary() + "\n" + errors[0].Detail()
-			for _, wanted := range []string{"The installation id is not known yet", tc.attribute + " is known only after the apply", "-target", "sensitive variable"} {
+			for _, wanted := range []string{"The installation id is not known yet", tc.attribute + " is known only after the apply", "-target", "sensitive variable", "terraform destroy -refresh=false"} {
 				if !strings.Contains(shown, wanted) {
 					t.Errorf("expected the error to hold %q, got %s", wanted, shown)
 				}
