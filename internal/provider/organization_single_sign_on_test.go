@@ -260,9 +260,44 @@ import {
 	)
 }
 
-func refusedSingleSignOn(t *testing.T, keyVariable string, expected string) {
+func TestAccOrganizationSingleSignOn_ARefusedChangeLeavesNoRequestWaitingAndTheStateSaysSo(t *testing.T) {
+	client, organizationId := testAccUseKeyOfOrganization(t, organizationWithoutSignIn)
+	domain := madeUpDomain()
+	config := singleSignOnConfig{
+		organizationId: organizationId, authority: madeUpAuthority(), clientId: "client",
+		clientSecret: "EXAMPLE_SECRET_refused_change", domains: []string{domain}, breakGlassEmails: []string{"break-glass@" + domain},
+	}
+	refused := config
+	refused.authority = "https://" + uuid.New().String() + ".invalid/"
+
+	testAccSingleSignOn(t, noSingleSignOnRequestWaits(client, organizationId),
+		resource.TestStep{
+			Config: config.String(),
+			Check:  resource.TestCheckResourceAttr(singleSignOnAddress, "status", "Pending"),
+		},
+		resource.TestStep{
+			Config:      refused.String(),
+			ExpectError: regexp.MustCompile(`No single sign-on request is waiting now`),
+		},
+		resource.TestStep{
+			PreConfig: func() {
+				remote, err := client.ReadSingleSignOn(context.Background(), organizationId)
+				if err != nil || remote.Request != nil {
+					t.Fatalf("no request may wait after the refused change: %v", err)
+				}
+			},
+			Config: config.String(),
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectResourceAction(singleSignOnAddress, plancheck.ResourceActionCreate),
+			}},
+			Check: resource.TestCheckResourceAttr(singleSignOnAddress, "status", "Pending"),
+		},
+	)
+}
+
+func refusedSingleSignOn(t *testing.T, organizationVariable string, keyVariable string, expected string) {
 	t.Helper()
-	organizationId := testAccVariable(t, organizationWithoutSignIn+"_ID")
+	organizationId := testAccVariable(t, organizationVariable)
 	t.Setenv("ALLQUIET_API_KEY", testAccVariable(t, keyVariable))
 	domain := madeUpDomain()
 	config := singleSignOnConfig{
@@ -274,34 +309,16 @@ func refusedSingleSignOn(t *testing.T, keyVariable string, expected string) {
 }
 
 func TestAccOrganizationSingleSignOn_AKeyThatIsRestrictedToTeamsIsRefusedWithTheKeyThatIsNeeded(t *testing.T) {
-	refusedSingleSignOn(t, "ALLQUIET_TEST_TEAM_RESTRICTED_API_KEY",
-		`(?s)API\s+key\s+of\s+the\s+organization,\s+or\s+of\s+its\s+root\s+organization,\s+that\s+is\s+not\s+restricted\s+to\s+teams.*All\s+Quiet\s+answered`)
+	refusedSingleSignOn(t, organizationWithoutSignIn+"_ID", "ALLQUIET_TEST_TEAM_RESTRICTED_API_KEY", setupKeyRefusal)
 }
 
 func TestAccOrganizationSingleSignOn_APersonalAccessTokenIsRefusedAndNamed(t *testing.T) {
-	refusedSingleSignOn(t, "ALLQUIET_TEST_PERSONAL_ACCESS_TOKEN",
+	refusedSingleSignOn(t, organizationWithoutSignIn+"_ID", "ALLQUIET_TEST_PERSONAL_ACCESS_TOKEN",
 		`(?s)The\s+key\s+of\s+this\s+provider\s+is\s+a\s+personal\s+access\s+token.*All\s+Quiet\s+answered`)
 }
 
-func TestAccOrganizationSingleSignOn_TheKeyOfTheRootOrganizationSetsUpASubOrganization(t *testing.T) {
-	organizationId := testAccVariable(t, "ALLQUIET_TEST_SUB_ORGANIZATION_ID")
-	key := testAccVariable(t, "ALLQUIET_TEST_ROOT_OF_SUB_ORGANIZATION_API_KEY")
-	t.Setenv("ALLQUIET_API_KEY", key)
-	domain := madeUpDomain()
-	config := singleSignOnConfig{
-		organizationId: organizationId, authority: madeUpAuthority(), clientId: "client",
-		clientSecret: "EXAMPLE_SECRET_sub", domains: []string{domain}, breakGlassEmails: []string{"break-glass@" + domain},
-	}
-
-	testAccSingleSignOn(t, noSingleSignOnRequestWaits(testAccClient(key, testAccEndpoint()), organizationId),
-		resource.TestStep{
-			Config: config.String(),
-			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr(singleSignOnAddress, "id", organizationId),
-				resource.TestCheckResourceAttr(singleSignOnAddress, "status", "Pending"),
-			),
-		},
-	)
+func TestAccOrganizationSingleSignOn_TheKeyOfTheRootOrganizationIsRefusedForASubOrganization(t *testing.T) {
+	refusedSingleSignOn(t, "ALLQUIET_TEST_SUB_ORGANIZATION_ID", "ALLQUIET_TEST_ROOT_OF_SUB_ORGANIZATION_API_KEY", setupKeyRefusal)
 }
 
 func TestAccOrganizationSingleSignOn_WhatAllQuietWouldStoreDifferentlyIsRefusedInThePlan(t *testing.T) {

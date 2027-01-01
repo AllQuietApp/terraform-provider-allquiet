@@ -2,9 +2,12 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -203,23 +206,69 @@ func TestSingleSignOnScopes_MustHoldOpenidOncePerScopeWithoutWhitespace(t *testi
 	}
 }
 
-func TestSingleSignOnTxtRecords_ThePlanKeepsTheValueOfADomainThatStays(t *testing.T) {
+func TestSingleSignOnTxtRecords_ThePlanKeepsOnlyAValueThatTheWaitingRequestStillShows(t *testing.T) {
 	stored := stringMap(map[string]string{"example.com": "txt-of-example", "example.net": "txt-of-net"})
 	unknown := types.MapUnknown(types.StringType)
+	waiting := func(values map[string]string) *singleSignOnRequestResponse {
+		request := pendingSingleSignOnRequest()
+		request.Verification.Domains = nil
+		for domain, value := range values {
+			request.Verification.Domains = append(request.Verification.Domains, singleSignOnDomainVerification{Domain: domain, TxtRecordValue: pointerTo(value)})
+		}
+		return request
+	}
+	planned := func(values map[string]attr.Value) types.Map { return types.MapValueMust(types.StringType, values) }
 	for name, testCase := range map[string]struct {
 		plannedDomains types.Set
 		stored         types.Map
+		waiting        *singleSignOnRequestResponse
 		expected       types.Map
 	}{
 		"a domain stays, one is new, one left": {
-			stringSet("example.com", "example.org"), stored,
-			types.MapValueMust(types.StringType, map[string]attr.Value{"example.com": types.StringValue("txt-of-example"), "example.org": types.StringUnknown()}),
+			stringSet("example.com", "example.org"), stored, waiting(map[string]string{"example.com": "txt-of-example", "example.net": "txt-of-net"}),
+			planned(map[string]attr.Value{"example.com": types.StringValue("txt-of-example"), "example.org": types.StringUnknown()}),
 		},
-		"domains not known yet": {types.SetUnknown(types.StringType), stored, unknown},
-		"nothing stored":        {stringSet("example.com"), types.MapNull(types.StringType), unknown},
+		"All Quiet shows another value": {
+			stringSet("example.com"), stored, waiting(map[string]string{"example.com": "another"}),
+			planned(map[string]attr.Value{"example.com": types.StringUnknown()}),
+		},
+		"the waiting request lacks the domain": {
+			stringSet("example.com"), stored, waiting(map[string]string{"example.net": "txt-of-net"}),
+			planned(map[string]attr.Value{"example.com": types.StringUnknown()}),
+		},
+		"no request waits":      {stringSet("example.com"), stored, nil, unknown},
+		"domains not known yet": {types.SetUnknown(types.StringType), stored, waiting(map[string]string{"example.com": "txt-of-example"}), unknown},
+		"nothing stored":        {stringSet("example.com"), types.MapNull(types.StringType), waiting(map[string]string{"example.com": "txt-of-example"}), unknown},
 	} {
-		if planned := plannedTxtRecords(testCase.plannedDomains, testCase.stored); !planned.Equal(testCase.expected) {
+		if planned := plannedTxtRecords(testCase.plannedDomains, testCase.stored, testCase.waiting); !planned.Equal(testCase.expected) {
 			t.Errorf("%s: planned %s", name, planned)
+		}
+	}
+}
+
+func TestSingleSignOnLimits_ThePlanRefusesMoreDomainsOrBreakGlassAddressesThanAllQuietAccepts(t *testing.T) {
+	var schemaResponse resource.SchemaResponse
+	(&OrganizationSingleSignOn{}).Schema(context.Background(), resource.SchemaRequest{}, &schemaResponse)
+	for attribute, testCase := range map[string]struct {
+		limit int
+		value func(i int) string
+	}{
+		"domains":            {50, func(i int) string { return fmt.Sprintf("d%d.example.com", i) }},
+		"break_glass_emails": {20, func(i int) string { return fmt.Sprintf("user%d@example.com", i) }},
+	} {
+		refused := func(size int) bool {
+			values := make([]string, size)
+			for i := range values {
+				values[i] = testCase.value(i)
+			}
+			response := validator.SetResponse{}
+			for _, setValidator := range schemaResponse.Schema.Attributes[attribute].(schema.SetAttribute).Validators {
+				setValidator.ValidateSet(context.Background(), validator.SetRequest{ConfigValue: stringSet(values...)}, &response)
+			}
+			return response.Diagnostics.HasError()
+		}
+		if refused(testCase.limit) || !refused(testCase.limit+1) {
+			t.Errorf("%s: the limit is %d", attribute, testCase.limit)
 		}
 	}
 }

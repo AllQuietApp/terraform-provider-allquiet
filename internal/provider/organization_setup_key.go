@@ -8,16 +8,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 )
 
-const setupKeyNote = "**Needs an API key of the whole organization.** All Quiet accepts an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider."
+const setupKeyNote = "**Needs an API key of the organization itself.** All Quiet accepts an API key of this organization that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key of another organization is refused, also the key of its root organization. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider. Keep such a key like the credentials of an Owner: it can change who signs in for the domains of the organization, and through a SCIM group mapping it can give roles up to Owner."
 
-const setupKeyNeededDetail = "All Quiet refused the API key of this provider. Single sign-on and SCIM are set up with an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup."
+const setupKeyNeededDetail = "All Quiet refused the API key of this provider. Single sign-on and SCIM are set up with an API key of the organization itself that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. The key of another organization is refused, also the key of its root organization."
 
 const personalAccessTokenDetail = " The key of this provider is a personal access token. All Quiet refuses a personal access token on every request that this provider sends: use an API key of the organization."
 
 // What All Quiet answers to any request of this provider that carries a personal access token.
 const personalAccessTokenAnswer = "Personal access tokens cannot set the provision flag"
 
-var errSetupKeyNeeded = errors.New("an API key of the whole organization is needed")
+var errSetupKeyNeeded = errors.New("an API key of the organization itself is needed")
 
 type setupKeyNeededError struct{ answer error }
 

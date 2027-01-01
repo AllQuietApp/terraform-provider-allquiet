@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	singleSignOnStatusPending = "Pending"
-	singleSignOnStatusActive  = "Active"
+	singleSignOnStatusPending    = "Pending"
+	singleSignOnStatusActive     = "Active"
+	singleSignOnStatusNotWaiting = "NotWaiting"
 )
 
 type OrganizationSingleSignOnModel struct {
@@ -190,10 +191,17 @@ func txtRecordsOfDomains(prior types.Map, domains []string) types.Map {
 	return types.MapValueMust(types.StringType, records)
 }
 
-// A request that follows another one of the same organization keeps the TXT value of a domain.
-func plannedTxtRecords(plannedDomains types.Set, stored types.Map) types.Map {
-	if plannedDomains.IsUnknown() || stored.IsNull() || stored.IsUnknown() {
+// A request that follows the waiting one keeps the TXT value of a domain. All Quiet removes the value of a domain
+// that nothing uses any more, so a stored value is planned only when the waiting request still shows it.
+func plannedTxtRecords(plannedDomains types.Set, stored types.Map, waiting *singleSignOnRequestResponse) types.Map {
+	if plannedDomains.IsUnknown() || stored.IsNull() || stored.IsUnknown() || waiting == nil || waiting.Verification == nil {
 		return types.MapUnknown(types.StringType)
+	}
+	current := map[string]string{}
+	for _, domain := range waiting.Verification.Domains {
+		if domain.TxtRecordValue != nil {
+			current[domain.Domain] = *domain.TxtRecordValue
+		}
 	}
 	records := map[string]attr.Value{}
 	for _, element := range plannedDomains.Elements() {
@@ -202,11 +210,24 @@ func plannedTxtRecords(plannedDomains types.Set, stored types.Map) types.Map {
 			return types.MapUnknown(types.StringType)
 		}
 		records[domain.ValueString()] = types.StringUnknown()
-		if kept, found := stored.Elements()[domain.ValueString()]; found {
+		kept, isStored := stored.Elements()[domain.ValueString()].(types.String)
+		if value, isCurrent := current[domain.ValueString()]; isStored && isCurrent && kept.ValueString() == value {
 			records[domain.ValueString()] = kept
 		}
 	}
 	return types.MapValueMust(types.StringType, records)
+}
+
+// After a change cancelled the waiting request and All Quiet refused the new one: the sign-in tenant when there is
+// one, otherwise the earlier arguments with nothing waiting. Without the secret, every next plan submits again.
+func singleSignOnAfterRefusedChange(ctx context.Context, prior OrganizationSingleSignOnModel, tenant *singleSignOnTenantResponse) OrganizationSingleSignOnModel {
+	state, _ := singleSignOnAfterRead(ctx, prior, &singleSignOnOfOrganization{Tenant: tenant}, "")
+	if tenant == nil {
+		state.Status = types.StringValue(singleSignOnStatusNotWaiting)
+		state.Request = types.ObjectNull(singleSignOnRequestAttributes)
+	}
+	state.ClientSecret = types.StringNull()
+	return state
 }
 
 func stringSetOf(values []string) types.Set {

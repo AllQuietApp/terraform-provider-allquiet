@@ -46,7 +46,7 @@ func TestSetupKey_ARefusedKeyGetsADiagnosticThatNamesTheOneThatIsNeeded(t *testi
 	var diagnostics diag.Diagnostics
 	addSetupError(&diagnostics, "Not read", err)
 	detail := diagnostics[0].Detail()
-	for _, expected := range []string{"API key of the organization", "not restricted to teams", "403", "Forbidden"} {
+	for _, expected := range []string{"API key of the organization itself", "not restricted to teams", "403", "Forbidden"} {
 		if !strings.Contains(detail, expected) {
 			t.Errorf("the detail lacks %q: %s", expected, detail)
 		}
