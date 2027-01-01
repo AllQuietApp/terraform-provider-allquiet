@@ -240,6 +240,59 @@ resource "allquiet_organization_scim_group_mapping" "test" {
 	)
 }
 
+func TestAccOrganizationScimGroupMapping_ACreateDoesNotReplaceAMappingThatAllQuietAlreadyHolds(t *testing.T) {
+	client, organizationId := testAccUseKeyOfOrganization(t, organizationWithScim)
+	groups, err := client.ListScimGroups(context.Background(), organizationId)
+	if err != nil || len(groups) == 0 {
+		t.Fatalf("the seeded SCIM groups could not be listed: %v", err)
+	}
+	stored := &scimGroupMappingBody{GroupMappings: []scimGroupMappingEntry{{GroupId: groups[0].Id, TeamIds: []string{}, OrganizationRole: pointerTo("Member")}}}
+	if _, err := client.SaveScimGroupMapping(context.Background(), organizationId, stored); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := client.SaveScimGroupMapping(context.Background(), organizationId, &scimGroupMappingBody{GroupMappings: []scimGroupMappingEntry{}}); err != nil {
+			t.Error(err)
+		}
+	})
+	mapping := func(organizationRole string) string {
+		return fmt.Sprintf(`
+resource "allquiet_organization_scim_group_mapping" "test" {
+  organization_id = %q
+  group_mappings = [{
+    group_id          = %q
+    organization_role = %q
+  }]
+}
+`, organizationId, groups[0].Id, organizationRole)
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:      mapping("Administrator"),
+				ExpectError: regexp.MustCompile(`(?s)already\s+holds\s+a\s+SCIM\s+group\s+mapping.*terraform\s+import`),
+			},
+			{
+				PreConfig: func() {
+					kept, err := client.ReadScimGroupMapping(context.Background(), organizationId)
+					if err != nil || len(kept.GroupMappings) != 1 || kept.GroupMappings[0].OrganizationRole == nil || *kept.GroupMappings[0].OrganizationRole != "Member" {
+						t.Fatalf("the refused create must leave the stored mapping as it was: %v", err)
+					}
+				},
+				Config: mapping("Member"),
+				Check:  resource.TestCheckResourceAttr(scimMappingAddress, "last_changes.organization_memberships_removed", "0"),
+			},
+			{
+				Config: mapping("Administrator"),
+				Check:  resource.TestCheckResourceAttr(scimMappingAddress, "group_mappings.#", "1"),
+			},
+		},
+	})
+}
+
 func TestAccOrganizationScimGroups_AKeyThatIsRestrictedToTeamsIsRefusedWithTheKeyThatIsNeeded(t *testing.T) {
 	organizationId := testAccVariable(t, organizationWithoutSignIn+"_ID")
 	t.Setenv("ALLQUIET_API_KEY", testAccVariable(t, "ALLQUIET_TEST_TEAM_RESTRICTED_API_KEY"))
@@ -250,6 +303,6 @@ data "allquiet_organization_scim_groups" "all" {
   organization_id = %q
 }
 `, organizationId),
-		ExpectError: regexp.MustCompile(`(?s)API\s+key\s+of\s+the\s+organization,\s+or\s+of\s+its\s+root\s+organization,\s+that\s+is\s+not\s+restricted\s+to\s+teams.*All\s+Quiet\s+answered`),
+		ExpectError: regexp.MustCompile(setupKeyRefusal),
 	})
 }

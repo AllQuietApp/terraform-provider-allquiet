@@ -4,19 +4,19 @@ page_title: "allquiet_organization_scim_groups Data Source - allquiet"
 subcategory: ""
 description: |-
   The groups that the identity provider pushed to an organization through SCIM, for group_mappings of allquiet_organization_scim_group_mapping. The members of a group are not listed.
-  Needs an API key of the whole organization. All Quiet accepts an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider.
+  Needs an API key of the organization itself. All Quiet accepts an API key of this organization that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key of another organization is refused, also the key of its root organization. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider. Keep such a key like the credentials of an Owner: it can change who signs in for the domains of the organization, and through a SCIM group mapping it can give roles up to Owner.
 ---
 
 # allquiet_organization_scim_groups (Data Source)
 
 The groups that the identity provider pushed to an organization through SCIM, for `group_mappings` of `allquiet_organization_scim_group_mapping`. The members of a group are not listed.
 
-**Needs an API key of the whole organization.** All Quiet accepts an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider.
+**Needs an API key of the organization itself.** All Quiet accepts an API key of this organization that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key of another organization is refused, also the key of its root organization. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider. Keep such a key like the credentials of an Owner: it can change who signs in for the domains of the organization, and through a SCIM group mapping it can give roles up to Owner.
 
 ## Example Usage
 
 ```terraform
-# The API key of the provider must be a key of the whole organization: not restricted to teams and,
+# The API key of the provider must be a key of the organization itself: not restricted to teams and,
 # when it has scopes, with the scope for single sign-on and SCIM setup.
 data "allquiet_organization_scim_groups" "all" {
   organization_id = "f4cfb2c0-3e5a-4f6b-9a66-0d7c2f0d5a11"

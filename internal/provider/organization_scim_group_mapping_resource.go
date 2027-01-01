@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -38,6 +39,8 @@ func (r *OrganizationScimGroupMapping) Schema(_ context.Context, _ resource.Sche
 			"**An apply takes effect at once.** Saving the mapping adds and removes team and organization memberships of every SCIM user, which also removes users from rotations and changes the billed seats. Read the plan before you apply it. SCIM changes only memberships that it created itself; a membership that a person created by hand is left as it is. `last_changes` holds the counts of the last apply.\n\n" +
 			"Set either `automatic` or `group_mappings`. With neither, no group is mapped.\n\n" +
 			"SCIM must be switched on first (`allquiet_organization_scim`). Take `organization_id` from that resource, so that Terraform creates them in this order. Teams that the mapping refers to can be created in the same apply.\n\n" +
+			"**An existing mapping is never replaced by a create.** When the organization already has a mapping that differs from the configuration, creating this resource fails and changes nothing: import the mapping first (`terraform import`, with the id of the organization), so that a plan lists every difference. An empty stored mapping, or one that equals the configuration, is no obstacle. A SCIM group exists only after the identity provider pushed it, so a mapping can name only groups that `allquiet_organization_scim_groups` lists.\n\n" +
+			"**A save that fails half-way.** All Quiet stores the mapping and then applies it to the memberships. When an apply fails with an error that is no refusal, such as a timeout or a server error, the mapping may be stored and only partly applied. A plain second apply then shows no change, because the state is read from All Quiet. Send the mapping again with `terraform apply -replace=<address of this resource>`: that saves the same mapping once more, which finishes it and removes nothing.\n\n" +
 			"**Destroy.** Destroying the resource removes it from the state and leaves the mapping and the memberships in All Quiet, with a warning. To remove the memberships, apply an empty mapping first.\n\n" +
 			"Import the resource with the id of the organization.",
 
@@ -155,7 +158,7 @@ func (r *OrganizationScimGroupMapping) Create(ctx context.Context, req resource.
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if r.save(ctx, &plan, &resp.Diagnostics) {
+	if r.create(ctx, &plan, &resp.Diagnostics) {
 		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	}
 }
@@ -171,6 +174,31 @@ func (r *OrganizationScimGroupMapping) Update(ctx context.Context, req resource.
 	}
 }
 
+const scimGroupMappingExistsSummary = "All Quiet already holds a SCIM group mapping for this organization"
+
+const scimGroupMappingExistsDetail = "The organization has a SCIM group mapping that differs from this configuration. Creating the resource would replace it, and memberships would be removed that no plan listed, because the plan of a new resource shows only what it adds. Nothing was changed.\n\n" +
+	"Import the mapping first with `terraform import <address of this resource> <organization id>`, or with an `import` block. The next plan then shows every difference between the stored mapping and this configuration."
+
+const scimGroupMappingMayBeStoredDetail = "\n\nThe request failed without an answer that refuses it, so the mapping may be stored and only partly applied to the memberships. All Quiet finishes it when the same mapping is saved again. A plain second apply will show no change when the mapping is stored, because the state is read from All Quiet. Send it again with `terraform apply -replace=<address of this resource>`; that saves the same mapping once more and removes nothing."
+
+func (r *OrganizationScimGroupMapping) create(ctx context.Context, plan *OrganizationScimGroupMappingModel, diagnostics *diag.Diagnostics) bool {
+	stored, err := r.client.ReadScimGroupMapping(ctx, plan.OrganizationId.ValueString())
+	if err != nil {
+		addSetupError(diagnostics, "The SCIM group mapping could not be read", err)
+		return false
+	}
+	isInTheWay, problems := storedScimGroupMappingIsInTheWay(ctx, stored, *plan)
+	diagnostics.Append(problems...)
+	if diagnostics.HasError() {
+		return false
+	}
+	if isInTheWay {
+		diagnostics.AddError(scimGroupMappingExistsSummary, scimGroupMappingExistsDetail)
+		return false
+	}
+	return r.save(ctx, plan, diagnostics)
+}
+
 // The state keeps the mapping of the plan and takes the counts from the answer.
 func (r *OrganizationScimGroupMapping) save(ctx context.Context, plan *OrganizationScimGroupMappingModel, diagnostics *diag.Diagnostics) bool {
 	body, problems := scimGroupMappingRequestOf(ctx, *plan)
@@ -179,6 +207,10 @@ func (r *OrganizationScimGroupMapping) save(ctx context.Context, plan *Organizat
 		return false
 	}
 	saved, err := r.client.SaveScimGroupMapping(ctx, plan.OrganizationId.ValueString(), body)
+	if errors.Is(err, errScimGroupMappingMayBeStored) {
+		diagnostics.AddError("The SCIM group mapping was not saved", setupErrorDetail(err)+scimGroupMappingMayBeStoredDetail)
+		return false
+	}
 	if err != nil {
 		addSetupError(diagnostics, "The SCIM group mapping was not saved", err)
 		return false

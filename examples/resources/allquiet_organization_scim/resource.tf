@@ -1,4 +1,4 @@
-# The API key of the provider must be a key of the whole organization: not restricted to teams and,
+# The API key of the provider must be a key of the organization itself: not restricted to teams and,
 # when it has scopes, with the scope for single sign-on and SCIM setup.
 # The organization needs an active single sign-on first.
 resource "allquiet_organization_scim" "example" {

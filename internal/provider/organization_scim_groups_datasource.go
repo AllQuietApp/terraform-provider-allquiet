@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -30,6 +32,7 @@ func NewOrganizationScimGroupsDataSource() datasource.DataSource {
 				"organization_id": schema.StringAttribute{
 					MarkdownDescription: "ID of the organization whose SCIM groups are listed",
 					Required:            true,
+					Validators:          []validator.String{GuidValidator("Not a valid GUID")},
 				},
 				"display_name": schema.StringAttribute{
 					MarkdownDescription: "Lists only the groups with exactly this display name. An identity provider can push several groups with the same name, so check that `groups` holds one entry before you use the first. Left out, every group is listed.",

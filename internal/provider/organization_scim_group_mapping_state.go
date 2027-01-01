@@ -204,3 +204,32 @@ func scimGroupsNamed(groups []scimGroupResponse, displayName types.String) []sci
 	}
 	return selected
 }
+
+// A create must not replace a mapping that All Quiet already holds: the plan of a create lists only what it adds,
+// so memberships would be removed that no plan showed.
+func storedScimGroupMappingIsInTheWay(ctx context.Context, stored *scimGroupMappingResponse, plan OrganizationScimGroupMappingModel) (bool, diag.Diagnostics) {
+	storedAutomatic, storedGroups := scimGroupMappingStateOf(withLowerCaseIds(stored.AutoMappingEnabled, stored.AutoMappingFilter, stored.DefaultTeamRole, stored.DefaultOrganizationRole, stored.GroupMappings))
+	if storedAutomatic.IsNull() && storedGroups.IsNull() {
+		return false, nil
+	}
+	body, diagnostics := scimGroupMappingRequestOf(ctx, plan)
+	if diagnostics.HasError() {
+		return false, diagnostics
+	}
+	plannedAutomatic, plannedGroups := scimGroupMappingStateOf(withLowerCaseIds(body.AutoMappingEnabled, body.AutoMappingFilter, body.DefaultTeamRole, body.DefaultOrganizationRole, body.GroupMappings))
+	return !storedAutomatic.Equal(plannedAutomatic) || !storedGroups.Equal(plannedGroups), diagnostics
+}
+
+func withLowerCaseIds(automatic bool, filter, teamRole, organizationRole *string, groups []scimGroupMappingEntry) *scimGroupMappingResponse {
+	mapping := &scimGroupMappingResponse{AutoMappingEnabled: automatic, AutoMappingFilter: filter, DefaultTeamRole: teamRole, DefaultOrganizationRole: organizationRole}
+	for _, group := range groups {
+		teamIds := make([]string, 0, len(group.TeamIds))
+		for _, teamId := range group.TeamIds {
+			teamIds = append(teamIds, strings.ToLower(teamId))
+		}
+		mapping.GroupMappings = append(mapping.GroupMappings, scimGroupMappingEntry{
+			GroupId: strings.ToLower(group.GroupId), TeamIds: teamIds, TeamRole: group.TeamRole, OrganizationRole: group.OrganizationRole,
+		})
+	}
+	return mapping
+}
