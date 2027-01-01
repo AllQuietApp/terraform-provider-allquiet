@@ -512,6 +512,8 @@ func (r *OutboundIntegration) ModifyPlan(ctx context.Context, req resource.Modif
 		return
 	}
 
+	r.warnThatAStoredSalesforceLoginHostIsReset(ctx, req, resp)
+
 	for _, block := range outboundSettingsKeptWithoutABlock {
 		var stored, configured types.Object
 		resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(block), &stored)...)
@@ -523,6 +525,37 @@ func (r *OutboundIntegration) ModifyPlan(ctx context.Context, req resource.Modif
 			resp.Diagnostics.AddAttributeWarning(path.Root(block), "The settings stay as they are in All Quiet",
 				"The configuration has no "+block+" block, so applying removes the block from the Terraform state only. All Quiet keeps the settings. To change them, set them in a "+block+" block.")
 		}
+	}
+}
+
+// The state holds salesforce_settings only while the configuration has the block, so the plan that adds the block
+// shows no login host that goes. All Quiet is asked for the stored one, which the plan of a resource otherwise never does.
+func (r *OutboundIntegration) warnThatAStoredSalesforceLoginHostIsReset(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	var storedSettings, configuredSettings types.Object
+	var id types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("salesforce_settings"), &storedSettings)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("salesforce_settings"), &configuredSettings)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	if resp.Diagnostics.HasError() || !storedSettings.IsNull() || configuredSettings.IsNull() || configuredSettings.IsUnknown() {
+		return
+	}
+	var configuredLoginHost types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("salesforce_settings").AtName("login_host"), &configuredLoginHost)...)
+	if resp.Diagnostics.HasError() || !configuredLoginHost.IsNull() {
+		return
+	}
+
+	if r.client == nil || id.IsNull() || id.IsUnknown() {
+		resp.Diagnostics.AddWarning(salesforceLoginHostResetSummary, salesforceLoginHostMayBeResetMessage)
+		return
+	}
+	integration, err := r.client.GetOutboundIntegrationResource(ctx, id.ValueString())
+	if err != nil || integration == nil {
+		resp.Diagnostics.AddWarning(salesforceLoginHostResetSummary, salesforceLoginHostMayBeResetMessage)
+		return
+	}
+	if integration.SalesforceSettings != nil && integration.SalesforceSettings.LoginHost != nil {
+		resp.Diagnostics.AddWarning(salesforceLoginHostResetSummary, salesforceLoginHostIsResetMessage(*integration.SalesforceSettings.LoginHost))
 	}
 }
 

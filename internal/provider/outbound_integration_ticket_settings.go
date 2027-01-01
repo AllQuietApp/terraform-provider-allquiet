@@ -496,12 +496,26 @@ func salesforceSettingsSchema() schema.SingleNestedAttribute {
 			"login_host": schema.StringAttribute{
 				MarkdownDescription: "The host of Salesforce where the connection is authorized: `login.salesforce.com`, `test.salesforce.com` for a sandbox, or the My Domain host of the organization, such as `example.my.salesforce.com`. " +
 					"Write the host name in lower case, without `https://` and without a path. A content host (`….file.force.com`) is refused in the plan, because All Quiet stores the My Domain host for it and the state would then differ from the configuration: write the My Domain host. Can be set before the integration is connected; the link that connects it leads to this host. " +
-					"A `salesforce_settings` block without `login_host` resets the host to the default login host of Salesforce, also a host that was chosen in the web app; the plan shows that before it happens. Without a `salesforce_settings` block the stored host stays as it is.",
+					"A `salesforce_settings` block without `login_host` resets the host to the default login host of Salesforce, also a host that was chosen in the web app. The plan shows the host going when the state holds the block, and warns with the stored host when the block is new to the configuration, because the state holds no Salesforce settings until then. Without a `salesforce_settings` block the stored host stays as it is.",
 				Optional:   true,
 				Validators: []validator.String{salesforceLoginHostValidator{}},
 			},
 		},
 	}
+}
+
+const salesforceLoginHostResetSummary = "The Salesforce login host is reset"
+
+const salesforceLoginHostMayBeResetMessage = "The salesforce_settings block of the configuration has no login_host. " +
+	"If All Quiet stores a login host for this integration, also one that was chosen in the web app, applying resets it to the default login host of Salesforce. " +
+	"The plan does not show that as a change, because the state held no salesforce_settings block, and All Quiet could not be asked for the stored host. " +
+	"To keep a host, set login_host to it."
+
+func salesforceLoginHostIsResetMessage(stored string) string {
+	return "All Quiet stores the login host " + stored + " for this integration, and the salesforce_settings block of the configuration has no login_host. " +
+		"Applying resets the host to the default login host of Salesforce, also when it was chosen in the web app. " +
+		"The plan does not show that as a change, because the state held no salesforce_settings block. " +
+		"To keep the host, set login_host to " + stored + "."
 }
 
 const salesforceContentHostSuffix = ".file.force.com"

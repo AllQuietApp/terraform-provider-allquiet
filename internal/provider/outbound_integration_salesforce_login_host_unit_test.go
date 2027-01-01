@@ -13,7 +13,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	resourceschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 func TestSalesforceLoginHostRequest_SendsTheConfiguredHostAndNoneWhenLeftOut(t *testing.T) {
@@ -334,5 +336,118 @@ func TestSalesforcePackageStatusDataSource_ShowsTheReasonOfAnIntegrationThatIsNo
 	}
 	if !strings.Contains(schema.Schema.MarkdownDescription, "connected to Salesforce") {
 		t.Error("expected the description to say that the integration must be connected")
+	}
+}
+
+func planOfSalesforceIntegration(t *testing.T, client *AllQuietAPIClient, stored *OutboundIntegrationModel, planned *OutboundIntegrationModel) resource.ModifyPlanResponse {
+	t.Helper()
+	ctx := context.Background()
+	managed := &OutboundIntegration{client: client}
+	var schema resource.SchemaResponse
+	managed.Schema(ctx, resource.SchemaRequest{}, &schema)
+
+	state := tfsdk.State{Schema: schema.Schema}
+	plan := tfsdk.Plan{Schema: schema.Schema}
+	if stored == nil {
+		state.Raw = tftypes.NewValue(schema.Schema.Type().TerraformType(ctx), nil)
+	} else if diagnostics := state.Set(ctx, stored); diagnostics.HasError() {
+		t.Fatalf("the state does not fit the schema: %v", diagnostics)
+	}
+	if diagnostics := plan.Set(ctx, planned); diagnostics.HasError() {
+		t.Fatalf("the plan does not fit the schema: %v", diagnostics)
+	}
+
+	response := resource.ModifyPlanResponse{Plan: plan}
+	managed.ModifyPlan(ctx, resource.ModifyPlanRequest{State: state, Plan: plan, Config: tfsdk.Config{Schema: schema.Schema, Raw: plan.Raw}}, &response)
+	return response
+}
+
+// The state holds salesforce_settings only while the configuration has the block. The plan that adds the block
+// therefore cannot show a stored login host as a value that goes, so it asks All Quiet and warns.
+func TestSalesforceLoginHostPlan_AddingTheBlockWithoutAHostWarnsThatAStoredHostIsReset(t *testing.T) {
+	integration := func(settings *SalesforceSettings) *OutboundIntegrationModel {
+		return &OutboundIntegrationModel{
+			Id:                 types.StringValue("0d6f5a9c-3b1e-4c2a-8f47-5e9d2b7a6c31"),
+			DisplayName:        types.StringValue("Salesforce"),
+			TeamId:             types.StringValue("7a2c9e4b-6d1f-4b3a-9c58-1f0e3d5b7a92"),
+			Type:               types.StringValue("Salesforce"),
+			SalesforceSettings: settings,
+		}
+	}
+	block := func(loginHost types.String) *SalesforceSettings {
+		return &SalesforceSettings{
+			LoginHost: loginHost, CaseCreateOrigin: types.StringValue("Web"),
+			ResolveStatusNames: types.ListNull(types.StringType), UnresolveStatusNames: types.ListNull(types.StringType),
+			SeverityCriticalPriorityNames: types.ListNull(types.StringType), SeverityWarningPriorityNames: types.ListNull(types.StringType),
+			SeverityMinorPriorityNames: types.ListNull(types.StringType), HideInPreviewsFieldNames: types.ListNull(types.StringType),
+			CreateCaseStatusNames: types.ListNull(types.StringType), CreateCaseStatusNamesResolved: types.ListNull(types.StringType),
+			CreateCasePriorityNames: types.ListNull(types.StringType), CreateCaseRecordTypeIds: types.ListNull(types.StringType),
+		}
+	}
+	stored := `"test.salesforce.com"`
+
+	cases := map[string]struct {
+		state    *OutboundIntegrationModel
+		plan     *OutboundIntegrationModel
+		answer   string
+		wanted   []string
+		requests int
+	}{
+		"the block is added without a host and All Quiet stores one": {integration(nil), integration(block(types.StringNull())), salesforceAnswer(stored),
+			[]string{"All Quiet stores the login host test.salesforce.com", "resets", "web app", "does not show", "set login_host to test.salesforce.com"}, 1},
+		"the block is added without a host and All Quiet stores none": {integration(nil), integration(block(types.StringNull())), salesforceAnswer(`null`), nil, 1},
+		"the block is added with a host":                              {integration(nil), integration(block(types.StringValue("login.salesforce.com"))), salesforceAnswer(stored), nil, 0},
+		"the state has the block, so the plan shows the host going":   {integration(block(types.StringValue("test.salesforce.com"))), integration(block(types.StringNull())), salesforceAnswer(stored), nil, 0},
+		"no block in the configuration":                               {integration(nil), integration(nil), salesforceAnswer(stored), nil, 0},
+		"a new integration":                                           {nil, integration(block(types.StringNull())), salesforceAnswer(stored), nil, 0},
+		"All Quiet cannot be asked": {integration(nil), integration(block(types.StringNull())), "",
+			[]string{"If All Quiet stores a login host", "resets", "web app", "does not show", "set login_host"}, 1},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			requests := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests++
+				if r.Method != http.MethodGet {
+					t.Errorf("expected the plan to read only, got %s", r.Method)
+				}
+				if tc.answer == "" {
+					w.WriteHeader(http.StatusInternalServerError)
+					return
+				}
+				_, _ = w.Write([]byte(tc.answer))
+			}))
+			defer server.Close()
+
+			response := planOfSalesforceIntegration(t, NewAllQuietAPIClient("EXAMPLE_SECRET_key", server.URL, nil, "test"), tc.state, tc.plan)
+
+			if response.Diagnostics.HasError() {
+				t.Fatalf("expected no error, got %v", response.Diagnostics)
+			}
+			var warnings []string
+			for _, diagnostic := range response.Diagnostics.Warnings() {
+				if strings.Contains(diagnostic.Summary(), "login host") {
+					warnings = append(warnings, diagnostic.Summary()+"\n"+diagnostic.Detail())
+				}
+			}
+			if requests != tc.requests {
+				t.Errorf("expected %d requests to All Quiet, got %d", tc.requests, requests)
+			}
+			if tc.wanted == nil {
+				if len(warnings) != 0 {
+					t.Fatalf("expected no warning about the login host, got %v", warnings)
+				}
+				return
+			}
+			if len(warnings) != 1 {
+				t.Fatalf("expected one warning about the login host, got %d", len(warnings))
+			}
+			for _, wanted := range tc.wanted {
+				if !strings.Contains(warnings[0], wanted) {
+					t.Errorf("expected the warning to hold %q, got %s", wanted, warnings[0])
+				}
+			}
+		})
 	}
 }

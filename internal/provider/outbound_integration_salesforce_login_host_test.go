@@ -124,6 +124,32 @@ func TestAccOutboundIntegrationResourceSalesforceLoginHost_WithoutTheBlockAHostS
 	)
 }
 
+// The state holds no salesforce_settings while the configuration has no block, so the plan that adds the block cannot
+// show the stored host as a value that goes. It warns; the unit tests hold the text.
+func TestAccOutboundIntegrationResourceSalesforceLoginHost_AddingTheBlockWithoutAHostClearsOneStoredOutsideTerraform(t *testing.T) {
+	var id string
+	config := testAccSalesforceConfig("")
+
+	testAccSteps(t,
+		resource.TestStep{Config: config, Check: rememberTheId(salesforceIntegrationAddress, &id)},
+		resource.TestStep{
+			PreConfig:        storesASalesforceLoginHostOutsideTerraform(t, &id, "test.salesforce.com", types.StringNull()),
+			Config:           testAccSalesforceConfig(`    case_create_origin = "Web"`),
+			ConfigPlanChecks: expectSalesforceIntegration(plancheck.ResourceActionUpdate),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckNoResourceAttr(salesforceIntegrationAddress, "salesforce_settings.login_host"),
+				allQuietStoresNoSalesforceLoginHost(salesforceIntegrationAddress),
+			),
+		},
+		resource.TestStep{
+			PreConfig:        storesASalesforceLoginHostOutsideTerraform(t, &id, "test.salesforce.com", types.StringValue("Web")),
+			Config:           testAccSalesforceConfig("    case_create_origin = \"Web\"\n    login_host         = \"test.salesforce.com\""),
+			ConfigPlanChecks: expectSalesforceIntegration(plancheck.ResourceActionNoop),
+			Check:            allQuietStoresTheSalesforceLoginHost(salesforceIntegrationAddress, "test.salesforce.com"),
+		},
+	)
+}
+
 const importedSalesforceIntegrationAddress = "allquiet_outbound_integration.imported"
 
 func testAccSalesforceImportConfig(importedSettings string) string {
