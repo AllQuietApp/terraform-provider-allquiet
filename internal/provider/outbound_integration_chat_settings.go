@@ -81,8 +81,9 @@ const googleChatInstallationAttribute = "google_chat_settings.installation_id"
 func chatInstallationDescription(place string) string {
 	return "The installation of the All Quiet app in " + place + " that the integration is created from: the id at the end of the link in the welcome message the app posts after it was added. " +
 		"Required to create the integration. Treat it like a password: whoever knows it can connect that chat to a team in All Quiet. " +
+		"Take it from a sensitive variable and do not pass it through a resource or an output that is not sensitive, such as `terraform_data`: the plan prints it in clear text there. " +
 		"Write-only: it is never read back from All Quiet, so the state of an imported integration holds none; the first apply with the id of its installation stores it in the state and changes nothing else, and All Quiet refuses another id. " +
-		"An integration stays on its installation: another id replaces the integration, and an id that is known only after the apply plans no replacement. " +
+		"An integration stays on its installation: another id replaces the integration, and an id that is known only after the apply plans no replacement; if it then is another id, the apply stops without changing anything and the next plan shows the replacement. " +
 		"All Quiet ends an installation when its last integration is deleted and refuses its id from then on; the app then has to be added again, which gives a new id. " +
 		"So replacing the last integration of an installation with the same id (for example with `-replace`) needs `create_before_destroy`, and with another id the installation in the state ends either way."
 }
