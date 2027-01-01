@@ -99,8 +99,8 @@ func salesforceLoginHostAttribute(t *testing.T) resourceschema.StringAttribute {
 // host. The plan refuses what All Quiet would store differently, so the state never differs from the configuration.
 func TestSalesforceLoginHost_ThePlanRefusesWhatAllQuietWouldStoreDifferently(t *testing.T) {
 	loginHost := salesforceLoginHostAttribute(t)
-	if !loginHost.Optional || !loginHost.Computed || loginHost.Sensitive {
-		t.Error("expected login_host to be optional, computed and not sensitive")
+	if !loginHost.Optional || loginHost.Computed || len(loginHost.PlanModifiers) != 0 || loginHost.Sensitive {
+		t.Error("expected login_host to be optional, not computed, without plan modifiers and not sensitive")
 	}
 
 	cases := map[string]struct {
@@ -202,6 +202,46 @@ func TestSalesforceLoginHostApply_SendsTheHostAndReportsOneThatAllQuietStoresDif
 				}
 			}
 		})
+	}
+
+	withoutSettings := `{"id":"0d6f5a9c-3b1e-4c2a-8f47-5e9d2b7a6c31","displayName":"Salesforce","teamId":"7a2c9e4b-6d1f-4b3a-9c58-1f0e3d5b7a92","type":"Salesforce"}`
+	for name, configured := range map[string]types.String{"configured": types.StringValue("example.my.salesforce.com"), "left out": types.StringUnknown()} {
+		t.Run("an answer without Salesforce settings, the host "+name, func(t *testing.T) {
+			var answer outboundIntegrationResponse
+			if err := json.Unmarshal([]byte(withoutSettings), &answer); err != nil {
+				t.Fatal(err)
+			}
+			planned := &OutboundIntegrationModel{SalesforceSettings: &SalesforceSettings{LoginHost: configured, CaseCreateOrigin: types.StringValue("Web")}}
+
+			err := ensureSalesforceLoginHostWasStoredAsConfigured(planned, &answer)
+			wanted := "All Quiet stored no Salesforce login host instead of example.my.salesforce.com. The All Quiet API at this endpoint may be older than this version of the provider"
+			if configured.IsUnknown() && err != nil {
+				t.Errorf("expected no error for a configuration that leaves the host out, got %v", err)
+			}
+			if !configured.IsUnknown() && (err == nil || !strings.Contains(err.Error(), wanted)) {
+				t.Errorf("expected %q, got %v", wanted, err)
+			}
+
+			mapOutboundIntegrationResponseToModel(context.Background(), &answer, planned)
+			if planned.SalesforceSettings == nil || !planned.SalesforceSettings.LoginHost.IsNull() {
+				t.Errorf("expected the state to hold no login host, got %v", planned.SalesforceSettings)
+			}
+			if planned.SalesforceSettings != nil && planned.SalesforceSettings.CaseCreateOrigin.ValueString() != "Web" {
+				t.Error("expected the other settings of the plan to stay in the state")
+			}
+		})
+	}
+
+	cleared := &OutboundIntegrationModel{SalesforceSettings: &SalesforceSettings{LoginHost: types.StringNull()}}
+	var withoutHost outboundIntegrationResponse
+	if err := json.Unmarshal([]byte(salesforceAnswer(`null`)), &withoutHost); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureSalesforceLoginHostWasStoredAsConfigured(cleared, &withoutHost); err != nil {
+		t.Errorf("expected no error after the host was cleared, got %v", err)
+	}
+	if body := requestJSON(t, mapOutboundIntegrationCreateRequest(cleared)); !strings.Contains(body, `"loginHost":null`) {
+		t.Errorf("expected the request to clear the host, got %s", body)
 	}
 
 	leftOut := &OutboundIntegrationModel{SalesforceSettings: &SalesforceSettings{LoginHost: types.StringUnknown()}}
