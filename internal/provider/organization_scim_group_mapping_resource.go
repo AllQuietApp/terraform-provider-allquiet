@@ -34,10 +34,10 @@ func (r *OrganizationScimGroupMapping) Metadata(_ context.Context, req resource.
 
 func (r *OrganizationScimGroupMapping) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "How the SCIM groups of an organization map to teams and roles. The resource holds the whole mapping: what it leaves out is removed.\n\n" + ownerTokenNote + "\n\n" +
+		MarkdownDescription: "How the SCIM groups of an organization map to teams and roles. The resource holds the whole mapping: what it leaves out is removed.\n\n" + setupKeyNote + "\n\n" +
 			"**An apply takes effect at once.** Saving the mapping adds and removes team and organization memberships of every SCIM user, which also removes users from rotations and changes the billed seats. Read the plan before you apply it. SCIM changes only memberships that it created itself; a membership that a person created by hand is left as it is. `last_changes` holds the counts of the last apply.\n\n" +
 			"Set either `automatic` or `group_mappings`. With neither, no group is mapped.\n\n" +
-			"SCIM must be switched on first (`allquiet_organization_scim`). Take `organization_id` from that resource, so that Terraform creates them in this order.\n\n" +
+			"SCIM must be switched on first (`allquiet_organization_scim`). Take `organization_id` from that resource, so that Terraform creates them in this order. Teams that the mapping refers to can be created in the same apply.\n\n" +
 			"**Destroy.** Destroying the resource removes it from the state and leaves the mapping and the memberships in All Quiet, with a warning. To remove the memberships, apply an empty mapping first.\n\n" +
 			"Import the resource with the id of the organization.",
 
@@ -180,7 +180,7 @@ func (r *OrganizationScimGroupMapping) save(ctx context.Context, plan *Organizat
 	}
 	saved, err := r.client.SaveScimGroupMapping(ctx, plan.OrganizationId.ValueString(), body)
 	if err != nil {
-		addOwnerTokenError(diagnostics, "The SCIM group mapping was not saved", err)
+		addSetupError(diagnostics, "The SCIM group mapping was not saved", err)
 		return false
 	}
 	plan.Id = plan.OrganizationId
@@ -197,7 +197,7 @@ func (r *OrganizationScimGroupMapping) Read(ctx context.Context, req resource.Re
 
 	mapping, err := r.client.ReadScimGroupMapping(ctx, state.OrganizationId.ValueString())
 	if err != nil {
-		addOwnerTokenError(&resp.Diagnostics, "The SCIM group mapping could not be read", err)
+		addSetupError(&resp.Diagnostics, "The SCIM group mapping could not be read", err)
 		return
 	}
 	state.Id = state.OrganizationId

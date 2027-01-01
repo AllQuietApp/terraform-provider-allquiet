@@ -4,37 +4,25 @@ page_title: "allquiet_organization_scim_groups Data Source - allquiet"
 subcategory: ""
 description: |-
   The groups that the identity provider pushed to an organization through SCIM, for group_mappings of allquiet_organization_scim_group_mapping. The members of a group are not listed.
-  Needs the personal access token of an Owner. All Quiet accepts only the personal access token of a user who is Owner of the organization. The token must not be restricted to teams and, when it has scopes, needs the scope for single sign-on and SCIM setup. An organization API key is refused. Configure a provider with such a token as api_key, for example under an alias, and use it for this resource with provider = allquiet.<alias>.
+  Needs an API key of the whole organization. All Quiet accepts an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider.
 ---
 
 # allquiet_organization_scim_groups (Data Source)
 
 The groups that the identity provider pushed to an organization through SCIM, for `group_mappings` of `allquiet_organization_scim_group_mapping`. The members of a group are not listed.
 
-**Needs the personal access token of an Owner.** All Quiet accepts only the personal access token of a user who is Owner of the organization. The token must not be restricted to teams and, when it has scopes, needs the scope for single sign-on and SCIM setup. An organization API key is refused. Configure a provider with such a token as `api_key`, for example under an `alias`, and use it for this resource with `provider = allquiet.<alias>`.
+**Needs an API key of the whole organization.** All Quiet accepts an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider.
 
 ## Example Usage
 
 ```terraform
-# SCIM groups are listed with the personal access token of an Owner of the organization.
-# An organization API key is refused.
-provider "allquiet" {
-  alias   = "owner"
-  api_key = var.owner_personal_access_token
-}
-
-variable "owner_personal_access_token" {
-  type      = string
-  sensitive = true
-}
-
+# The API key of the provider must be a key of the whole organization: not restricted to teams and,
+# when it has scopes, with the scope for single sign-on and SCIM setup.
 data "allquiet_organization_scim_groups" "all" {
-  provider        = allquiet.owner
   organization_id = "f4cfb2c0-3e5a-4f6b-9a66-0d7c2f0d5a11"
 }
 
 data "allquiet_organization_scim_groups" "engineering" {
-  provider        = allquiet.owner
   organization_id = "f4cfb2c0-3e5a-4f6b-9a66-0d7c2f0d5a11"
   display_name    = "Engineering"
 }

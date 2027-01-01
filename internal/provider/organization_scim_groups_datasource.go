@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -26,7 +25,7 @@ func NewOrganizationScimGroupsDataSource() datasource.DataSource {
 	return &lookupDataSource[OrganizationScimGroupsDataSourceModel]{
 		name: "organization_scim_groups",
 		schema: schema.Schema{
-			MarkdownDescription: "The groups that the identity provider pushed to an organization through SCIM, for `group_mappings` of `allquiet_organization_scim_group_mapping`. The members of a group are not listed.\n\n" + ownerTokenNote,
+			MarkdownDescription: "The groups that the identity provider pushed to an organization through SCIM, for `group_mappings` of `allquiet_organization_scim_group_mapping`. The members of a group are not listed.\n\n" + setupKeyNote,
 			Attributes: map[string]schema.Attribute{
 				"organization_id": schema.StringAttribute{
 					MarkdownDescription: "ID of the organization whose SCIM groups are listed",
@@ -45,11 +44,8 @@ func NewOrganizationScimGroupsDataSource() datasource.DataSource {
 		},
 		read: func(ctx context.Context, client *AllQuietAPIClient, data *OrganizationScimGroupsDataSourceModel) error {
 			groups, err := client.ListScimGroups(ctx, data.OrganizationId.ValueString())
-			if errors.Is(err, errOwnerTokenNeeded) {
-				return fmt.Errorf("%s\n\nAll Quiet answered:\n%w", ownerTokenNeededDetail, err)
-			}
 			if err != nil {
-				return err
+				return errors.New(setupErrorDetail(err))
 			}
 			groups = scimGroupsNamed(groups, data.DisplayName)
 			data.Groups = make([]OrganizationScimGroupModel, len(groups))

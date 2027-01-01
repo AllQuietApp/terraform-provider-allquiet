@@ -3,13 +3,10 @@ package provider
 import (
 	"context"
 	"fmt"
-	"os"
 	"regexp"
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/hashicorp/terraform-plugin-framework/providerserver"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
@@ -41,8 +38,7 @@ func scimStaysSwitchedOn(client *AllQuietAPIClient, organizationId string) func(
 }
 
 func TestAccOrganizationScim_SwitchesScimOnChangesItsSettingsAndLeavesItOnAfterDestroy(t *testing.T) {
-	client := testAccUseOwnerToken(t)
-	organizationId := testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITH_SIGN_IN_ID")
+	client, organizationId := testAccUseKeyOfOrganization(t, organizationWithSignIn)
 	var baseUrl string
 
 	resource.Test(t, resource.TestCase{
@@ -83,8 +79,7 @@ func TestAccOrganizationScim_SwitchesScimOnChangesItsSettingsAndLeavesItOnAfterD
 }
 
 func TestAccOrganizationScim_WithoutSingleSignOnIsRefused(t *testing.T) {
-	testAccUseOwnerToken(t)
-	organizationId := testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITHOUT_SIGN_IN_ID")
+	_, organizationId := testAccUseKeyOfOrganization(t, organizationWithoutSignIn)
 
 	testAccSteps(t, resource.TestStep{
 		Config:      scimConfig(organizationId, ""),
@@ -94,15 +89,6 @@ func TestAccOrganizationScim_WithoutSingleSignOnIsRefused(t *testing.T) {
 
 func scimMappingConfig(organizationId string, teams string, mapping string) string {
 	return fmt.Sprintf(`
-variable "owner_token" {
-  type      = string
-  sensitive = true
-}
-
-provider "allquietowner" {
-  api_key = var.owner_token
-}
-
 resource "allquiet_team" "first" {
   display_name = "SCIM mapping first %[2]s"
 }
@@ -112,38 +98,29 @@ resource "allquiet_team" "second" {
 }
 
 data "allquiet_organization_scim_groups" "all" {
-  provider        = allquietowner
   organization_id = %[1]q
 }
 
 data "allquiet_organization_scim_groups" "engineering" {
-  provider        = allquietowner
   organization_id = %[1]q
   display_name    = "Engineering"
 }
 
 data "allquiet_organization_scim_groups" "operations" {
-  provider        = allquietowner
   organization_id = %[1]q
   display_name    = "Operations"
 }
 
 resource "allquiet_organization_scim_group_mapping" "test" {
-  provider        = allquietowner
   organization_id = %[1]q
 %[3]s
 }
 `, organizationId, teams, mapping)
 }
 
-// The teams are created with an API key of the organization and the mapping with the token of an Owner, as the
-// documentation describes it: two configurations of the provider. The test framework serves every configuration
-// of one provider name from one instance, so the second configuration has a name of its own here.
+// The teams and the mapping that refers to them are created in one apply with the one key of the organization.
 func TestAccOrganizationScimGroupMapping_MapsGroupsToTeamsReportsTheChangesAndStaysAfterDestroy(t *testing.T) {
-	client := testAccUseOwnerToken(t)
-	organizationId := testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITH_SCIM_ID")
-	t.Setenv("TF_VAR_owner_token", os.Getenv("ALLQUIET_TEST_OWNER_TOKEN"))
-	t.Setenv("ALLQUIET_API_KEY", testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITH_SCIM_API_KEY"))
+	client, organizationId := testAccUseKeyOfOrganization(t, organizationWithScim)
 	teams := uuid.New().String()
 	engineeringToFirst := `
   group_mappings = [{
@@ -171,11 +148,8 @@ func TestAccOrganizationScimGroupMapping_MapsGroupsToTeamsReportsTheChangesAndSt
   }`
 
 	resource.Test(t, resource.TestCase{
-		PreCheck: func() { testAccPreCheck(t) },
-		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-			"allquiet":      providerserver.NewProtocol6WithError(New("test")()),
-			"allquietowner": providerserver.NewProtocol6WithError(New("test")()),
-		},
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		CheckDestroy: func(*terraform.State) error {
 			mapping, err := client.ReadScimGroupMapping(context.Background(), organizationId)
 			if err != nil {
@@ -231,8 +205,7 @@ func TestAccOrganizationScimGroupMapping_MapsGroupsToTeamsReportsTheChangesAndSt
 }
 
 func TestAccOrganizationScimGroupMapping_AMappingThatAllQuietRefusesIsRefusedInThePlan(t *testing.T) {
-	testAccUseOwnerToken(t)
-	organizationId := testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITH_SCIM_ID")
+	_, organizationId := testAccUseKeyOfOrganization(t, organizationWithScim)
 	config := func(mapping string) string {
 		return fmt.Sprintf(`
 resource "allquiet_organization_scim_group_mapping" "test" {
@@ -267,13 +240,9 @@ resource "allquiet_organization_scim_group_mapping" "test" {
 	)
 }
 
-func TestAccOrganizationScimGroups_AnOrganizationApiKeyIsRefusedWithTheCredentialThatIsNeeded(t *testing.T) {
-	organizationId := testAccOrganizationOfTheOwner(t, "ALLQUIET_TEST_ORGANIZATION_WITHOUT_SIGN_IN_ID")
-	key := os.Getenv("ALLQUIET_TEST_OWNER_ORGANIZATION_API_KEY")
-	if key == "" {
-		t.Skip("ALLQUIET_TEST_OWNER_ORGANIZATION_API_KEY is not set")
-	}
-	t.Setenv("ALLQUIET_API_KEY", key)
+func TestAccOrganizationScimGroups_AKeyThatIsRestrictedToTeamsIsRefusedWithTheKeyThatIsNeeded(t *testing.T) {
+	organizationId := testAccVariable(t, organizationWithoutSignIn+"_ID")
+	t.Setenv("ALLQUIET_API_KEY", testAccVariable(t, "ALLQUIET_TEST_TEAM_RESTRICTED_API_KEY"))
 
 	testAccSteps(t, resource.TestStep{
 		Config: fmt.Sprintf(`
@@ -281,6 +250,6 @@ data "allquiet_organization_scim_groups" "all" {
   organization_id = %q
 }
 `, organizationId),
-		ExpectError: regexp.MustCompile(`(?s)personal\s+access\s+token\s+of\s+a\s+user\s+who\s+is\s+Owner.*An\s+organization\s+API\s+key\s+is\s+refused`),
+		ExpectError: regexp.MustCompile(`(?s)API\s+key\s+of\s+the\s+organization,\s+or\s+of\s+its\s+root\s+organization,\s+that\s+is\s+not\s+restricted\s+to\s+teams.*All\s+Quiet\s+answered`),
 	})
 }

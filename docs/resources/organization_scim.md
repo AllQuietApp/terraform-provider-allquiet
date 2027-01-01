@@ -4,7 +4,7 @@ page_title: "allquiet_organization_scim Resource - allquiet"
 subcategory: ""
 description: |-
   SCIM user provisioning of an organization: creating the resource switches it on, and its arguments are the settings.
-  Needs the personal access token of an Owner. All Quiet accepts only the personal access token of a user who is Owner of the organization. The token must not be restricted to teams and, when it has scopes, needs the scope for single sign-on and SCIM setup. An organization API key is refused. Configure a provider with such a token as api_key, for example under an alias, and use it for this resource with provider = allquiet.<alias>.
+  Needs an API key of the whole organization. All Quiet accepts an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider.
   The organization needs an active single sign-on first (allquiet_organization_single_sign_on with status Active); until then All Quiet refuses to switch SCIM on.
   Destroy. SCIM cannot be switched off through the API. Destroying the resource removes it from the state and leaves SCIM on in All Quiet, with a warning.
   Import the resource with the id of the organization.
@@ -14,7 +14,7 @@ description: |-
 
 SCIM user provisioning of an organization: creating the resource switches it on, and its arguments are the settings.
 
-**Needs the personal access token of an Owner.** All Quiet accepts only the personal access token of a user who is Owner of the organization. The token must not be restricted to teams and, when it has scopes, needs the scope for single sign-on and SCIM setup. An organization API key is refused. Configure a provider with such a token as `api_key`, for example under an `alias`, and use it for this resource with `provider = allquiet.<alias>`.
+**Needs an API key of the whole organization.** All Quiet accepts an API key of the organization, or of its root organization, that is not restricted to teams and, when it has scopes, has the scope for single sign-on and SCIM setup. A key that is restricted to teams is refused, and so is a personal access token: All Quiet refuses those on every request of this provider.
 
 The organization needs an active single sign-on first (`allquiet_organization_single_sign_on` with `status` `Active`); until then All Quiet refuses to switch SCIM on.
 
@@ -25,22 +25,10 @@ Import the resource with the id of the organization.
 ## Example Usage
 
 ```terraform
-# SCIM is set up with the personal access token of an Owner of the organization.
-# An organization API key is refused.
-provider "allquiet" {
-  alias   = "owner"
-  api_key = var.owner_personal_access_token
-}
-
-variable "owner_personal_access_token" {
-  type      = string
-  sensitive = true
-}
-
+# The API key of the provider must be a key of the whole organization: not restricted to teams and,
+# when it has scopes, with the scope for single sign-on and SCIM setup.
 # The organization needs an active single sign-on first.
 resource "allquiet_organization_scim" "example" {
-  provider = allquiet.owner
-
   organization_id                   = "f4cfb2c0-3e5a-4f6b-9a66-0d7c2f0d5a11"
   require_phone_number_confirmation = true
 }
