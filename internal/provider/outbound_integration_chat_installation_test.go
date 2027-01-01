@@ -396,3 +396,30 @@ resource "terraform_data" "installation" {
 		})
 	}
 }
+
+// Terraform plans the configuration before it destroys, and the provider cannot tell that plan from any other, so the
+// refusal of an id that is not known yet stops a destroy as well. With the id known, the destroy goes through.
+func TestAccOutboundIntegrationResourceChatInstallation_ADestroyIsRefusedWhileTheIdIsNotKnownAndWorksOnceItIs(t *testing.T) {
+	for name, c := range chatInstallationCases {
+		t.Run(name, func(t *testing.T) {
+			installationId := c.installationId(t)
+			created := c.config("Destroyed", c.installation(installationId))
+			knownLater := `
+resource "terraform_data" "other_installation" {
+  input = "` + uuid.NewString() + `"
+}
+` + c.config("Destroyed", "    installation_id = terraform_data.other_installation.output")
+
+			testAccSteps(t,
+				resource.TestStep{Config: created},
+				resource.TestStep{
+					Config:      knownLater,
+					Destroy:     true,
+					ExpectError: regexp.MustCompile(`(?s)The\s+installation\s+id\s+is\s+not\s+known\s+yet.*terraform\s+destroy\s+-refresh=false`),
+				},
+				resource.TestStep{Config: created, PlanOnly: true, Check: c.holdsTheInstallationId(chatIntegrationAddress, installationId)},
+				resource.TestStep{Config: created, Destroy: true},
+			)
+		})
+	}
+}

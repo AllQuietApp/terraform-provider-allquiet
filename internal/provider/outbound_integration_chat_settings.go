@@ -93,7 +93,7 @@ func chatInstallationDescription(place string, attribute string) string {
 		"Required to create the integration. Treat it like a password: whoever knows it can connect that chat to a team in All Quiet. " +
 		"Take it from a sensitive variable and do not pass it through a resource or an output that is not sensitive, such as `terraform_data`: the plan prints it in clear text there. " +
 		"Write-only: it is never read back from All Quiet, so the state of an imported integration holds none; the first apply with the id of its installation stores it in the state and changes nothing else, and All Quiet refuses another id. " +
-		"An integration stays on its installation: another id replaces the integration, and the plan refuses an id that is known only after the apply once the state holds one, because it cannot tell yet whether the integration has to be replaced; a new integration can be created from such an id. " +
+		"An integration stays on its installation: another id replaces the integration, and the plan refuses an id that is known only after the apply once the state holds one, because it cannot tell yet whether the integration has to be replaced; a new integration can be created from such an id. While the id is not known, `terraform destroy` is stopped the same way: run `terraform destroy -refresh=false`, or apply what the id comes from first. " +
 		"All Quiet ends an installation when its last integration is deleted and refuses its id from then on. To connect the chat again, " + chatInstallationComesBack(attribute) + ". " +
 		"So replacing the last integration of an installation with the same id (for example with `-replace`) needs `create_before_destroy`, and with another id the installation in the state ends either way."
 }
@@ -135,7 +135,8 @@ const installationIdNotKnownYetSummary = "The installation id is not known yet"
 
 func installationIdNotKnownYetMessage(attribute string) string {
 	return attribute + " is known only after the apply, and the state holds the installation id this integration was created from, so the plan cannot tell whether the integration has to be replaced. " +
-		"Apply what the id comes from first (for example with -target), or take the id from a value that is known in the plan, such as a sensitive variable."
+		"Apply what the id comes from first (for example with -target), or take the id from a value that is known in the plan, such as a sensitive variable. " +
+		"A destroy is stopped the same way, because Terraform plans the configuration before it destroys: run terraform destroy -refresh=false, or apply what the id comes from first."
 }
 
 // Terraform plans again during the apply, when the id is known. A replacement asked for only then changes the
