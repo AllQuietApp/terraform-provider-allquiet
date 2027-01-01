@@ -43,7 +43,7 @@ func (r *OrganizationSingleSignOn) Schema(_ context.Context, _ resource.SchemaRe
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "The single sign-on of an organization through OpenID Connect.\n\n" + setupKeyNote + "\n\n" +
 			"**An apply submits a request and ends.** All Quiet approves the request by itself once every domain is proven with a DNS TXT record and the break-glass users have confirmed their email addresses. That can take minutes or days, so the apply does not wait: `status` is `Pending` until the request is approved and `Active` from then on, and every plan reads it again. Create the TXT records from `dns_txt_records`, at the domain itself. A request that is not approved within 14 days expires; the next plan then shows the resource as to be created again.\n\n" +
-			"**A change is a new request.** While a request waits, a changed argument cancels it and submits a new one in the same apply. A domain keeps its TXT value and its proof, so DNS records made from `dns_txt_records` stay. Once the sign-in tenant is active, a changed argument submits a request that renews it: the arguments of this resource are what was asked for, and `active_tenant` shows what All Quiet uses for sign-in until the request is approved. A renewal whose domains are still proven is approved within about a minute.\n\n" +
+			"**A change is a new request.** While a request waits, a changed argument cancels it and submits a new one in the same apply. A domain keeps its TXT value and its proof, so DNS records made from `dns_txt_records` stay. When All Quiet refuses the new request, the earlier one is already cancelled and no request is waiting: the error says so, the state shows it, and the next apply submits again. Once the sign-in tenant is active, a changed argument submits a request that renews it: the arguments of this resource are what was asked for, and `active_tenant` shows what All Quiet uses for sign-in until the request is approved. A renewal whose domains are still proven is approved within about a minute.\n\n" +
 			"**The client secret is never read back.** A secret that was changed outside Terraform does not show in a plan. Import the resource with the id of the organization. After an import the secret is empty in the state, and the next apply submits the configuration as a request unless `lifecycle.ignore_changes` lists `client_secret`.\n\n" +
 			"**Destroy.** While only a request waits, destroying the resource cancels the request. An active sign-in tenant cannot be ended through the API: destroying the resource then removes it from the state, cancels a waiting renewal, and leaves the tenant in All Quiet, with a warning. Users who were invited as break-glass users stay members of the organization.",
 
@@ -83,18 +83,18 @@ func (r *OrganizationSingleSignOn) Schema(_ context.Context, _ resource.SchemaRe
 			"domains": schema.SetAttribute{
 				Required:            true,
 				ElementType:         types.StringType,
-				MarkdownDescription: "The email domains whose users sign in through the identity provider, in lower case. Each one must be proven with the TXT record from `dns_txt_records`.",
+				MarkdownDescription: "The email domains whose users sign in through the identity provider, in lower case, at most 50. Each one must be proven with the TXT record from `dns_txt_records`.",
 				Validators: []validator.Set{
-					setvalidator.SizeAtLeast(1),
+					setvalidator.SizeBetween(1, 50),
 					setvalidator.ValueStringsAre(singleSignOnDomainValidator{}),
 				},
 			},
 			"break_glass_emails": schema.SetAttribute{
 				Required:            true,
 				ElementType:         types.StringType,
-				MarkdownDescription: "Email addresses of users who can still sign in with a password when the identity provider fails, at least one. Each address must use one of `domains`. Submitting the request invites the addresses that are not members of the organization yet, in the name of the billing user of the organization. The request is approved automatically only when every address is confirmed and at least one of them is an Owner or the billing user of the organization.",
+				MarkdownDescription: "Email addresses of users who can still sign in with a password when the identity provider fails, at least one and at most 20. Each address must use one of `domains`. Submitting the request invites the addresses that are not members of the organization yet, in the name of the billing user of the organization. The request is approved automatically only when every address is confirmed and at least one of them is an Owner or the billing user of the organization.",
 				Validators: []validator.Set{
-					setvalidator.SizeAtLeast(1),
+					setvalidator.SizeBetween(1, 20),
 					setvalidator.ValueStringsAre(stringvalidator.RegexMatches(regexp.MustCompile(`^\S+@\S+$`), "must be an email address without whitespace")),
 				},
 			},
@@ -109,12 +109,12 @@ func (r *OrganizationSingleSignOn) Schema(_ context.Context, _ resource.SchemaRe
 			},
 			"status": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "`Pending` while a request waits for approval, also when it is to renew an active sign-in tenant. `Active` when the sign-in tenant uses the arguments of this resource.",
+				MarkdownDescription: "`Pending` while a request waits for approval, also when it is to renew an active sign-in tenant. `Active` when the sign-in tenant uses the arguments of this resource. `NotWaiting` after a change that All Quiet refused when there is no sign-in tenant: the earlier request is cancelled and none waits.",
 			},
 			"dns_txt_records": schema.MapAttribute{
 				Computed:            true,
 				ElementType:         types.StringType,
-				MarkdownDescription: "The value of the DNS TXT record that proves a domain, by domain. Create each record at the domain itself. A domain keeps its value from one request to the next, so a plan shows only the value of a new domain as known after the apply. All Quiet reports the values only while a request waits; once it is approved, the state keeps the values of the domains that the sign-in tenant uses. After an import of an active sign-in tenant the map is empty.",
+				MarkdownDescription: "The value of the DNS TXT record that proves a domain, by domain. Create each record at the domain itself. A domain keeps its value from the waiting request to the one that replaces it, so such a plan shows only the value of a new domain as known after the apply. Without a waiting request, a plan shows every value as known after the apply, because All Quiet removes the value of a domain that nothing uses any more. All Quiet reports the values only while a request waits; once it is approved, the state keeps the values of the domains that the sign-in tenant uses. After an import of an active sign-in tenant the map is empty.",
 			},
 			"request": schema.SingleNestedAttribute{
 				Computed:            true,
@@ -181,10 +181,14 @@ func (r *OrganizationSingleSignOn) ModifyPlan(ctx context.Context, req resource.
 	var stored, planned OrganizationSingleSignOnModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &stored)...)
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &planned)...)
-	if resp.Diagnostics.HasError() || !planned.DnsTxtRecords.IsUnknown() {
+	if resp.Diagnostics.HasError() || !planned.DnsTxtRecords.IsUnknown() || r.client == nil || stored.DnsTxtRecords.IsNull() {
 		return
 	}
-	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("dns_txt_records"), plannedTxtRecords(planned.Domains, stored.DnsTxtRecords))...)
+	var waiting *singleSignOnRequestResponse
+	if remote, err := r.client.ReadSingleSignOn(ctx, stored.OrganizationId.ValueString()); err == nil {
+		waiting = remote.Request
+	}
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("dns_txt_records"), plannedTxtRecords(planned.Domains, stored.DnsTxtRecords, waiting))...)
 }
 
 func (r *OrganizationSingleSignOn) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -203,22 +207,47 @@ func (r *OrganizationSingleSignOn) Create(ctx context.Context, req resource.Crea
 }
 
 func (r *OrganizationSingleSignOn) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan OrganizationSingleSignOnModel
+	var prior, plan OrganizationSingleSignOnModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	if _, err := r.client.CancelSingleSignOnRequest(ctx, plan.OrganizationId.ValueString()); err != nil {
-		addSetupError(&resp.Diagnostics, "The waiting single sign-on request could not be cancelled", err)
+	state, createdAt := r.change(ctx, prior, plan, &resp.Diagnostics)
+	if state == nil {
 		return
 	}
-	state, createdAt := r.submit(ctx, plan, &resp.Diagnostics)
-	if resp.Diagnostics.HasError() {
-		return
+	if createdAt != nil {
+		resp.Diagnostics.Append(resp.Private.SetKey(ctx, singleSignOnRequestCreatedAtKey, createdAt)...)
 	}
-	resp.Diagnostics.Append(resp.Private.SetKey(ctx, singleSignOnRequestCreatedAtKey, createdAt)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+}
+
+const noSingleSignOnRequestWaitsSummary = "No single sign-on request is waiting now"
+
+const noSingleSignOnRequestWaitsDetail = "The request that waited was cancelled for this change, and All Quiet refused the new one, so no request is waiting now. The state shows that. Correct the configuration and apply again, or apply the earlier configuration again to submit the earlier request once more."
+
+// With an error and a state, the state is what is true after a refused change.
+func (r *OrganizationSingleSignOn) change(ctx context.Context, prior, plan OrganizationSingleSignOnModel, diagnostics *diag.Diagnostics) (*OrganizationSingleSignOnModel, []byte) {
+	organizationId := plan.OrganizationId.ValueString()
+	cancelled, err := r.client.CancelSingleSignOnRequest(ctx, organizationId)
+	if err != nil {
+		addSetupError(diagnostics, "The waiting single sign-on request could not be cancelled", err)
+		return nil, nil
+	}
+	state, private := r.submit(ctx, plan, diagnostics)
+	if state != nil || !cancelled {
+		return state, private
+	}
+
+	diagnostics.AddError(noSingleSignOnRequestWaitsSummary, noSingleSignOnRequestWaitsDetail)
+	remote, err := r.client.ReadSingleSignOn(ctx, organizationId)
+	if err != nil || remote.Request != nil {
+		return nil, nil
+	}
+	afterRefusal := singleSignOnAfterRefusedChange(ctx, prior, remote.Tenant)
+	return &afterRefusal, nil
 }
 
 // The state keeps the arguments of the plan: what All Quiet answers may be spelled differently, and Terraform

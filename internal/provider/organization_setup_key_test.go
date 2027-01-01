@@ -8,7 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
-// Single sign-on and SCIM are set up with an API key of the whole organization. The name is the common start of the
+// Single sign-on and SCIM are set up with an API key of the organization itself. The name is the common start of the
 // variables that hold the id of a seeded organization and its key, which replaces the key of the other tests.
 func testAccUseKeyOfOrganization(t *testing.T, name string) (*AllQuietAPIClient, string) {
 	t.Helper()
