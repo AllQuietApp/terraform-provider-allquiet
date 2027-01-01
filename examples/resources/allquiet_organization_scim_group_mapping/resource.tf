@@ -1,15 +1,5 @@
-# The group mapping is set up with the personal access token of an Owner of the organization.
-# An organization API key is refused. Teams can be managed with the API key of the organization.
-provider "allquiet" {
-  alias   = "owner"
-  api_key = var.owner_personal_access_token
-}
-
-variable "owner_personal_access_token" {
-  type      = string
-  sensitive = true
-}
-
+# The API key of the provider must be a key of the whole organization: not restricted to teams and,
+# when it has scopes, with the scope for single sign-on and SCIM setup.
 locals {
   organization_id = "f4cfb2c0-3e5a-4f6b-9a66-0d7c2f0d5a11"
 }
@@ -19,19 +9,16 @@ resource "allquiet_team" "platform" {
 }
 
 resource "allquiet_organization_scim" "example" {
-  provider        = allquiet.owner
   organization_id = local.organization_id
 }
 
 data "allquiet_organization_scim_groups" "engineering" {
-  provider        = allquiet.owner
   organization_id = local.organization_id
   display_name    = "Engineering"
 }
 
 # Applying the mapping changes memberships at once: read the plan first.
 resource "allquiet_organization_scim_group_mapping" "example" {
-  provider        = allquiet.owner
   organization_id = allquiet_organization_scim.example.organization_id
 
   group_mappings = [

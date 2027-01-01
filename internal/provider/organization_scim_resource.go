@@ -40,7 +40,7 @@ func (r *OrganizationScim) Metadata(_ context.Context, req resource.MetadataRequ
 
 func (r *OrganizationScim) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "SCIM user provisioning of an organization: creating the resource switches it on, and its arguments are the settings.\n\n" + ownerTokenNote + "\n\n" +
+		MarkdownDescription: "SCIM user provisioning of an organization: creating the resource switches it on, and its arguments are the settings.\n\n" + setupKeyNote + "\n\n" +
 			"The organization needs an active single sign-on first (`allquiet_organization_single_sign_on` with `status` `Active`); until then All Quiet refuses to switch SCIM on.\n\n" +
 			"**Destroy.** SCIM cannot be switched off through the API. Destroying the resource removes it from the state and leaves SCIM on in All Quiet, with a warning.\n\n" +
 			"Import the resource with the id of the organization.",
@@ -122,7 +122,7 @@ func (r *OrganizationScim) save(ctx context.Context, plan OrganizationScimModel,
 		RequirePhoneNumberConfirmation:            plan.RequirePhoneNumberConfirmation.ValueBool(),
 	})
 	if err != nil {
-		addOwnerTokenError(diagnostics, failure, err)
+		addSetupError(diagnostics, failure, err)
 		return nil
 	}
 	return scimSetupState(plan.OrganizationId, setup)
@@ -147,7 +147,7 @@ func (r *OrganizationScim) Read(ctx context.Context, req resource.ReadRequest, r
 
 	setup, err := r.client.ReadScimSetup(ctx, state.OrganizationId.ValueString())
 	if err != nil {
-		addOwnerTokenError(&resp.Diagnostics, "The SCIM settings could not be read", err)
+		addSetupError(&resp.Diagnostics, "The SCIM settings could not be read", err)
 		return
 	}
 	if !setup.Enabled {

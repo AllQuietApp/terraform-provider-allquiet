@@ -70,26 +70,26 @@ func scimPath(organizationId string) string {
 }
 
 func (c *AllQuietAPIClient) ReadScimSetup(ctx context.Context, organizationId string) (*scimSetupResponse, error) {
-	return ownerTokenJSON[scimSetupResponse](c.get(ctx, scimPath(organizationId)))
+	return setupJSON[scimSetupResponse](c.get(ctx, scimPath(organizationId)))
 }
 
 func (c *AllQuietAPIClient) SaveScimSetup(ctx context.Context, organizationId string, body *scimSetupBody) (*scimSetupResponse, error) {
-	return ownerTokenJSON[scimSetupResponse](c.put(ctx, scimPath(organizationId), body))
+	return setupJSON[scimSetupResponse](c.put(ctx, scimPath(organizationId), body))
 }
 
 func (c *AllQuietAPIClient) ReadScimGroupMapping(ctx context.Context, organizationId string) (*scimGroupMappingResponse, error) {
-	return ownerTokenJSON[scimGroupMappingResponse](c.get(ctx, scimPath(organizationId)+"/group-mapping"))
+	return setupJSON[scimGroupMappingResponse](c.get(ctx, scimPath(organizationId)+"/group-mapping"))
 }
 
 func (c *AllQuietAPIClient) SaveScimGroupMapping(ctx context.Context, organizationId string, body *scimGroupMappingBody) (*scimGroupMappingResponse, error) {
-	return ownerTokenJSON[scimGroupMappingResponse](c.put(ctx, scimPath(organizationId)+"/group-mapping", body))
+	return setupJSON[scimGroupMappingResponse](c.put(ctx, scimPath(organizationId)+"/group-mapping", body))
 }
 
 func (c *AllQuietAPIClient) ListScimGroups(ctx context.Context, organizationId string) ([]scimGroupResponse, error) {
 	groups := []scimGroupResponse{}
 	for {
 		path := fmt.Sprintf("%s/groups?offset=%d&limit=%d", scimPath(organizationId), len(groups), scimGroupsPageSize)
-		page, err := ownerTokenJSON[scimGroupListResponse](c.get(ctx, path))
+		page, err := setupJSON[scimGroupListResponse](c.get(ctx, path))
 		if err != nil {
 			return nil, err
 		}
