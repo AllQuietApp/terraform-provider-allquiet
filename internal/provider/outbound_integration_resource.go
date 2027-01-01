@@ -511,7 +511,7 @@ func (r *OutboundIntegration) ModifyPlan(ctx context.Context, req resource.Modif
 		return
 	}
 
-	warnThatAReplacementMayEndTheInstallation(ctx, req, resp)
+	refuseAnUnknownInstallationIdAndWarnOfAReplacement(ctx, req, resp)
 
 	for _, block := range outboundSettingsKeptWithoutABlock {
 		var stored, configured types.Object
@@ -527,7 +527,7 @@ func (r *OutboundIntegration) ModifyPlan(ctx context.Context, req resource.Modif
 	}
 }
 
-func warnThatAReplacementMayEndTheInstallation(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+func refuseAnUnknownInstallationIdAndWarnOfAReplacement(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	teams := path.Root("teams_settings").AtName("installation_id")
 	googleChat := path.Root("google_chat_settings").AtName("installation_id")
 	var storedTeams, plannedTeams, storedGoogleChat, plannedGoogleChat types.String
@@ -541,6 +541,10 @@ func warnThatAReplacementMayEndTheInstallation(ctx context.Context, req resource
 
 	// No attribute path: Terraform may print the line of the configuration that a path points to, and that line
 	// holds the new id when it is written there.
+	if message := installationIdNotKnownYet(storedTeams, plannedTeams, storedGoogleChat, plannedGoogleChat); message != "" {
+		resp.Diagnostics.AddError(installationIdNotKnownYetSummary, message)
+		return
+	}
 	if message := installationThatMayEnd(storedTeams, plannedTeams, storedGoogleChat, plannedGoogleChat); message != "" {
 		resp.Diagnostics.AddWarning(installationMayEndSummary, message)
 	}

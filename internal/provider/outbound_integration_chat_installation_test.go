@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 type chatInstallationCase struct {
@@ -337,6 +338,61 @@ func TestAccUpgrade_ChatIntegrationsOfAnInstallationPlanNoChange(t *testing.T) {
 					},
 				},
 			})
+		})
+	}
+}
+
+// Terraform plans again during the apply, when the id is known. A provider that then asks for a replacement changes
+// the planned action, which Terraform reports as a bug of the provider. So the plan refuses what it cannot judge.
+func TestAccOutboundIntegrationResourceChatInstallation_AnIdKnownOnlyAfterTheApplyIsRefusedInThePlanOfAnIntegrationThatHasOne(t *testing.T) {
+	for name, c := range chatInstallationCases {
+		t.Run(name, func(t *testing.T) {
+			installationId := c.installationId(t)
+			created := c.config("Known later", c.installation(installationId))
+			knownLater := `
+resource "terraform_data" "other_installation" {
+  input = "` + uuid.NewString() + `"
+}
+` + c.config("Known later", "    installation_id = terraform_data.other_installation.output")
+
+			testAccSteps(t,
+				resource.TestStep{Config: created},
+				resource.TestStep{
+					Config:      knownLater,
+					ExpectError: regexp.MustCompile(`(?s)The\s+installation\s+id\s+is\s+not\s+known\s+yet.*` + regexp.QuoteMeta(c.settings+".installation_id") + `\s+is\s+known\s+only\s+after\s+the\s+apply`),
+				},
+				resource.TestStep{
+					Config:   created,
+					PlanOnly: true,
+					Check:    c.holdsTheInstallationId(chatIntegrationAddress, installationId),
+				},
+			)
+		})
+	}
+}
+
+// The input is marked sensitive so that no plan shows the id on its way through the other resource.
+func TestAccOutboundIntegrationResourceChatInstallation_AnIdKnownOnlyAfterTheApplyCreatesTheIntegration(t *testing.T) {
+	for name, c := range chatInstallationCases {
+		t.Run(name, func(t *testing.T) {
+			installationId := c.installationId(t)
+			knownLater := `
+resource "terraform_data" "installation" {
+  input = sensitive("` + installationId + `")
+}
+` + c.config("Known at the apply", "    installation_id = terraform_data.installation.output")
+
+			testAccSteps(t,
+				resource.TestStep{
+					Config: knownLater,
+					ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(chatIntegrationAddress, plancheck.ResourceActionCreate),
+						plancheck.ExpectUnknownValue(chatIntegrationAddress, tfjsonpath.New(c.settings).AtMapKey("installation_id")),
+					}},
+					Check: c.holdsTheInstallationId(chatIntegrationAddress, installationId),
+				},
+				resource.TestStep{Config: knownLater, PlanOnly: true},
+			)
 		})
 	}
 }

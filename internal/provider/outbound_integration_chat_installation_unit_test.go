@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 const (
@@ -351,7 +352,9 @@ func planOfChatIntegration(t *testing.T, stored *OutboundIntegrationModel, plann
 
 	state := tfsdk.State{Schema: schema.Schema}
 	plan := tfsdk.Plan{Schema: schema.Schema}
-	if diagnostics := state.Set(ctx, stored); diagnostics.HasError() {
+	if stored == nil {
+		state.Raw = tftypes.NewValue(schema.Schema.Type().TerraformType(ctx), nil)
+	} else if diagnostics := state.Set(ctx, stored); diagnostics.HasError() {
 		t.Fatalf("the state does not fit the schema: %v", diagnostics)
 	}
 	if diagnostics := plan.Set(ctx, planned); diagnostics.HasError() {
@@ -395,8 +398,6 @@ func TestChatInstallationPlan_AReplacementWarnsThatTheStoredInstallationMayEnd(t
 		"Microsoft Teams with another id":                 {"Teams", "teams_settings.installation_id", stored, other, true},
 		"Google Chat with another id":                     {"GoogleChat", "google_chat_settings.installation_id", stored, other, true},
 		"Microsoft Teams with its id":                     {"Teams", "", stored, stored, false},
-		"Microsoft Teams with an id known after apply":    {"Teams", "", stored, types.StringUnknown(), false},
-		"Google Chat with an id known after apply":        {"GoogleChat", "", stored, types.StringUnknown(), false},
 		"Microsoft Teams without an id in the state":      {"Teams", "", types.StringNull(), other, false},
 		"Google Chat whose id leaves the configuration":   {"GoogleChat", "", stored, types.StringNull(), false},
 		"Microsoft Teams with its id in another spelling": {"Teams", "", stored, types.StringValue(strings.ToUpper(exampleInstallationId)), false},
@@ -436,6 +437,58 @@ func TestChatInstallationPlan_AReplacementWarnsThatTheStoredInstallationMayEnd(t
 			}
 			if strings.Contains(warnings[0], exampleInstallationId) || strings.Contains(warnings[0], exampleOtherInstallationId) {
 				t.Error("the warning holds an installation id")
+			}
+		})
+	}
+}
+
+// Terraform plans again during the apply, when the id is known, and reports a provider that then changes the planned
+// update into a replacement as a bug of the provider. The plan cannot tell the two ids apart before, so it refuses.
+func TestChatInstallationPlan_AnIdKnownOnlyAfterTheApplyIsRefusedWhenTheStateHoldsOne(t *testing.T) {
+	stored, unknown := types.StringValue(exampleInstallationId), types.StringUnknown()
+	cases := map[string]struct {
+		integrationType string
+		attribute       string
+		stored          *types.String
+		refused         bool
+	}{
+		"Microsoft Teams with an id in the state":    {"Teams", "teams_settings.installation_id", &stored, true},
+		"Google Chat with an id in the state":        {"GoogleChat", "google_chat_settings.installation_id", &stored, true},
+		"Microsoft Teams without an id in the state": {"Teams", "", &types.String{}, false},
+		"Google Chat without an id in the state":     {"GoogleChat", "", &types.String{}, false},
+		"Microsoft Teams that is created":            {"Teams", "", nil, false},
+		"Google Chat that is created":                {"GoogleChat", "", nil, false},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			var state *OutboundIntegrationModel
+			if tc.stored != nil {
+				state = chatIntegrationModel(tc.integrationType, *tc.stored, *tc.stored)
+			}
+			response := planOfChatIntegration(t, state, chatIntegrationModel(tc.integrationType, unknown, unknown))
+
+			errors := response.Diagnostics.Errors()
+			if !tc.refused {
+				if len(errors) != 0 {
+					t.Fatalf("expected no error, got %v", errors)
+				}
+				return
+			}
+			if len(errors) != 1 {
+				t.Fatalf("expected one error, got %v", errors)
+			}
+			if _, pointsAtTheConfiguration := errors[0].(diag.DiagnosticWithPath); pointsAtTheConfiguration {
+				t.Error("the error has an attribute path, so Terraform may print the line of the configuration")
+			}
+			shown := errors[0].Summary() + "\n" + errors[0].Detail()
+			for _, wanted := range []string{"The installation id is not known yet", tc.attribute + " is known only after the apply", "-target", "sensitive variable"} {
+				if !strings.Contains(shown, wanted) {
+					t.Errorf("expected the error to hold %q, got %s", wanted, shown)
+				}
+			}
+			if strings.Contains(shown, exampleInstallationId) {
+				t.Error("the error holds an installation id")
 			}
 		})
 	}
