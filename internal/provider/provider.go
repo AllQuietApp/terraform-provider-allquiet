@@ -180,6 +180,7 @@ func (p *AllQuietProvider) Resources(ctx context.Context) []func() resource.Reso
 		NewOnCallOverride,
 		NewTeamMaintenanceWindow,
 		NewUserIncidentNotificationSettings,
+		NewOrganizationSingleSignOn,
 	}
 }
 
