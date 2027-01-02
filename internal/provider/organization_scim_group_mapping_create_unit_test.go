@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -128,6 +129,18 @@ func TestScimGroupMappingSave_AFailureThatIsNoRefusalSaysThatTheMappingMayBePart
 		says := strings.Contains(text, "may be stored and only partly applied") && strings.Contains(text, "terraform apply -replace=") && strings.Contains(text, "no change")
 		if saved || says != testCase.mayBeStored {
 			t.Errorf("%s: %s", name, text)
+		}
+	}
+}
+
+func TestScimGroupMappingDelete_TheWarningSaysThatALaterCreateWithAnotherMappingNeedsAnImport(t *testing.T) {
+	var response resource.DeleteResponse
+	(&OrganizationScimGroupMapping{}).Delete(context.Background(), resource.DeleteRequest{}, &response)
+
+	text := detailsOf(response.Diagnostics)
+	for _, expected := range []string{"stays in All Quiet", "different mapping is refused", "imported", "-replace"} {
+		if !strings.Contains(text, expected) {
+			t.Errorf("the warning lacks %q: %s", expected, text)
 		}
 	}
 }

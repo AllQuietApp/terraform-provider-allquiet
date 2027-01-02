@@ -41,7 +41,7 @@ func (r *OrganizationScimGroupMapping) Schema(_ context.Context, _ resource.Sche
 			"SCIM must be switched on first (`allquiet_organization_scim`). Take `organization_id` from that resource, so that Terraform creates them in this order. Teams that the mapping refers to can be created in the same apply.\n\n" +
 			"**An existing mapping is never replaced by a create.** When the organization already has a mapping that differs from the configuration, creating this resource fails and changes nothing: import the mapping first (`terraform import`, with the id of the organization), so that a plan lists every difference. An empty stored mapping, or one that equals the configuration, is no obstacle. A SCIM group exists only after the identity provider pushed it, so a mapping can name only groups that `allquiet_organization_scim_groups` lists.\n\n" +
 			"**A save that fails half-way.** All Quiet stores the mapping and then applies it to the memberships. When an apply fails with an error that is no refusal, such as a timeout or a server error, the mapping may be stored and only partly applied. A plain second apply then shows no change, because the state is read from All Quiet. Send the mapping again with `terraform apply -replace=<address of this resource>`: that saves the same mapping once more, which finishes it and removes nothing.\n\n" +
-			"**Destroy.** Destroying the resource removes it from the state and leaves the mapping and the memberships in All Quiet, with a warning. To remove the memberships, apply an empty mapping first.\n\n" +
+			"**Destroy.** Destroying the resource removes it from the state and leaves the mapping and the memberships in All Quiet, with a warning. To remove the memberships, apply an empty mapping first. While the mapping is stored, a later create with a different mapping is refused until the mapping is imported; that also holds for `terraform apply -replace` with a changed configuration.\n\n" +
 			"Import the resource with the id of the organization.",
 
 		Attributes: map[string]schema.Attribute{
@@ -243,7 +243,7 @@ func (r *OrganizationScimGroupMapping) Read(ctx context.Context, req resource.Re
 func (r *OrganizationScimGroupMapping) Delete(_ context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
 	resp.Diagnostics.AddWarning(
 		"The SCIM group mapping stays in All Quiet",
-		"The resource left the state. The mapping and the memberships it gave stay as they are, and SCIM goes on applying the mapping. To remove the memberships, apply an empty mapping before you destroy the resource.",
+		"The resource left the state. The mapping and the memberships it gave stay as they are, and SCIM goes on applying the mapping. To remove the memberships, apply an empty mapping before you destroy the resource. While the mapping is stored, a later create with a different mapping is refused until the mapping is imported; that also holds for `terraform apply -replace` with a changed configuration.",
 	)
 }
 
