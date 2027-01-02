@@ -25,27 +25,35 @@ jobs:
   # Ensure project builds before running testing matrix
   build:
     name: Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
+        with:
+          persist-credentials: false
+      - name: Check the download points
+        run: |
+          python3 -m unittest discover -s checks -p '*_test.py' --quiet
+          python3 checks/supply_chain_check.py
       - uses: actions/setup-go@cdcb36043654635271a94b9a6d1392de5bb323a7 # v5.0.1
         with:
           go-version-file: 'go.mod'
           cache: true
       - run: go mod download
+      - run: go mod verify
       - run: go build -v .
       - name: Run linters
         uses: golangci/golangci-lint-action@2226d7cb06a077cd73e56eedd38eecad18e5d837 # v6.5.0
         with:
-          # Pinned exactly (released 2025-03-17). Do not use "latest": it is
-          # resolved at run time and would pull whatever is newest.
+          # An exact version, not "latest".
           version: v1.64.8
 
   generate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@cdcb36043654635271a94b9a6d1392de5bb323a7 # v5.0.1
         with:
           go-version-file: 'go.mod'
@@ -62,28 +70,22 @@ jobs:
           git diff --compact-summary --exit-code || \
             (echo; echo "Unexpected difference in directories after code generation. Run 'go generate ./...' command and commit."; exit 1)
 
-  # Run acceptance tests in a matrix with Terraform CLI versions
+  # Run acceptance tests in a matrix with Terraform CLI versions.
+  # They run after a merge, on main and release branches.
   test:
     name: Terraform Provider Acceptance Tests
     needs: build
-    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    environment: acceptance-tests
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      # One Terraform version at a time. Every job uses the same
-      # ALLQUIET_API_KEY and therefore the same API rate limit; run in
-      # parallel they exhaust it within about two minutes, and the provider
-      # then waits out the API's Retry-After (up to 5 minutes) until the job
-      # times out.
+      # One Terraform version at a time: all jobs share one API rate limit.
       max-parallel: 1
       matrix:
         # list whatever Terraform versions here you would like to support
-        #
-        # Exact versions only, no wildcards: a wildcard is resolved against
-        # releases.hashicorp.com at run time, so a newly published patch
-        # release would run in this job (which holds ALLQUIET_API_KEY) without
-        # review. All versions below predate the HashiCorp CI compromise of
-        # 2026-12-05. Only bump to a release you have verified.
+        # Exact versions only, no wildcards.
         terraform:
           - '1.0.11' # released 2021-11-10
           - '1.1.9' # released 2022-04-20
@@ -92,6 +94,8 @@ jobs:
           - '1.4.7' # released 2023-09-13
     steps:
       - uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@cdcb36043654635271a94b9a6d1392de5bb323a7 # v5.0.1
         with:
           go-version-file: 'go.mod'
