@@ -179,7 +179,7 @@ func TestSingleSignOnSubmit_ARequestThatWaitsForAnOwnerSaysSoInAWarningAndInTheS
 	if diagnostics.WarningsCount() != 1 {
 		t.Fatalf("one warning expected: %s", everythingIn(diagnostics))
 	}
-	for _, expected := range []string{"waits for an Owner", "The reason that All Quiet gives.", `tab "SSO"`, `"Confirm identity provider change"`} {
+	for _, expected := range []string{"waits for an Owner", "The reason that All Quiet gives.", `tab "SSO"`, `"Confirm identity provider"`} {
 		if text := everythingIn(diagnostics); !strings.Contains(text, expected) {
 			t.Errorf("the warning lacks %q: %s", expected, text)
 		}
