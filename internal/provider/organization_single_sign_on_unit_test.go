@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -196,6 +197,8 @@ func TestSingleSignOnScopes_MustHoldOpenidOncePerScopeWithoutWhitespace(t *testi
 		"two in one entry":  {stringList("openid email"), false},
 		"twice":             {stringList("openid", "email", "Email"), false},
 		"not known yet":     {types.ListUnknown(types.StringType), true},
+		"1000 characters":   {stringList("openid", strings.Repeat("a", 993)), true},
+		"1001 characters":   {stringList("openid", strings.Repeat("a", 994)), false},
 		"one not known yet": {types.ListValueMust(types.StringType, []attr.Value{types.StringUnknown()}), true},
 	} {
 		response := validator.ListResponse{}

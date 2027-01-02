@@ -153,3 +153,43 @@ func TestSingleSignOnChange_ARefusedSubmitWhenNothingWaitedLeavesTheState(t *tes
 		t.Errorf("nothing was cancelled, so nothing changes: %s", everythingIn(diagnostics))
 	}
 }
+
+func submittedSingleSignOn(needsOwnerConfirmation bool) *singleSignOnAnswers {
+	confirmation := "false"
+	if needsOwnerConfirmation {
+		confirmation = "true"
+	}
+	return &singleSignOnAnswers{submitStatus: http.StatusOK, submitBody: `{"id":"request","status":"Pending","authority":"https://login.example.com/new","clientId":"new-client","hasClientSecret":true,"domains":["example.com"],"breakGlassEmails":["owner@example.com"],"scopes":["openid","email"],"createdAt":"2027-01-01T10:00:00Z","needsOwnerConfirmation":` + confirmation + `}`}
+}
+
+func TestSingleSignOnSubmit_ARequestThatWaitsForAnOwnerSaysSoInAWarningAndInTheState(t *testing.T) {
+	var diagnostics diag.Diagnostics
+	state, _ := singleSignOnAgainst(t, submittedSingleSignOn(true)).submit(context.Background(), configuredSingleSignOn(), &diagnostics)
+
+	if state == nil || diagnostics.HasError() {
+		t.Fatalf("the request was submitted: %s", everythingIn(diagnostics))
+	}
+	if diagnostics.WarningsCount() != 1 {
+		t.Fatalf("one warning expected: %s", everythingIn(diagnostics))
+	}
+	for _, expected := range []string{"waits for an Owner", "not used until an Owner of the organization confirms", "All Quiet"} {
+		if text := everythingIn(diagnostics); !strings.Contains(text, expected) {
+			t.Errorf("the warning lacks %q: %s", expected, text)
+		}
+	}
+	if needs, ok := state.Request.Attributes()["needs_owner_confirmation"].(types.Bool); !ok || !needs.ValueBool() {
+		t.Errorf("request: %s", state.Request)
+	}
+}
+
+func TestSingleSignOnSubmit_ARequestThatNeedsNoOwnerHasNoWarning(t *testing.T) {
+	var diagnostics diag.Diagnostics
+	state, _ := singleSignOnAgainst(t, submittedSingleSignOn(false)).submit(context.Background(), configuredSingleSignOn(), &diagnostics)
+
+	if state == nil || len(diagnostics) != 0 {
+		t.Fatalf("no diagnostic expected: %s", everythingIn(diagnostics))
+	}
+	if needs, ok := state.Request.Attributes()["needs_owner_confirmation"].(types.Bool); !ok || needs.ValueBool() {
+		t.Errorf("request: %s", state.Request)
+	}
+}

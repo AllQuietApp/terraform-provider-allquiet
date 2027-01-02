@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -10,6 +11,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
+
+const singleSignOnScopesMaxLength = 1000
 
 const (
 	singleSignOnStatusPending    = "Pending"
@@ -44,6 +47,8 @@ var singleSignOnRequestAttributes = map[string]attr.Type{
 	"has_break_glass_owner_or_billable_user": types.BoolType,
 	"is_ready_for_automatic_approval":        types.BoolType,
 	"automatic_approval_blocked_reason":      types.StringType,
+	"needs_owner_confirmation":               types.BoolType,
+	"owner_confirmed_at":                     types.StringType,
 }
 
 var singleSignOnTenantAttributes = map[string]attr.Type{
@@ -138,6 +143,8 @@ func singleSignOnRequestObject(request *singleSignOnRequestResponse) types.Objec
 		"has_break_glass_owner_or_billable_user": types.BoolValue(verification.HasBreakGlassOwnerOrBillableUser),
 		"is_ready_for_automatic_approval":        types.BoolValue(verification.IsReadyForAutomaticApproval),
 		"automatic_approval_blocked_reason":      types.StringPointerValue(verification.AutomaticApprovalBlockedReason),
+		"needs_owner_confirmation":               types.BoolValue(request.NeedsOwnerConfirmation),
+		"owner_confirmed_at":                     types.StringPointerValue(request.OwnerConfirmedAt),
 	})
 }
 
@@ -323,6 +330,15 @@ func (singleSignOnScopesValidator) ValidateList(_ context.Context, req validator
 		}
 		seen[strings.ToLower(value)] = true
 		hasOpenid = hasOpenid || value == "openid"
+	}
+	if length := len(seen) - 1; allKnown && length >= 0 {
+		for scope := range seen {
+			length += len(scope)
+		}
+		if length > singleSignOnScopesMaxLength {
+			resp.Diagnostics.AddAttributeError(req.Path, "Too many scopes", fmt.Sprintf("The scopes, joined by spaces, may have at most %d characters.", singleSignOnScopesMaxLength))
+			return
+		}
 	}
 	if allKnown && !hasOpenid {
 		resp.Diagnostics.AddAttributeError(req.Path, "The scope openid is missing", "The scopes are the complete list that All Quiet sends to the identity provider and must contain openid.")

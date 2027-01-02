@@ -18,18 +18,20 @@ type singleSignOnRequestBody struct {
 }
 
 type singleSignOnRequestResponse struct {
-	Id                    string                            `json:"id"`
-	Status                string                            `json:"status"`
-	Authority             string                            `json:"authority"`
-	ClientId              string                            `json:"clientId"`
-	HasClientSecret       *bool                             `json:"hasClientSecret"`
-	ClientSecretExpiresAt *string                           `json:"clientSecretExpiresAt"`
-	Domains               []string                          `json:"domains"`
-	BreakGlassEmails      []string                          `json:"breakGlassEmails"`
-	Scopes                []string                          `json:"scopes"`
-	ExpiresAt             *string                           `json:"expiresAt"`
-	CreatedAt             *string                           `json:"createdAt"`
-	Verification          *singleSignOnVerificationResponse `json:"verification"`
+	Id                     string                            `json:"id"`
+	Status                 string                            `json:"status"`
+	Authority              string                            `json:"authority"`
+	ClientId               string                            `json:"clientId"`
+	HasClientSecret        *bool                             `json:"hasClientSecret"`
+	ClientSecretExpiresAt  *string                           `json:"clientSecretExpiresAt"`
+	Domains                []string                          `json:"domains"`
+	BreakGlassEmails       []string                          `json:"breakGlassEmails"`
+	Scopes                 []string                          `json:"scopes"`
+	ExpiresAt              *string                           `json:"expiresAt"`
+	CreatedAt              *string                           `json:"createdAt"`
+	NeedsOwnerConfirmation bool                              `json:"needsOwnerConfirmation"`
+	OwnerConfirmedAt       *string                           `json:"ownerConfirmedAt"`
+	Verification           *singleSignOnVerificationResponse `json:"verification"`
 }
 
 type singleSignOnVerificationResponse struct {

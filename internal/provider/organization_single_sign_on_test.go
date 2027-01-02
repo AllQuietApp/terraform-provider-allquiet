@@ -209,6 +209,14 @@ func TestAccOrganizationSingleSignOn_AnActiveTenantIsRenewedByARequestAndKeepsIt
 				resource.TestCheckResourceAttr(singleSignOnAddress, "authority", config.authority),
 				resource.TestCheckResourceAttr(singleSignOnAddress, "active_tenant.authority", tenant.Authority),
 				resource.TestCheckResourceAttr(singleSignOnAddress, "active_tenant.client_id", tenant.ClientId),
+				resource.TestCheckResourceAttr(singleSignOnAddress, "request.needs_owner_confirmation", "true"),
+				resource.TestCheckNoResourceAttr(singleSignOnAddress, "request.owner_confirmed_at"),
+				resource.TestCheckResourceAttrWith(singleSignOnAddress, "request.automatic_approval_blocked_reason", func(reason string) error {
+					if !strings.HasPrefix(reason, "This request changes the identity provider") {
+						return fmt.Errorf("reason: %s", reason)
+					}
+					return nil
+				}),
 				rememberAttribute(singleSignOnAddress, "request.id", &requestId),
 			),
 		},
@@ -224,6 +232,25 @@ func TestAccOrganizationSingleSignOn_AnActiveTenantIsRenewedByARequestAndKeepsIt
 				resource.TestCheckResourceAttr(singleSignOnAddress, "status", "Pending"),
 				resource.TestCheckResourceAttr(singleSignOnAddress, "client_id", "renewed-client"),
 				differsFrom(singleSignOnAddress, "request.id", &requestId),
+			),
+		},
+	)
+}
+
+func TestAccOrganizationSingleSignOn_ANewClientForTheSameIdentityProviderNeedsNoOwner(t *testing.T) {
+	client, organizationId := testAccUseKeyOfOrganization(t, organizationWithSignIn)
+	tenant := activeSingleSignOnOf(t, client, organizationId)
+	config := singleSignOnConfig{
+		organizationId: organizationId, authority: tenant.Authority, clientId: "rotated-client",
+		clientSecret: "EXAMPLE_SECRET_rotated", domains: tenant.Domains, breakGlassEmails: tenant.BreakGlassEmails,
+	}
+
+	testAccSingleSignOn(t, theSignInTenantStaysWithoutARequest(client, organizationId, tenant),
+		resource.TestStep{
+			Config: config.String(),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr(singleSignOnAddress, "status", "Pending"),
+				resource.TestCheckResourceAttr(singleSignOnAddress, "request.needs_owner_confirmation", "false"),
 			),
 		},
 	)
