@@ -286,3 +286,52 @@ func TestSingleSignOnLimits_ThePlanRefusesMoreDomainsOrBreakGlassAddressesThanAl
 		}
 	}
 }
+
+func TestSingleSignOnAuthority_TwoTextsAreTheSameOnlyInTheSpellingsAllQuietIgnores(t *testing.T) {
+	for name, testCase := range map[string]struct {
+		one, other string
+		isSame     bool
+	}{
+		"identical":                 {"https://login.example.com/a%20b?x=1", "https://login.example.com/a%20b?x=1", true},
+		"host case and last slash":  {"https://Login.example.com/tenant/", "https://login.example.com/tenant", true},
+		"an escaped character":      {"https://Login.example.com/a%20b", "https://login.example.com/a%20b", false},
+		"a query":                   {"https://Login.example.com/tenant?x=1", "https://login.example.com/tenant?x=1", false},
+		"a user name":               {"https://user@Login.example.com/tenant", "https://user@login.example.com/tenant", false},
+		"a fragment":                {"https://Login.example.com/tenant#a", "https://login.example.com/tenant#a", false},
+		"a backslash":               {"https://Login.example.com\\tenant", "https://login.example.com\\tenant", false},
+		"a dot segment":             {"https://Login.example.com/a/./b", "https://login.example.com/a/./b", false},
+		"a dot segment in only one": {"https://login.example.com/a/../a/", "https://login.example.com/a/../a", false},
+		"another path":              {"https://login.example.com/one", "https://login.example.com/two", false},
+	} {
+		if isSameAuthority(testCase.one, testCase.other) != testCase.isSame || isSameAuthority(testCase.other, testCase.one) != testCase.isSame {
+			t.Errorf("%s: the same = %t expected", name, testCase.isSame)
+		}
+	}
+}
+
+func TestSingleSignOnRead_ARequestThatStartedToWaitForAnOwnerAfterTheApplyIsSaidOnce(t *testing.T) {
+	request := func(needsOwnerConfirmation bool) *singleSignOnRequestResponse {
+		waiting := pendingSingleSignOnRequest()
+		waiting.NeedsOwnerConfirmation = needsOwnerConfirmation
+		return waiting
+	}
+	stored := func(needsOwnerConfirmation bool) types.Object {
+		return singleSignOnRequestObject(request(needsOwnerConfirmation))
+	}
+	none := types.ObjectNull(singleSignOnRequestAttributes)
+	for name, testCase := range map[string]struct {
+		prior    types.Object
+		now      *singleSignOnRequestResponse
+		expected bool
+	}{
+		"turned to true":          {stored(false), request(true), true},
+		"was true already":        {stored(true), request(true), false},
+		"still false":             {stored(false), request(false), false},
+		"no request now":          {stored(false), nil, false},
+		"no request in the state": {none, request(true), false},
+	} {
+		if startedToWaitForOwner(testCase.prior, testCase.now) != testCase.expected {
+			t.Errorf("%s: warning = %t expected", name, testCase.expected)
+		}
+	}
+}
