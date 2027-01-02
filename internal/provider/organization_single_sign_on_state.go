@@ -198,10 +198,14 @@ func txtRecordsOfDomains(prior types.Map, domains []string) types.Map {
 	return types.MapValueMust(types.StringType, records)
 }
 
-// A request that follows the waiting one keeps the TXT value of a domain. All Quiet removes the value of a domain
-// that nothing uses any more, so a stored value is planned only when the waiting request still shows it.
-func plannedTxtRecords(plannedDomains types.Set, stored types.Map, waiting *singleSignOnRequestResponse) types.Map {
+// A request that follows the waiting one keeps the TXT value of a domain when it names the same identity provider;
+// another authority gives an unproven domain a new value. All Quiet also removes the value of a domain that nothing
+// uses any more, so a stored value is planned only when the waiting request still shows it.
+func plannedTxtRecords(plannedAuthority types.String, plannedDomains types.Set, stored types.Map, waiting *singleSignOnRequestResponse) types.Map {
 	if plannedDomains.IsUnknown() || stored.IsNull() || stored.IsUnknown() || waiting == nil || waiting.Verification == nil {
+		return types.MapUnknown(types.StringType)
+	}
+	if plannedAuthority.IsUnknown() || !isSameAuthority(plannedAuthority.ValueString(), waiting.Authority) {
 		return types.MapUnknown(types.StringType)
 	}
 	current := map[string]string{}
@@ -223,6 +227,24 @@ func plannedTxtRecords(plannedDomains types.Set, stored types.Map, waiting *sing
 		}
 	}
 	return types.MapValueMust(types.StringType, records)
+}
+
+// All Quiet takes two authorities as the same when they differ only in the case of scheme and host and in one
+// trailing slash.
+func isSameAuthority(one, other string) bool {
+	return one == other || withoutSpellingOfAuthority(one) == withoutSpellingOfAuthority(other)
+}
+
+func withoutSpellingOfAuthority(authority string) string {
+	scheme, rest, found := strings.Cut(authority, "://")
+	if !found {
+		return authority
+	}
+	host, path := rest, ""
+	if slash := strings.Index(rest, "/"); slash >= 0 {
+		host, path = rest[:slash], rest[slash:]
+	}
+	return strings.ToLower(scheme) + "://" + strings.ToLower(host) + strings.TrimSuffix(path, "/")
 }
 
 // After a change cancelled the waiting request and All Quiet refused the new one: the sign-in tenant when there is

@@ -282,6 +282,51 @@ import {
 	)
 }
 
+func TestAccOrganizationSingleSignOn_AnotherIdentityProviderWhileARequestWaitsGivesANewTxtValue(t *testing.T) {
+	client, organizationId := testAccUseKeyOfOrganization(t, organizationWithoutSignIn)
+	domain := madeUpDomain()
+	config := singleSignOnConfig{
+		organizationId: organizationId, authority: madeUpAuthority(), clientId: "client",
+		clientSecret: "EXAMPLE_SECRET_moved", domains: []string{domain}, breakGlassEmails: []string{"break-glass@" + domain},
+	}
+	moved := config
+	moved.authority = madeUpAuthority()
+	sameInAnotherSpelling := moved
+	sameInAnotherSpelling.authority = strings.Replace(strings.TrimSuffix(moved.authority, "/"), "https://example.com", "https://Example.com", 1)
+	var txtValue, movedTxtValue string
+	txtRecord := tfjsonpath.New("dns_txt_records").AtMapKey(domain)
+
+	testAccSingleSignOn(t, noSingleSignOnRequestWaits(client, organizationId),
+		resource.TestStep{
+			Config: config.String(),
+			Check:  rememberAttribute(singleSignOnAddress, "dns_txt_records."+domain, &txtValue),
+		},
+		resource.TestStep{
+			Config: moved.String(),
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectUnknownValue(singleSignOnAddress, tfjsonpath.New("dns_txt_records")),
+			}},
+			Check: resource.ComposeAggregateTestCheckFunc(
+				differsFrom(singleSignOnAddress, "dns_txt_records."+domain, &txtValue),
+				rememberAttribute(singleSignOnAddress, "dns_txt_records."+domain, &movedTxtValue),
+			),
+		},
+		resource.TestStep{Config: moved.String(), PlanOnly: true},
+		resource.TestStep{
+			Config: sameInAnotherSpelling.String(),
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectKnownValue(singleSignOnAddress, txtRecord, knownvalue.NotNull()),
+			}},
+			Check: resource.TestCheckResourceAttrWith(singleSignOnAddress, "dns_txt_records."+domain, func(value string) error {
+				if value != movedTxtValue {
+					return fmt.Errorf("the same identity provider in another spelling must keep the TXT value")
+				}
+				return nil
+			}),
+		},
+	)
+}
+
 func TestAccOrganizationSingleSignOn_ARefusedChangeLeavesNoRequestWaitingAndTheStateSaysSo(t *testing.T) {
 	client, organizationId := testAccUseKeyOfOrganization(t, organizationWithoutSignIn)
 	domain := madeUpDomain()
