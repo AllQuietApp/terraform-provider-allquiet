@@ -38,3 +38,9 @@ Listeners
 
 
 *.code-workspace
+
+# Local provider builds
+/terraform-provider-internal
+/terraform-provider-allquiet
+
+__pycache__/
