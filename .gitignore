@@ -39,5 +39,8 @@ Listeners
 
 *.code-workspace
 
-# Output of "go build ."
+# Local provider builds
 /terraform-provider-internal
+/terraform-provider-allquiet
+
+__pycache__/
