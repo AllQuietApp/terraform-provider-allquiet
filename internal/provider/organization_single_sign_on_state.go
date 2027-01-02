@@ -230,9 +230,18 @@ func plannedTxtRecords(plannedAuthority types.String, plannedDomains types.Set, 
 }
 
 // All Quiet takes two authorities as the same when they differ only in the case of scheme and host and in one
-// trailing slash.
+// trailing slash. Two different texts are compared that way only when neither holds a character that could move the
+// border between host and path.
 func isSameAuthority(one, other string) bool {
-	return one == other || withoutSpellingOfAuthority(one) == withoutSpellingOfAuthority(other)
+	if one == other {
+		return true
+	}
+	for _, authority := range []string{one, other} {
+		if strings.ContainsAny(authority, `?#\%@`) || strings.Contains(authority, "/.") {
+			return false
+		}
+	}
+	return withoutSpellingOfAuthority(one) == withoutSpellingOfAuthority(other)
 }
 
 func withoutSpellingOfAuthority(authority string) string {
@@ -365,4 +374,13 @@ func (singleSignOnScopesValidator) ValidateList(_ context.Context, req validator
 	if allKnown && !hasOpenid {
 		resp.Diagnostics.AddAttributeError(req.Path, "The scope openid is missing", "The scopes are the complete list that All Quiet sends to the identity provider and must contain openid.")
 	}
+}
+
+// All Quiet can decide at the approval step, after the submit, that a request waits for an Owner.
+func startedToWaitForOwner(prior types.Object, request *singleSignOnRequestResponse) bool {
+	if request == nil || !request.NeedsOwnerConfirmation || prior.IsNull() || prior.IsUnknown() {
+		return false
+	}
+	waitedBefore, ok := prior.Attributes()["needs_owner_confirmation"].(types.Bool)
+	return ok && !waitedBefore.IsNull() && !waitedBefore.ValueBool()
 }
