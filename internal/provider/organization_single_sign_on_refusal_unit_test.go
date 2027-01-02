@@ -19,6 +19,8 @@ type singleSignOnAnswers struct {
 	submitBody   string
 	cancelStatus int
 	tenant       string
+	waiting      string
+	readStatus   int
 	submitted    []string
 }
 
@@ -33,6 +35,10 @@ func (answers *singleSignOnAnswers) ServeHTTP(w http.ResponseWriter, r *http.Req
 		_, _ = w.Write([]byte(answers.submitBody))
 	case isRequest && r.Method == http.MethodDelete:
 		w.WriteHeader(answers.cancelStatus)
+	case r.Method == http.MethodGet && answers.readStatus != 0:
+		w.WriteHeader(answers.readStatus)
+	case isRequest && r.Method == http.MethodGet && answers.waiting != "":
+		_, _ = w.Write([]byte(answers.waiting))
 	case !isRequest && answers.tenant != "":
 		_, _ = w.Write([]byte(answers.tenant))
 	default:
@@ -154,12 +160,13 @@ func TestSingleSignOnChange_ARefusedSubmitWhenNothingWaitedLeavesTheState(t *tes
 	}
 }
 
+const waitingSingleSignOnRequest = `{"id":"request","status":"Pending","authority":"https://login.example.com/new","clientId":"new-client","hasClientSecret":true,"domains":["example.com"],"breakGlassEmails":["owner@example.com"],"scopes":["openid","email"],"createdAt":"2027-01-01T10:00:00Z"`
+
 func submittedSingleSignOn(needsOwnerConfirmation bool) *singleSignOnAnswers {
-	confirmation := "false"
 	if needsOwnerConfirmation {
-		confirmation = "true"
+		return &singleSignOnAnswers{submitStatus: http.StatusOK, submitBody: waitingSingleSignOnRequest + `,"needsOwnerConfirmation":true,"verification":{"automaticApprovalBlockedReason":"The reason that All Quiet gives."}}`}
 	}
-	return &singleSignOnAnswers{submitStatus: http.StatusOK, submitBody: `{"id":"request","status":"Pending","authority":"https://login.example.com/new","clientId":"new-client","hasClientSecret":true,"domains":["example.com"],"breakGlassEmails":["owner@example.com"],"scopes":["openid","email"],"createdAt":"2027-01-01T10:00:00Z","needsOwnerConfirmation":` + confirmation + `}`}
+	return &singleSignOnAnswers{submitStatus: http.StatusOK, submitBody: waitingSingleSignOnRequest + `,"needsOwnerConfirmation":false}`}
 }
 
 func TestSingleSignOnSubmit_ARequestThatWaitsForAnOwnerSaysSoInAWarningAndInTheState(t *testing.T) {
@@ -172,10 +179,13 @@ func TestSingleSignOnSubmit_ARequestThatWaitsForAnOwnerSaysSoInAWarningAndInTheS
 	if diagnostics.WarningsCount() != 1 {
 		t.Fatalf("one warning expected: %s", everythingIn(diagnostics))
 	}
-	for _, expected := range []string{"waits for an Owner", "not used until an Owner of the organization confirms", "All Quiet"} {
+	for _, expected := range []string{"waits for an Owner", "The reason that All Quiet gives.", `tab "SSO"`, `"Confirm identity provider change"`} {
 		if text := everythingIn(diagnostics); !strings.Contains(text, expected) {
 			t.Errorf("the warning lacks %q: %s", expected, text)
 		}
+	}
+	if strings.Contains(everythingIn(diagnostics), "active single sign-on") {
+		t.Errorf("a request also waits without an active single sign-on, so only All Quiet gives the reason: %s", everythingIn(diagnostics))
 	}
 	if needs, ok := state.Request.Attributes()["needs_owner_confirmation"].(types.Bool); !ok || !needs.ValueBool() {
 		t.Errorf("request: %s", state.Request)
@@ -191,5 +201,35 @@ func TestSingleSignOnSubmit_ARequestThatNeedsNoOwnerHasNoWarning(t *testing.T) {
 	}
 	if needs, ok := state.Request.Attributes()["needs_owner_confirmation"].(types.Bool); !ok || needs.ValueBool() {
 		t.Errorf("request: %s", state.Request)
+	}
+}
+
+func TestSingleSignOnChange_ARequestThatAllQuietStoredAlthoughTheSubmitFailedIsWhatTheStateAndTheErrorSay(t *testing.T) {
+	answers := &singleSignOnAnswers{cancelStatus: http.StatusOK, submitStatus: http.StatusBadGateway, waiting: waitingSingleSignOnRequest + `,"needsOwnerConfirmation":false}`}
+	prior := configuredSingleSignOn()
+	prior.ClientId = types.StringValue("earlier-client")
+	var diagnostics diag.Diagnostics
+
+	state, private := singleSignOnAgainst(t, answers).change(context.Background(), prior, configuredSingleSignOn(), &diagnostics)
+
+	text := everythingIn(diagnostics)
+	if !diagnostics.HasError() || strings.Contains(text, "no request is waiting now") || !strings.Contains(text, "a request is waiting in All Quiet") {
+		t.Errorf("diagnostics: %s", text)
+	}
+	if state == nil || state.Status.ValueString() != singleSignOnStatusPending || state.Request.IsNull() || state.ClientId.ValueString() != "new-client" || private == nil {
+		t.Errorf("the state must hold the request that waits: %+v", state)
+	}
+}
+
+func TestSingleSignOnChange_WhenAllQuietCannotBeReadAfterARefusedSubmitTheErrorDoesNotClaimWhatWaits(t *testing.T) {
+	answers := &singleSignOnAnswers{cancelStatus: http.StatusOK, submitStatus: http.StatusBadGateway, readStatus: http.StatusBadGateway}
+	prior := configuredSingleSignOn()
+	var diagnostics diag.Diagnostics
+
+	state, _ := singleSignOnAgainst(t, answers).change(context.Background(), prior, prior, &diagnostics)
+
+	text := everythingIn(diagnostics)
+	if state != nil || strings.Contains(text, "no request is waiting now") || !strings.Contains(text, "not known whether a request is waiting") {
+		t.Errorf("diagnostics: %s", text)
 	}
 }

@@ -44,7 +44,7 @@ func (r *OrganizationSingleSignOn) Schema(_ context.Context, _ resource.SchemaRe
 		MarkdownDescription: "The single sign-on of an organization through OpenID Connect.\n\n" + setupKeyNote + "\n\n" +
 			"**An apply submits a request and ends.** All Quiet approves the request by itself once every domain is proven with a DNS TXT record and the break-glass users have confirmed their email addresses. That can take minutes or days, so the apply does not wait: `status` is `Pending` until the request is approved and `Active` from then on, and every plan reads it again. Create the TXT records from `dns_txt_records`, at the domain itself. A request that is not approved within 14 days expires; the next plan then shows the resource as to be created again.\n\n" +
 			"**A change is a new request.** While a request waits, a changed argument cancels it and submits a new one in the same apply. A domain keeps its TXT value and its proof, so DNS records made from `dns_txt_records` stay. When All Quiet refuses the new request, the earlier one is already cancelled and no request is waiting: the error says so, the state shows it, and the next apply submits again. Once the sign-in tenant is active, a changed argument submits a request that renews it: the arguments of this resource are what was asked for, and `active_tenant` shows what All Quiet uses for sign-in until the request is approved. A renewal whose domains are still proven is approved within about a minute.\n\n" +
-			"**Moving to another identity provider.** A changed `authority` of an active single sign-on is not approved by All Quiet itself: whoever controls the identity provider decides who signs in for the domains. After the apply the request waits, with a warning, until an Owner of the organization confirms it in the single sign-on settings in All Quiet; `request.needs_owner_confirmation` is true until then, and the users keep signing in through the identity provider in `active_tenant`. A later plan shows no change while the request waits. A new client id, client secret or expiry for the same `authority` needs no confirmation.\n\n" +
+			"**When a request waits for an Owner.** All Quiet does not approve every request of an API key by itself, because whoever controls the identity provider decides who signs in for the domains. A request waits for an Owner of the organization when it moves an active single sign-on to another identity provider (a changed `authority`), and when one of its domains was already proven at the moment of the submit and no active single sign-on uses that `authority`, for example when single sign-on is set up again after a request was cancelled or expired. After the apply the request waits, with a warning, until an Owner confirms it in All Quiet on the tab \"SSO\" of the organization with the button \"Confirm identity provider change\". `request.needs_owner_confirmation` is true until then, sign-in stays as it is, and a later plan shows no change. A first setup whose TXT records are published after the submit needs no Owner. A key can change the client id, the client secret and its expiry at the same identity provider without a person.\n\n" +
 			"**The client secret is never read back.** A secret that was changed outside Terraform does not show in a plan. Import the resource with the id of the organization. After an import the secret is empty in the state, and the next apply submits the configuration as a request unless `lifecycle.ignore_changes` lists `client_secret`.\n\n" +
 			"**Destroy.** While only a request waits, destroying the resource cancels the request. An active sign-in tenant cannot be ended through the API: destroying the resource then removes it from the state, cancels a waiting renewal, and leaves the tenant in All Quiet, with a warning. Users who were invited as break-glass users stay members of the organization.",
 
@@ -137,7 +137,7 @@ func (r *OrganizationSingleSignOn) Schema(_ context.Context, _ resource.SchemaRe
 					"has_break_glass_owner_or_billable_user": schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether a break-glass address belongs to an Owner or to the billing user of the organization"},
 					"is_ready_for_automatic_approval":        schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether All Quiet approves the request at its next check"},
 					"automatic_approval_blocked_reason":      schema.StringAttribute{Computed: true, MarkdownDescription: "Why All Quiet does not approve the request by itself, if it said so"},
-					"needs_owner_confirmation":               schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether the request waits for an Owner of the organization to confirm it in All Quiet. That is so for a request that changes the identity provider (`authority`) of an active single sign-on."},
+					"needs_owner_confirmation":               schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether the request waits for an Owner of the organization to confirm it in All Quiet. See \"When a request waits for an Owner\" above."},
 					"owner_confirmed_at":                     schema.StringAttribute{Computed: true, MarkdownDescription: "When an Owner confirmed the request"},
 				},
 			},
@@ -229,7 +229,22 @@ func (r *OrganizationSingleSignOn) Update(ctx context.Context, req resource.Upda
 
 const singleSignOnWaitsForOwnerSummary = "The single sign-on request waits for an Owner"
 
-const singleSignOnWaitsForOwnerDetail = "The request changes the identity provider of an active single sign-on and was submitted with an API key. The new identity provider is not used until an Owner of the organization confirms the request in All Quiet, in the single sign-on settings of the organization. Until then the users sign in through the identity provider in `active_tenant`, and `request.needs_owner_confirmation` is true."
+const singleSignOnWaitsForOwnerDetail = "All Quiet does not approve this request by itself. An Owner of the organization confirms it in All Quiet: on the tab \"SSO\" of the organization, with the button \"Confirm identity provider change\". Until then `request.needs_owner_confirmation` is true and sign-in stays as it is."
+
+func singleSignOnWaitsForOwnerWarning(request *singleSignOnRequestResponse) string {
+	if request.Verification == nil || request.Verification.AutomaticApprovalBlockedReason == nil {
+		return singleSignOnWaitsForOwnerDetail
+	}
+	return singleSignOnWaitsForOwnerDetail + "\n\nAll Quiet gives this reason:\n" + *request.Verification.AutomaticApprovalBlockedReason
+}
+
+const singleSignOnRequestWaitsAfterAllSummary = "The submit failed, but a request is waiting in All Quiet"
+
+const singleSignOnRequestWaitsAfterAllDetail = "The request that waited was cancelled for this change, and the submit of the new one ended with the error above. All Quiet holds a waiting request nevertheless, and the state now shows it. Run a plan: it lists what differs from the configuration, and the next apply submits again if anything does."
+
+const singleSignOnNotKnownWhatWaitsSummary = "It is not known whether a request is waiting now"
+
+const singleSignOnNotKnownWhatWaitsDetail = "The request that waited was cancelled for this change, the submit of the new one ended with the error above, and All Quiet could not be read afterwards. The state is unchanged. Run a plan: it reads what All Quiet holds."
 
 const noSingleSignOnRequestWaitsSummary = "No single sign-on request is waiting now"
 
@@ -248,11 +263,22 @@ func (r *OrganizationSingleSignOn) change(ctx context.Context, prior, plan Organ
 		return state, private
 	}
 
-	diagnostics.AddError(noSingleSignOnRequestWaitsSummary, noSingleSignOnRequestWaitsDetail)
 	remote, err := r.client.ReadSingleSignOn(ctx, organizationId)
-	if err != nil || remote.Request != nil {
+	if err != nil {
+		diagnostics.AddError(singleSignOnNotKnownWhatWaitsSummary, singleSignOnNotKnownWhatWaitsDetail)
 		return nil, nil
 	}
+	if remote.Request != nil {
+		diagnostics.AddError(singleSignOnRequestWaitsAfterAllSummary, singleSignOnRequestWaitsAfterAllDetail)
+		waiting, _ := singleSignOnAfterRead(ctx, prior, remote, "")
+		createdAt := ""
+		if remote.Request.CreatedAt != nil {
+			createdAt = *remote.Request.CreatedAt
+		}
+		private, _ := json.Marshal(createdAt)
+		return &waiting, private
+	}
+	diagnostics.AddError(noSingleSignOnRequestWaitsSummary, noSingleSignOnRequestWaitsDetail)
 	afterRefusal := singleSignOnAfterRefusedChange(ctx, prior, remote.Tenant)
 	return &afterRefusal, nil
 }
@@ -292,7 +318,7 @@ func (r *OrganizationSingleSignOn) submit(ctx context.Context, plan Organization
 	}
 
 	if remote.Request.NeedsOwnerConfirmation {
-		diagnostics.AddWarning(singleSignOnWaitsForOwnerSummary, singleSignOnWaitsForOwnerDetail)
+		diagnostics.AddWarning(singleSignOnWaitsForOwnerSummary, singleSignOnWaitsForOwnerWarning(remote.Request))
 	}
 
 	state, _ := singleSignOnAfterRead(ctx, plan, remote, "")

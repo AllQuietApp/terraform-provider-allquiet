@@ -211,12 +211,7 @@ func TestAccOrganizationSingleSignOn_AnActiveTenantIsRenewedByARequestAndKeepsIt
 				resource.TestCheckResourceAttr(singleSignOnAddress, "active_tenant.client_id", tenant.ClientId),
 				resource.TestCheckResourceAttr(singleSignOnAddress, "request.needs_owner_confirmation", "true"),
 				resource.TestCheckNoResourceAttr(singleSignOnAddress, "request.owner_confirmed_at"),
-				resource.TestCheckResourceAttrWith(singleSignOnAddress, "request.automatic_approval_blocked_reason", func(reason string) error {
-					if !strings.HasPrefix(reason, "This request changes the identity provider") {
-						return fmt.Errorf("reason: %s", reason)
-					}
-					return nil
-				}),
+				resource.TestCheckResourceAttrSet(singleSignOnAddress, "request.automatic_approval_blocked_reason"),
 				rememberAttribute(singleSignOnAddress, "request.id", &requestId),
 			),
 		},
