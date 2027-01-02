@@ -293,9 +293,10 @@ resource "allquiet_organization_scim_group_mapping" "test" {
 	})
 }
 
-func TestAccOrganizationScimGroups_AKeyThatIsRestrictedToTeamsIsRefusedWithTheKeyThatIsNeeded(t *testing.T) {
-	organizationId := testAccVariable(t, organizationWithoutSignIn+"_ID")
-	t.Setenv("ALLQUIET_API_KEY", testAccVariable(t, "ALLQUIET_TEST_TEAM_RESTRICTED_API_KEY"))
+func refusedScimGroups(t *testing.T, organizationVariable string, keyVariable string) {
+	t.Helper()
+	organizationId := testAccVariable(t, organizationVariable)
+	t.Setenv("ALLQUIET_API_KEY", testAccVariable(t, keyVariable))
 
 	testAccSteps(t, resource.TestStep{
 		Config: fmt.Sprintf(`
@@ -305,4 +306,12 @@ data "allquiet_organization_scim_groups" "all" {
 `, organizationId),
 		ExpectError: regexp.MustCompile(setupKeyRefusal),
 	})
+}
+
+func TestAccOrganizationScimGroups_AKeyThatIsRestrictedToTeamsIsRefusedWithTheKeyThatIsNeeded(t *testing.T) {
+	refusedScimGroups(t, organizationWithoutSignIn+"_ID", "ALLQUIET_TEST_TEAM_RESTRICTED_API_KEY")
+}
+
+func TestAccOrganizationScimGroups_TheKeyOfTheRootOrganizationIsRefusedForASubOrganization(t *testing.T) {
+	refusedScimGroups(t, "ALLQUIET_TEST_SUB_ORGANIZATION_ID", "ALLQUIET_TEST_ROOT_OF_SUB_ORGANIZATION_API_KEY")
 }
